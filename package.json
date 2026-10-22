@@ -1,0 +1,48 @@
+{
+  "name": "step-up-unity",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c green,cyan \"npm run dev -w @stepup/api\" \"npm run dev -w @stepup/web\"",
+    "build": "npm run build -w @stepup/shared && npm run build -w @stepup/api && npm run build -w @stepup/web",
+    "lint": "eslint .",
+    "typecheck": "npm run build -w @stepup/shared && npm run typecheck --workspaces",
+    "test": "npm run test -w @stepup/shared && npm run test -w @stepup/api",
+    "test:e2e": "playwright test",
+    "ci": "npm run lint && npm run typecheck && npm run test",
+    "generate": "prisma generate --schema apps/api/prisma/schema.prisma",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:migrate": "prisma migrate dev --schema apps/api/prisma/schema.prisma",
+    "db:deploy": "prisma migrate deploy --schema apps/api/prisma/schema.prisma",
+    "db:reset": "prisma migrate reset --force --schema apps/api/prisma/schema.prisma",
+    "db:seed": "npm run seed -w @stepup/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@playwright/test": "^1.49.1",
+    "concurrently": "^9.1.0",
+    "eslint": "^9.17.0",
+    "prisma": "^6.1.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.0"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.27.7": true,
+    "esbuild@0.28.2": true,
+    "esbuild@0.21.5": true,
+    "esbuild@0.25.12": true,
+    "prisma@6.19.3": true,
+    "sharp@0.33.5": true
+  }
+}

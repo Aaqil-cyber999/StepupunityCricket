@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  
+  --color-background: oklch(0.09 0.01 260);
+  --color-foreground: oklch(0.98 0 0);
+  --color-card: oklch(0.12 0.01 260);
+  --color-card-foreground: oklch(0.98 0 0);
+  --color-primary: oklch(0.72 0.18 150);
+  --color-primary-foreground: oklch(0.12 0.02 150);
+  --color-secondary: oklch(0.18 0.01 260);
+  --color-secondary-foreground: oklch(0.98 0 0);
+  --color-muted: oklch(0.16 0.01 260);
+  --color-muted-foreground: oklch(0.68 0.01 260);
+  --color-accent: oklch(0.22 0.02 260);
+  --color-accent-foreground: oklch(0.98 0 0);
+  --color-destructive: oklch(0.65 0.22 25);
+  --color-destructive-foreground: oklch(0.98 0 0);
+  --color-border: oklch(0.24 0.01 260);
+  --color-input: oklch(0.24 0.01 260);
+  --color-ring: oklch(0.72 0.18 150);
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  font-feature-settings: "rlig" 1, "calt" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
