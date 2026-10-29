@@ -31,6 +31,8 @@ export const bowlingStyles = [
   "LEFT_ARM_MEDIUM",
   "LEFT_ARM_FAST",
   "LEFT_ARM_ORTHODOX",
+  "RIGHT_ARM",
+  "LEFT_ARM",
 ] as const;
 export const bowlingStyleSchema = z.enum(bowlingStyles);
 export type BowlingStyle = (typeof bowlingStyles)[number];

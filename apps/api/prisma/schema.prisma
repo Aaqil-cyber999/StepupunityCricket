@@ -51,6 +51,8 @@ enum BowlingStyle {
   LEFT_ARM_MEDIUM
   LEFT_ARM_FAST
   LEFT_ARM_ORTHODOX
+  RIGHT_ARM
+  LEFT_ARM
 }
 
 enum TournamentStatus {

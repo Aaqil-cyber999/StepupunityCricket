@@ -22,6 +22,8 @@ export const battingStyleLabels: Record<BattingStyle, string> = {
 
 export const bowlingStyleLabels: Record<BowlingStyle, string> = {
   NONE: "Does not bowl",
+  RIGHT_ARM: "Right arm",
+  LEFT_ARM: "Left arm",
   RIGHT_ARM_MEDIUM: "Right-arm medium",
   RIGHT_ARM_FAST: "Right-arm fast",
   RIGHT_ARM_OFF_BREAK: "Right-arm off-break",
@@ -30,6 +32,12 @@ export const bowlingStyleLabels: Record<BowlingStyle, string> = {
   LEFT_ARM_FAST: "Left-arm fast",
   LEFT_ARM_ORTHODOX: "Left-arm orthodox",
 }
+
+/**
+ * Options offered in the player form. Detailed historical values stay in the
+ * enum so older players keep their label, but new players pick a simple arm.
+ */
+export const bowlingStyleChoices: BowlingStyle[] = ["NONE", "RIGHT_ARM", "LEFT_ARM"]
 
 export const tournamentStatusLabels: Record<TournamentStatus, string> = {
   DRAFT: "Draft",

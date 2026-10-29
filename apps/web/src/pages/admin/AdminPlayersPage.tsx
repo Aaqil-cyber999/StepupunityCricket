@@ -2,7 +2,6 @@ import { useMemo, useState, type FormEvent } from "react"
 import { Loader2, Plus, Search, UserPlus } from "lucide-react"
 import {
   battingStyles,
-  bowlingStyles,
   playingRoles,
 } from "@stepup/shared"
 import type { BattingStyle, BowlingStyle, PlayingRole } from "@stepup/shared"
@@ -19,6 +18,7 @@ import {
   AdminSelect,
   AdminTextarea,
 } from "@/components/admin/AdminUI"
+import { DatePicker } from "@/components/admin/DatePicker"
 import {
   Table,
   TableBody,
@@ -31,6 +31,7 @@ import { apiFetch } from "@/lib/api"
 import { errorMessage, useAdminQuery } from "@/lib/adminApi"
 import {
   battingStyleLabels,
+  bowlingStyleChoices,
   bowlingStyleLabels,
   playerName,
   playingRoleLabels,
@@ -412,7 +413,7 @@ export function AdminPlayersPage() {
                       set("bowlingStyle", event.target.value as BowlingStyle)
                     }
                   >
-                    {bowlingStyles.map((style) => (
+                    {bowlingStyleChoices.map((style) => (
                       <option key={style} value={style}>
                         {bowlingStyleLabels[style]}
                       </option>
@@ -422,9 +423,8 @@ export function AdminPlayersPage() {
               </div>
 
               <AdminField label="Date of birth" htmlFor="p-dob" hint="Optional">
-                <Input
+                <DatePicker
                   id="p-dob"
-                  type="date"
                   value={form.dateOfBirth}
                   onChange={(event) => set("dateOfBirth", event.target.value)}
                 />

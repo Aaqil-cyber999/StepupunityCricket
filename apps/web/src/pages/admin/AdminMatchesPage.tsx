@@ -26,6 +26,7 @@ import {
   AdminPageHeader,
   AdminSelect,
 } from "@/components/admin/AdminUI"
+import { DatePicker } from "@/components/admin/DatePicker"
 import {
   Table,
   TableBody,
@@ -391,7 +392,7 @@ function GroupCard({
           </AdminField>
 
           <AdminField label="Scheduled at" htmlFor={`group-when-${group.id}`}>
-            <Input
+            <DatePicker
               id={`group-when-${group.id}`}
               type="datetime-local"
               value={form.scheduledAt}
@@ -1047,7 +1048,7 @@ export function AdminMatchesPage() {
                         Fixture schedule
                       </p>
                       <AdminField label="First match" htmlFor="group-start">
-                        <Input
+                        <DatePicker
                           id="group-start"
                           type="datetime-local"
                           value={groupStartAt}
@@ -1227,7 +1228,7 @@ export function AdminMatchesPage() {
                   </AdminField>
 
                   <AdminField label="Scheduled at" htmlFor="m-when">
-                    <Input
+                    <DatePicker
                       id="m-when"
                       type="datetime-local"
                       value={form.scheduledAt}

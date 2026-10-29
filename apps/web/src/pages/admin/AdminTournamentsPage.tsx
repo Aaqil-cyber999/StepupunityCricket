@@ -15,6 +15,7 @@ import {
   AdminSelect,
   AdminTextarea,
 } from "@/components/admin/AdminUI"
+import { DatePicker } from "@/components/admin/DatePicker"
 import { apiFetch } from "@/lib/api"
 import {
   errorMessage,
@@ -348,18 +349,16 @@ export function AdminTournamentsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <AdminField label="Start date" htmlFor="t-start">
-                  <Input
+                  <DatePicker
                     id="t-start"
-                    type="date"
                     value={form.startDate}
                     onChange={(event) => set("startDate", event.target.value)}
                     required
                   />
                 </AdminField>
                 <AdminField label="End date" htmlFor="t-end" hint="Optional">
-                  <Input
+                  <DatePicker
                     id="t-end"
-                    type="date"
                     value={form.endDate}
                     onChange={(event) => set("endDate", event.target.value)}
                   />
