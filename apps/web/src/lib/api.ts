@@ -1,0 +1,102 @@
+// ---------------------------------------------------------------------------
+// Tiny typed client for the admin API.
+//
+// Development uses Vite's same-origin /api proxy; production is served from
+// the same host as the API (see docs/decisions.md). Keeping the base relative
+// means the httpOnly session cookie is sent without cross-site cookie rules.
+// ---------------------------------------------------------------------------
+
+const API_BASE = import.meta.env.DEV
+  ? "/api/v1"
+  : (import.meta.env.VITE_API_BASE_URL || "/api/v1");
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+let csrfToken: string | null = null;
+
+export function setCsrfToken(token: string | null) {
+  csrfToken = token;
+}
+
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(";")) {
+    const value = part.trim();
+    if (value.startsWith(prefix)) {
+      return decodeURIComponent(value.slice(prefix.length));
+    }
+  }
+  return null;
+}
+
+interface RequestOptions extends Omit<RequestInit, "body"> {
+  body?: unknown;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const method = (options.method ?? (options.body ? "POST" : "GET")).toUpperCase();
+  const headers = new Headers(options.headers);
+
+  if (options.body !== undefined && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const token = csrfToken ?? readCookie("su_csrf");
+    if (token) headers.set("X-CSRF-Token", token);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      method,
+      headers,
+      credentials: "include",
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      "NETWORK_ERROR",
+      "Cannot reach the admin service. Check that the API is running.",
+    );
+  }
+
+  const payload = (await response.json().catch(() => null)) as
+    | { error?: string; message?: string }
+    | T
+    | null;
+
+  if (!response.ok) {
+    const error = payload as { error?: string; message?: string } | null;
+    // Proxies and crashed processes can return HTML/empty bodies. Give the
+    // user an actionable message instead of the generic "request could not be
+    // completed" fallback.
+    const fallback =
+      response.status >= 500
+        ? "The admin service is unavailable right now. Check that the API is running and try again."
+        : `The request could not be completed (HTTP ${response.status}).`;
+    throw new ApiError(
+      response.status,
+      error?.error ?? "REQUEST_FAILED",
+      error?.message ?? fallback,
+    );
+  }
+
+  return payload as T;
+}

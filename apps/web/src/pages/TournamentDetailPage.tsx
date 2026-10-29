@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PlayerLink } from "@/components/PlayerLink"
+import { TeamLink } from "@/components/TeamLink"
 import { players } from "@/data/players"
+import { demoMatches } from "@/data/teams"
 import { Calendar, MapPin, Trophy, ArrowLeft } from "lucide-react"
 
 const standings = [
@@ -17,42 +19,7 @@ const standings = [
   { pos: 6, team: "Phoenix XI", p: 5, w: 1, l: 3, t: 1, nr: 0, pts: 3, nrr: "-1.102" },
 ]
 
-const fixtures = [
-  {
-    id: 11,
-    date: "Oct 18, 2026",
-    teamA: "Warriors CC",
-    teamB: "Lions CC",
-    status: "COMPLETED",
-    result: "Warriors CC won by 24 runs",
-    venue: "Unity Ground A",
-  },
-  {
-    id: 12,
-    date: "Oct 19, 2026",
-    teamA: "Eagles United",
-    teamB: "Strikers",
-    status: "COMPLETED",
-    result: "Eagles United won by 6 wickets",
-    venue: "Unity Ground B",
-  },
-  {
-    id: 13,
-    date: "Oct 22, 2026",
-    teamA: "Titans FC",
-    teamB: "Phoenix XI",
-    status: "SCHEDULED",
-    venue: "Main Stadium",
-  },
-  {
-    id: 14,
-    date: "Oct 24, 2026",
-    teamA: "Warriors CC",
-    teamB: "Eagles United",
-    status: "SCHEDULED",
-    venue: "Unity Ground A",
-  },
-]
+const fixtures = demoMatches
 
 const topRunScorers = [...players]
   .sort((a, b) => b.stats.runs - a.stats.runs)
@@ -137,7 +104,9 @@ export function TournamentDetailPage() {
                             {row.pos}
                           </div>
                         </TableCell>
-                        <TableCell className="font-medium">{row.team}</TableCell>
+                        <TableCell className="font-medium">
+                          <TeamLink name={row.team} className="font-semibold" />
+                        </TableCell>
                         <TableCell className="text-right text-muted-foreground">{row.p}</TableCell>
                         <TableCell className="text-right text-muted-foreground">{row.w}</TableCell>
                         <TableCell className="text-right text-muted-foreground">{row.l}</TableCell>
@@ -161,8 +130,12 @@ export function TournamentDetailPage() {
                 <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex flex-1 items-center gap-4">
                     <div className="flex flex-col gap-1">
-                      <span className="font-semibold">{m.teamA}</span>
-                      <span className="font-semibold">{m.teamB}</span>
+                      <span className="font-semibold">
+                        <TeamLink name={m.teamA} className="font-semibold" />
+                      </span>
+                      <span className="font-semibold">
+                        <TeamLink name={m.teamB} className="font-semibold" />
+                      </span>
                     </div>
                     <Badge variant={m.status === "COMPLETED" ? "secondary" : "warning"}>
                       {m.status === "COMPLETED" ? "Result" : "Scheduled"}
@@ -204,7 +177,9 @@ export function TournamentDetailPage() {
                       <span className="text-sm font-bold text-primary">{i + 1}</span>
                       <div>
                         <div className="text-sm font-medium"><PlayerLink name={p.name} /></div>
-                        <div className="text-xs text-muted-foreground">{p.team}</div>
+                        <div className="text-xs text-muted-foreground">
+                          <TeamLink name={p.team} />
+                        </div>
                       </div>
                     </div>
                     <div className="text-right">
@@ -226,7 +201,9 @@ export function TournamentDetailPage() {
                       <span className="text-sm font-bold text-primary">{i + 1}</span>
                       <div>
                         <div className="text-sm font-medium"><PlayerLink name={p.name} /></div>
-                        <div className="text-xs text-muted-foreground">{p.team}</div>
+                        <div className="text-xs text-muted-foreground">
+                          <TeamLink name={p.team} />
+                        </div>
                       </div>
                     </div>
                     <div className="text-right">

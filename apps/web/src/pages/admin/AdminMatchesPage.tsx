@@ -1,0 +1,1267 @@
+import { useMemo, useState, type FormEvent } from "react"
+import { Link } from "react-router-dom"
+import {
+  CalendarPlus,
+  ClipboardList,
+  FolderPlus,
+  Loader2,
+  MapPin,
+  Plus,
+  Trash2,
+} from "lucide-react"
+import {
+  matchStages,
+  matchStatuses,
+} from "@stepup/shared"
+import type { MatchStage, MatchStatus } from "@stepup/shared"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import {
+  AdminAlert,
+  AdminEmpty,
+  AdminField,
+  AdminLoading,
+  AdminPageHeader,
+  AdminSelect,
+} from "@/components/admin/AdminUI"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { apiFetch } from "@/lib/api"
+import {
+  errorMessage,
+  formatDate,
+  toDateTimeInput,
+  toIso,
+  useAdminQuery,
+} from "@/lib/adminApi"
+import {
+  matchStageLabels,
+  matchStatusLabels,
+  statusVariant,
+} from "@/lib/adminLabels"
+import { rememberFixture } from "@/data/scoring"
+
+interface TournamentOption {
+  id: string
+  name: string
+  status: string
+  oversPerInnings: number
+  playersPerSide: number
+}
+
+interface TeamOption {
+  id: string
+  name: string
+  shortName: string | null
+  colorHex: string
+}
+
+interface MatchRow {
+  id: string
+  status: MatchStatus
+  stage: MatchStage
+  round: number | null
+  scheduledAt: string
+  venue: string | null
+  group: { id: string; name: string } | null
+  tournament: { id: string; name: string; slug: string }
+  teamA: TeamOption
+  teamB: TeamOption
+}
+
+interface MatchesResponse {
+  items: MatchRow[]
+  total: number
+}
+
+interface TournamentsResponse {
+  items: TournamentOption[]
+}
+
+interface TeamsResponse {
+  items: TeamOption[]
+}
+
+interface GroupMatchRow {
+  id: string
+  status: MatchStatus
+  round: number | null
+  scheduledAt: string
+  venue: string | null
+  teamA: { id: string; name: string; colorHex: string }
+  teamB: { id: string; name: string; colorHex: string }
+}
+
+interface GroupRow {
+  id: string
+  name: string
+  sortOrder: number
+  matchCount: number
+  teams: TeamOption[]
+  matches: GroupMatchRow[]
+}
+
+interface GroupsResponse {
+  items: GroupRow[]
+}
+
+interface MatchForm {
+  stage: MatchStage
+  round: string
+  teamAId: string
+  teamBId: string
+  scheduledAt: string
+  venue: string
+}
+
+const COLORS = ["#22c55e", "#3b82f6", "#f59e0b", "#ef4444", "#a855f7", "#14b8a6"]
+
+function emptyForm(): MatchForm {
+  return {
+    stage: "LEAGUE",
+    round: "",
+    teamAId: "",
+    teamBId: "",
+    scheduledAt: toDateTimeInput(new Date().toISOString()),
+    venue: "",
+  }
+}
+
+const editableStatuses: MatchStatus[] = [
+  "SCHEDULED",
+  "LIVE",
+  "ABANDONED",
+  "CANCELLED",
+  "NO_RESULT",
+]
+
+function MatchStatusControl({
+  match,
+  onUpdated,
+  setError,
+}: {
+  match: MatchRow
+  onUpdated: () => void
+  setError: (value: string | null) => void
+}) {
+  const [busy, setBusy] = useState(false)
+
+  if (match.status === "COMPLETED") {
+    return <span className="text-xs text-muted-foreground">Final</span>
+  }
+
+  const change = async (status: string) => {
+    if (!status || status === match.status) return
+    setBusy(true)
+    setError(null)
+    try {
+      await apiFetch(`/admin/matches/${match.id}`, {
+        method: "PATCH",
+        body: { status },
+      })
+      onUpdated()
+    } catch (caught) {
+      setError(errorMessage(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AdminSelect
+      value={match.status}
+      onChange={(event) => void change(event.target.value)}
+      disabled={busy}
+      className="h-8 w-32 text-xs"
+      aria-label={`Change status for ${match.teamA.name} versus ${match.teamB.name}`}
+    >
+      {editableStatuses.map((status) => (
+        <option key={status} value={status}>
+          {matchStatusLabels[status]}
+        </option>
+      ))}
+    </AdminSelect>
+  )
+}
+
+function GroupCard({
+  group,
+  tournamentId,
+  onChanged,
+  onDelete,
+  setError,
+  setNotice,
+}: {
+  group: GroupRow
+  tournamentId: string
+  onChanged: () => void
+  onDelete: () => void
+  setError: (value: string | null) => void
+  setNotice: (value: string | null) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [form, setForm] = useState({
+    teamAId: "",
+    teamBId: "",
+    round: "",
+    scheduledAt: toDateTimeInput(new Date().toISOString()),
+    venue: "",
+  })
+
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
+    setForm((prev) => ({ ...prev, [key]: value }))
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError(null)
+    setNotice(null)
+
+    if (!form.teamAId || !form.teamBId) {
+      setError("Pick both teams for this group match.")
+      return
+    }
+    if (form.teamAId === form.teamBId) {
+      setError("A match needs two different teams.")
+      return
+    }
+    const scheduledAt = toIso(form.scheduledAt)
+    if (!scheduledAt) {
+      setError("Choose the scheduled date and time.")
+      return
+    }
+
+    setBusy(true)
+    try {
+      await apiFetch("/admin/matches", {
+        method: "POST",
+        body: {
+          tournamentId,
+          groupId: group.id,
+          stage: "LEAGUE",
+          round: form.round ? Number(form.round) : undefined,
+          teamAId: form.teamAId,
+          teamBId: form.teamBId,
+          scheduledAt,
+          venue: form.venue.trim() || undefined,
+        },
+      })
+      setForm((prev) => ({ ...prev, teamAId: "", teamBId: "" }))
+      setOpen(false)
+      setNotice(`Match scheduled in ${group.name}.`)
+      onChanged()
+    } catch (caught) {
+      setError(errorMessage(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="rounded-lg border border-border/60 p-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="text-sm font-medium">{group.name}</span>
+          <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+            {group.teams.length} teams
+          </Badge>
+          {group.matchCount > 0 ? (
+            <span className="text-[11px] text-muted-foreground">
+              {group.matchCount} fixture{group.matchCount === 1 ? "" : "s"}
+            </span>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={onDelete}
+          disabled={group.matchCount > 0}
+          title={
+            group.matchCount > 0
+              ? "Delete the group fixtures first"
+              : `Delete ${group.name}`
+          }
+          className="rounded p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
+          aria-label={`Delete ${group.name}`}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      <div className="mt-1.5 flex flex-wrap gap-1">
+        {group.teams.map((team) => (
+          <span
+            key={team.id}
+            className="inline-flex items-center gap-1 rounded-full border border-border/60 px-2 py-0.5 text-[11px]"
+          >
+            <span
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: team.colorHex }}
+            />
+            {team.name}
+          </span>
+        ))}
+      </div>
+
+      <div className="mt-2 space-y-1">
+        {group.matches.length === 0 ? (
+          <p className="text-[11px] text-muted-foreground">
+            No matches scheduled in this group yet.
+          </p>
+        ) : (
+          group.matches.map((match) => (
+            <div
+              key={match.id}
+              className="flex items-start justify-between gap-2 rounded border border-border/40 px-2 py-1 text-[11px]"
+            >
+              <span className="min-w-0 truncate">
+                {match.teamA.name} vs {match.teamB.name}
+                {match.round ? (
+                  <span className="text-muted-foreground"> · Round {match.round}</span>
+                ) : null}
+              </span>
+              <span className="shrink-0 text-muted-foreground">
+                {formatDate(match.scheduledAt, true)}
+              </span>
+            </div>
+          ))
+        )}
+      </div>
+
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="mt-2 w-full"
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? (
+          "Cancel"
+        ) : (
+          <>
+            <CalendarPlus className="mr-2 h-3.5 w-3.5" />
+            Schedule match in {group.name}
+          </>
+        )}
+      </Button>
+
+      {open ? (
+        <form
+          className="mt-2 space-y-2 rounded-lg border border-border/60 p-2.5"
+          onSubmit={submit}
+          noValidate
+        >
+          <AdminField label="Team A" htmlFor={`group-a-${group.id}`}>
+            <AdminSelect
+              id={`group-a-${group.id}`}
+              value={form.teamAId}
+              onChange={(event) => set("teamAId", event.target.value)}
+              className="h-9"
+            >
+              <option value="">Select team…</option>
+              {group.teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
+                </option>
+              ))}
+            </AdminSelect>
+          </AdminField>
+
+          <AdminField label="Team B" htmlFor={`group-b-${group.id}`}>
+            <AdminSelect
+              id={`group-b-${group.id}`}
+              value={form.teamBId}
+              onChange={(event) => set("teamBId", event.target.value)}
+              className="h-9"
+            >
+              <option value="">Select team…</option>
+              {group.teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
+                </option>
+              ))}
+            </AdminSelect>
+          </AdminField>
+
+          <AdminField label="Scheduled at" htmlFor={`group-when-${group.id}`}>
+            <Input
+              id={`group-when-${group.id}`}
+              type="datetime-local"
+              value={form.scheduledAt}
+              onChange={(event) => set("scheduledAt", event.target.value)}
+            />
+          </AdminField>
+
+          <div className="grid grid-cols-2 gap-2">
+            <AdminField label="Round" htmlFor={`group-round-${group.id}`} hint="Optional">
+              <Input
+                id={`group-round-${group.id}`}
+                type="number"
+                min={1}
+                max={100}
+                value={form.round}
+                onChange={(event) => set("round", event.target.value)}
+              />
+            </AdminField>
+            <AdminField label="Venue" htmlFor={`group-venue-${group.id}`} hint="Optional">
+              <Input
+                id={`group-venue-${group.id}`}
+                value={form.venue}
+                onChange={(event) => set("venue", event.target.value)}
+                maxLength={160}
+              />
+            </AdminField>
+          </div>
+
+          <Button
+            type="submit"
+            size="sm"
+            className="w-full"
+            disabled={busy || group.teams.length < 2}
+          >
+            {busy ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <CalendarPlus className="mr-2 h-4 w-4" />
+            )}
+            Schedule group match
+          </Button>
+        </form>
+      ) : null}
+    </div>
+  )
+}
+
+export function AdminMatchesPage() {
+  const [selectedTournamentId, setSelectedTournamentId] = useState("")
+  const [statusFilter, setStatusFilter] = useState("")
+  const [form, setForm] = useState<MatchForm>(emptyForm)
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  // Inline team creation
+  const [teamForm, setTeamForm] = useState({
+    name: "",
+    shortName: "",
+    colorHex: COLORS[0]!,
+  })
+  const [teamSubmitting, setTeamSubmitting] = useState(false)
+
+  // Group generation
+  const [groupCount, setGroupCount] = useState("2")
+  const [autoFixtures, setAutoFixtures] = useState(false)
+  const [groupStartAt, setGroupStartAt] = useState(
+    toDateTimeInput(new Date().toISOString()),
+  )
+  const [intervalMinutes, setIntervalMinutes] = useState("60")
+  const [groupVenue, setGroupVenue] = useState("")
+  const [groupBusy, setGroupBusy] = useState(false)
+
+  const tournamentsQuery = useAdminQuery<TournamentsResponse>(
+    "/admin/tournaments?pageSize=100",
+  )
+  const tournaments = tournamentsQuery.data?.items ?? []
+  const tournamentId = selectedTournamentId || tournaments[0]?.id || ""
+  const selectedTournament = tournaments.find((item) => item.id === tournamentId)
+
+  const teamsQuery = useAdminQuery<TeamsResponse>(
+    tournamentId ? `/admin/teams?tournamentId=${tournamentId}` : null,
+  )
+  const teams = teamsQuery.data?.items ?? []
+
+  const groupsQuery = useAdminQuery<GroupsResponse>(
+    tournamentId ? `/admin/groups?tournamentId=${tournamentId}` : null,
+  )
+  const groups = groupsQuery.data?.items ?? []
+  const groupMatchCount = groups.reduce(
+    (total, group) => total + group.matchCount,
+    0,
+  )
+
+  const matchesPath = useMemo(() => {
+    const params = new URLSearchParams({ pageSize: "100" })
+    if (tournamentId) params.set("tournamentId", tournamentId)
+    if (statusFilter) params.set("status", statusFilter)
+    return `/admin/matches?${params.toString()}`
+  }, [tournamentId, statusFilter])
+
+  const matchesQuery = useAdminQuery<MatchesResponse>(matchesPath)
+  const matches = matchesQuery.data?.items ?? []
+
+  const set = <K extends keyof MatchForm>(key: K, value: MatchForm[K]) =>
+    setForm((prev) => ({ ...prev, [key]: value }))
+
+  const maxGroups = Math.min(16, Math.max(1, Math.floor(teams.length / 2)))
+  const showGroupSchedule =
+    autoFixtures || (groups.length > 0 && groupMatchCount === 0)
+
+  const schedule = () => {
+    const startAt = toIso(groupStartAt)
+    if (!startAt) {
+      setFormError("Choose when the first group fixture should start.")
+      return null
+    }
+    const interval = Number(intervalMinutes)
+    if (!Number.isFinite(interval) || interval < 15) {
+      setFormError("The gap between fixtures must be at least 15 minutes.")
+      return null
+    }
+    return {
+      startAt,
+      intervalMinutes: interval,
+      venue: groupVenue.trim() || null,
+    }
+  }
+
+  const handleAddTeam = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setFormError(null)
+    setNotice(null)
+
+    if (!tournamentId) {
+      setFormError("Create a tournament before adding teams.")
+      return
+    }
+    if (!teamForm.name.trim()) {
+      setFormError("A team name is required.")
+      return
+    }
+
+    setTeamSubmitting(true)
+    try {
+      await apiFetch("/admin/teams", {
+        method: "POST",
+        body: {
+          tournamentId,
+          name: teamForm.name.trim(),
+          shortName: teamForm.shortName.trim() || null,
+          colorHex: teamForm.colorHex,
+        },
+      })
+      setTeamForm({ name: "", shortName: "", colorHex: COLORS[0]! })
+      setNotice("Team added. Regenerate groups to include it.")
+      teamsQuery.reload()
+      groupsQuery.reload()
+    } catch (caught) {
+      setFormError(errorMessage(caught))
+    } finally {
+      setTeamSubmitting(false)
+    }
+  }
+
+  const handleGenerateGroups = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setFormError(null)
+    setNotice(null)
+
+    if (!tournamentId) {
+      setFormError("Create a tournament before creating groups.")
+      return
+    }
+    const count = Number(groupCount)
+    if (!Number.isInteger(count) || count < 1 || count > 16) {
+      setFormError("Choose between 1 and 16 groups.")
+      return
+    }
+
+    const fixtureSchedule = autoFixtures ? schedule() : null
+    if (autoFixtures && !fixtureSchedule) return
+
+    setGroupBusy(true)
+    try {
+      const response = await apiFetch<GroupsResponse & { matchCount: number }>(
+        "/admin/groups/generate",
+        {
+          method: "POST",
+          body: {
+            tournamentId,
+            groupCount: count,
+            createFixtures: autoFixtures,
+            ...(fixtureSchedule ?? {}),
+          },
+        },
+      )
+      setNotice(
+        autoFixtures
+          ? `${count} groups created with ${response.matchCount} round-robin fixtures.`
+          : `${count} groups created. Review the split below.`,
+      )
+      groupsQuery.reload()
+      teamsQuery.reload()
+      if (autoFixtures) matchesQuery.reload()
+    } catch (caught) {
+      setFormError(errorMessage(caught))
+    } finally {
+      setGroupBusy(false)
+    }
+  }
+
+  const handleGenerateFixtures = async () => {
+    setFormError(null)
+    setNotice(null)
+
+    const fixtureSchedule = schedule()
+    if (!fixtureSchedule) return
+
+    setGroupBusy(true)
+    try {
+      const response = await apiFetch<{ matchCount: number }>(
+        "/admin/groups/fixtures",
+        {
+          method: "POST",
+          body: { tournamentId, ...fixtureSchedule },
+        },
+      )
+      setNotice(`${response.matchCount} round-robin group fixtures created.`)
+      groupsQuery.reload()
+      matchesQuery.reload()
+    } catch (caught) {
+      setFormError(errorMessage(caught))
+    } finally {
+      setGroupBusy(false)
+    }
+  }
+
+  const handleDeleteGroup = async (group: GroupRow) => {
+    if (
+      !window.confirm(
+        `Delete ${group.name}? Its teams stay in the tournament, but the group split is removed.`,
+      )
+    ) {
+      return
+    }
+    setFormError(null)
+    setNotice(null)
+    setGroupBusy(true)
+    try {
+      await apiFetch(`/admin/groups/${group.id}`, { method: "DELETE" })
+      setNotice(`${group.name} deleted.`)
+      groupsQuery.reload()
+    } catch (caught) {
+      setFormError(errorMessage(caught))
+    } finally {
+      setGroupBusy(false)
+    }
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setFormError(null)
+    setNotice(null)
+
+    if (!tournamentId) {
+      setFormError("Create a tournament before scheduling matches.")
+      return
+    }
+    if (!form.teamAId || !form.teamBId) {
+      setFormError("Pick both teams.")
+      return
+    }
+    if (form.teamAId === form.teamBId) {
+      setFormError("A match needs two different teams.")
+      return
+    }
+    const scheduledAt = toIso(form.scheduledAt)
+    if (!scheduledAt) {
+      setFormError("Choose the scheduled date and time.")
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      await apiFetch("/admin/matches", {
+        method: "POST",
+        body: {
+          tournamentId,
+          stage: form.stage,
+          round: form.round ? Number(form.round) : undefined,
+          teamAId: form.teamAId,
+          teamBId: form.teamBId,
+          scheduledAt,
+          venue: form.venue.trim() || undefined,
+        },
+      })
+      setForm((prev) => ({
+        ...emptyForm(),
+        stage: prev.stage,
+        teamAId: "",
+        teamBId: "",
+      }))
+      setNotice("Match added to the fixture list.")
+      matchesQuery.reload()
+    } catch (caught) {
+      setFormError(errorMessage(caught))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const deleteMatch = async (match: MatchRow) => {
+    if (
+      !window.confirm(
+        `Delete ${match.teamA.name} vs ${match.teamB.name}? Matches with a scorecard cannot be deleted.`,
+      )
+    ) {
+      return
+    }
+    setFormError(null)
+    setNotice(null)
+    setDeletingId(match.id)
+    try {
+      await apiFetch(`/admin/matches/${match.id}`, { method: "DELETE" })
+      setNotice("Fixture deleted.")
+      matchesQuery.reload()
+      groupsQuery.reload()
+    } catch (caught) {
+      setFormError(errorMessage(caught))
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  const openScorecard = (match: MatchRow) => {
+    rememberFixture({
+      id: match.id,
+      teamA: match.teamA.name,
+      teamB: match.teamB.name,
+      tournament: match.tournament.name,
+      date: formatDate(match.scheduledAt),
+      venue: match.venue || "Venue to be confirmed",
+    })
+  }
+
+  return (
+    <div>
+      <AdminPageHeader
+        title="Matches & Scoring"
+        description="Add teams, split them into groups, auto-create fixtures and open the scorecard entry screen."
+      >
+        <AdminSelect
+          value={tournamentId}
+          onChange={(event) => setSelectedTournamentId(event.target.value)}
+          className="w-56"
+          aria-label="Filter by tournament"
+          disabled={tournaments.length === 0}
+        >
+          {tournaments.length === 0 ? <option value="">No tournaments</option> : null}
+          {tournaments.map((tournament) => (
+            <option key={tournament.id} value={tournament.id}>
+              {tournament.name}
+            </option>
+          ))}
+        </AdminSelect>
+        <AdminSelect
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+          className="w-40"
+          aria-label="Filter by match status"
+        >
+          <option value="">All statuses</option>
+          {matchStatuses.map((status) => (
+            <option key={status} value={status}>
+              {matchStatusLabels[status]}
+            </option>
+          ))}
+        </AdminSelect>
+      </AdminPageHeader>
+
+      {tournamentsQuery.error ? <AdminAlert>{tournamentsQuery.error}</AdminAlert> : null}
+      {formError ? <AdminAlert>{formError}</AdminAlert> : null}
+      {notice ? <AdminAlert tone="success">{notice}</AdminAlert> : null}
+
+      {!tournamentsQuery.loading && tournaments.length === 0 ? (
+        <AdminEmpty
+          title="No tournaments yet"
+          description="Create a tournament first, then add teams and groups here."
+        />
+      ) : null}
+
+      {tournamentId ? (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <ClipboardList className="h-4 w-4 text-primary" />
+                Fixtures
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {matchesQuery.error ? <AdminAlert>{matchesQuery.error}</AdminAlert> : null}
+              {matchesQuery.loading ? (
+                <AdminLoading label="Loading fixtures…" />
+              ) : null}
+
+              {!matchesQuery.loading && matches.length === 0 ? (
+                <AdminEmpty
+                  title="No fixtures yet"
+                  description="Add teams on the right, then create groups with auto fixtures or schedule a match manually."
+                />
+              ) : null}
+
+              {matches.length > 0 ? (
+                <Table className="mt-2">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Match</TableHead>
+                      <TableHead>Stage</TableHead>
+                      <TableHead>When</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Scorecard</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {matches.map((match) => (
+                      <TableRow key={match.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-2 font-medium">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full"
+                              style={{ backgroundColor: match.teamA.colorHex }}
+                            />
+                            <span className="truncate">
+                              {match.teamA.name} vs {match.teamB.name}
+                            </span>
+                          </div>
+                          {match.venue ? (
+                            <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                              <MapPin className="h-3 w-3" />
+                              {match.venue}
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          <div>{matchStageLabels[match.stage]}</div>
+                          {match.group ? (
+                            <div className="text-muted-foreground">{match.group.name}</div>
+                          ) : null}
+                          {match.round ? (
+                            <div className="text-muted-foreground">
+                              Round {match.round}
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {formatDate(match.scheduledAt, true)}
+                        </TableCell>
+                        <TableCell>
+                          <div className="space-y-1.5">
+                            <Badge variant={statusVariant(match.status)}>
+                              {matchStatusLabels[match.status]}
+                            </Badge>
+                            <MatchStatusControl
+                              match={match}
+                              onUpdated={matchesQuery.reload}
+                              setError={setFormError}
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button size="sm" variant="outline" asChild>
+                              <Link
+                                to={`/admin/matches/${match.id}/score`}
+                                onClick={() => openScorecard(match)}
+                              >
+                                Enter
+                              </Link>
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => void deleteMatch(match)}
+                              disabled={deletingId === match.id}
+                              aria-label={`Delete ${match.teamA.name} versus ${match.teamB.name}`}
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            >
+                              {deletingId === match.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : null}
+
+              <p className="mt-4 rounded-lg bg-secondary/40 p-3 text-xs text-muted-foreground">
+                Scorecard entry currently saves drafts on this device. Match status,
+                groups and fixtures here are stored in the database.
+              </p>
+            </CardContent>
+          </Card>
+
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Plus className="h-4 w-4 text-primary" />
+                  Add team
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {teamsQuery.error ? <AdminAlert>{teamsQuery.error}</AdminAlert> : null}
+                <form className="space-y-3" onSubmit={handleAddTeam} noValidate>
+                  <p className="rounded-lg bg-secondary/50 p-2.5 text-xs text-muted-foreground">
+                    {teams.length} team{teams.length === 1 ? "" : "s"} in this
+                    tournament. Teams are created without players; open Teams to fill
+                    the squads.
+                  </p>
+
+                  <AdminField label="Team name" htmlFor="quick-team-name">
+                    <Input
+                      id="quick-team-name"
+                      value={teamForm.name}
+                      onChange={(event) =>
+                        setTeamForm((prev) => ({ ...prev, name: event.target.value }))
+                      }
+                      placeholder="Warriors CC"
+                      maxLength={60}
+                    />
+                  </AdminField>
+
+                  <div className="grid grid-cols-[1fr_auto] gap-3">
+                    <AdminField
+                      label="Short name"
+                      htmlFor="quick-team-short"
+                      hint="Up to 6 characters"
+                    >
+                      <Input
+                        id="quick-team-short"
+                        value={teamForm.shortName}
+                        onChange={(event) =>
+                          setTeamForm((prev) => ({
+                            ...prev,
+                            shortName: event.target.value,
+                          }))
+                        }
+                        placeholder="WAR"
+                        maxLength={6}
+                      />
+                    </AdminField>
+                    <AdminField label="Colour" htmlFor="quick-team-color">
+                      <input
+                        id="quick-team-color"
+                        type="color"
+                        value={teamForm.colorHex}
+                        onChange={(event) =>
+                          setTeamForm((prev) => ({
+                            ...prev,
+                            colorHex: event.target.value,
+                          }))
+                        }
+                        className="h-10 w-14 cursor-pointer rounded-lg border border-input bg-background p-1"
+                      />
+                    </AdminField>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={teamSubmitting || !tournamentId}
+                  >
+                    {teamSubmitting ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Plus className="mr-2 h-4 w-4" />
+                    )}
+                    Add team
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <FolderPlus className="h-4 w-4 text-primary" />
+                  Groups
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {groupsQuery.error ? <AdminAlert>{groupsQuery.error}</AdminAlert> : null}
+
+                <form className="space-y-3" onSubmit={handleGenerateGroups} noValidate>
+                  <p className="rounded-lg bg-secondary/50 p-2.5 text-xs text-muted-foreground">
+                    {teams.length} team{teams.length === 1 ? "" : "s"} ·{" "}
+                    {groups.length} group{groups.length === 1 ? "" : "s"} ·{" "}
+                    {groupMatchCount} group fixture
+                    {groupMatchCount === 1 ? "" : "s"}
+                  </p>
+
+                  <AdminField
+                    label="Number of groups"
+                    htmlFor="group-count"
+                    hint={
+                      teams.length < 2
+                        ? "Add at least two teams first"
+                        : `Up to ${maxGroups} group${maxGroups === 1 ? "" : "s"} for ${teams.length} teams`
+                    }
+                  >
+                    <Input
+                      id="group-count"
+                      type="number"
+                      min={1}
+                      max={maxGroups}
+                      value={groupCount}
+                      onChange={(event) => setGroupCount(event.target.value)}
+                    />
+                  </AdminField>
+
+                  <label
+                    htmlFor="group-auto-fixtures"
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/60 p-3"
+                  >
+                    <input
+                      id="group-auto-fixtures"
+                      type="checkbox"
+                      checked={autoFixtures}
+                      onChange={(event) => setAutoFixtures(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-input accent-[var(--primary)]"
+                    />
+                    <span>
+                      <span className="block text-sm font-medium">
+                        Auto-create round-robin fixtures
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        Every team plays every other team in its group once.
+                      </span>
+                    </span>
+                  </label>
+
+                  {showGroupSchedule ? (
+                    <div className="space-y-3 rounded-lg border border-border/60 p-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Fixture schedule
+                      </p>
+                      <AdminField label="First match" htmlFor="group-start">
+                        <Input
+                          id="group-start"
+                          type="datetime-local"
+                          value={groupStartAt}
+                          onChange={(event) => setGroupStartAt(event.target.value)}
+                        />
+                      </AdminField>
+                      <div className="grid grid-cols-2 gap-2">
+                        <AdminField
+                          label="Gap"
+                          htmlFor="group-gap"
+                          hint="Minutes"
+                        >
+                          <Input
+                            id="group-gap"
+                            type="number"
+                            min={15}
+                            max={10080}
+                            value={intervalMinutes}
+                            onChange={(event) => setIntervalMinutes(event.target.value)}
+                          />
+                        </AdminField>
+                        <AdminField label="Venue" htmlFor="group-venue" hint="Optional">
+                          <Input
+                            id="group-venue"
+                            value={groupVenue}
+                            onChange={(event) => setGroupVenue(event.target.value)}
+                            maxLength={160}
+                          />
+                        </AdminField>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={groupBusy || groupMatchCount > 0 || teams.length < 2}
+                  >
+                    {groupBusy ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <FolderPlus className="mr-2 h-4 w-4" />
+                    )}
+                    Create / regenerate groups
+                  </Button>
+
+                  {groupMatchCount > 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Delete the group fixtures first to regenerate the split.
+                    </p>
+                  ) : null}
+                </form>
+
+                {groups.length > 0 ? (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Current groups
+                    </p>
+                    {groups.map((group) => (
+                      <GroupCard
+                        key={group.id}
+                        group={group}
+                        tournamentId={tournamentId}
+                        onChanged={() => {
+                          groupsQuery.reload()
+                          matchesQuery.reload()
+                        }}
+                        onDelete={() => void handleDeleteGroup(group)}
+                        setError={setFormError}
+                        setNotice={setNotice}
+                      />
+                    ))}
+
+                    {groupMatchCount === 0 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => void handleGenerateFixtures()}
+                        disabled={groupBusy}
+                      >
+                        {groupBusy ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <CalendarPlus className="mr-2 h-4 w-4" />
+                        )}
+                        Auto-create group fixtures
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+                    No groups yet. Choose how many groups and create them.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <CalendarPlus className="h-4 w-4 text-primary" />
+                  New fixture
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form className="space-y-3" onSubmit={handleSubmit} noValidate>
+                  {selectedTournament ? (
+                    <p className="rounded-lg bg-secondary/50 p-2.5 text-xs text-muted-foreground">
+                      {selectedTournament.name} · {selectedTournament.oversPerInnings} overs ·{" "}
+                      {selectedTournament.playersPerSide} a side
+                    </p>
+                  ) : null}
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <AdminField label="Stage" htmlFor="m-stage">
+                      <AdminSelect
+                        id="m-stage"
+                        value={form.stage}
+                        onChange={(event) =>
+                          set("stage", event.target.value as MatchStage)
+                        }
+                      >
+                        {matchStages.map((stage) => (
+                          <option key={stage} value={stage}>
+                            {matchStageLabels[stage]}
+                          </option>
+                        ))}
+                      </AdminSelect>
+                    </AdminField>
+                    <AdminField label="Round" htmlFor="m-round" hint="Optional">
+                      <Input
+                        id="m-round"
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={form.round}
+                        onChange={(event) => set("round", event.target.value)}
+                      />
+                    </AdminField>
+                  </div>
+
+                  <AdminField label="Team A" htmlFor="m-team-a">
+                    <AdminSelect
+                      id="m-team-a"
+                      value={form.teamAId}
+                      onChange={(event) => set("teamAId", event.target.value)}
+                      disabled={teams.length < 2}
+                    >
+                      <option value="">
+                        {teams.length < 2 ? "Need at least two teams" : "Select team…"}
+                      </option>
+                      {teams.map((team) => (
+                        <option key={team.id} value={team.id}>
+                          {team.name}
+                        </option>
+                      ))}
+                    </AdminSelect>
+                  </AdminField>
+
+                  <AdminField label="Team B" htmlFor="m-team-b">
+                    <AdminSelect
+                      id="m-team-b"
+                      value={form.teamBId}
+                      onChange={(event) => set("teamBId", event.target.value)}
+                      disabled={teams.length < 2}
+                    >
+                      <option value="">
+                        {teams.length < 2 ? "Need at least two teams" : "Select team…"}
+                      </option>
+                      {teams.map((team) => (
+                        <option key={team.id} value={team.id}>
+                          {team.name}
+                        </option>
+                      ))}
+                    </AdminSelect>
+                  </AdminField>
+
+                  <AdminField label="Scheduled at" htmlFor="m-when">
+                    <Input
+                      id="m-when"
+                      type="datetime-local"
+                      value={form.scheduledAt}
+                      onChange={(event) => set("scheduledAt", event.target.value)}
+                    />
+                  </AdminField>
+
+                  <AdminField label="Venue" htmlFor="m-venue" hint="Optional">
+                    <Input
+                      id="m-venue"
+                      value={form.venue}
+                      onChange={(event) => set("venue", event.target.value)}
+                      maxLength={160}
+                    />
+                  </AdminField>
+
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={submitting || teams.length < 2}
+                  >
+                    {submitting ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <CalendarPlus className="mr-2 h-4 w-4" />
+                    )}
+                    Schedule match
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}

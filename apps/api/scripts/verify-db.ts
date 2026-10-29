@@ -12,7 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import { PrismaClient } from "@prisma/client";
-import "dotenv/config";
+import "../src/loadEnv.js";
 
 const prisma = new PrismaClient();
 const failures: string[] = [];
@@ -38,6 +38,7 @@ async function main() {
     "awards",
     "batting_entries",
     "bowling_entries",
+    "group_teams",
     "innings",
     "match_players",
     "match_revisions",
@@ -48,6 +49,7 @@ async function main() {
     "system_settings",
     "team_memberships",
     "teams",
+    "tournament_groups",
     "tournaments",
     "users",
   ];

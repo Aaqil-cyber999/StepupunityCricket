@@ -10,6 +10,7 @@ coverage/
 
 apps/api/uploads/
 apps/api/backups/
+.local/
 *.log
 npm-debug.log*
 

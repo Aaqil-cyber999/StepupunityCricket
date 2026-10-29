@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { findPlayerBySlug, initials, roleLabels } from "@/data/players"
+import { TeamLink } from "@/components/TeamLink"
 
 function format(value: number | null, digits = 2, fallback = "—") {
   return value === null || Number.isNaN(value) ? fallback : value.toFixed(digits)
@@ -45,7 +46,7 @@ function StatCard({
   )
 }
 
-function CareerRow({ label, value }: { label: string; value: string | number }) {
+function CareerRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-center justify-between border-b border-border/40 py-2.5 last:border-0">
       <span className="text-sm text-muted-foreground">{label}</span>
@@ -101,7 +102,7 @@ export function PlayerProfilePage() {
                     style={{ backgroundColor: player.teamColor }}
                     aria-hidden="true"
                   />
-                  {player.team}
+                  <TeamLink name={player.team} />
                 </Badge>
               </div>
               <div className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
@@ -198,7 +199,7 @@ export function PlayerProfilePage() {
             <CareerRow label="Player of the Match" value={s.playerOfMatch} />
             <CareerRow label="Matches played" value={s.matches} />
             <CareerRow label="Role" value={roleLabels[player.role]} />
-            <CareerRow label="Team" value={player.team} />
+            <CareerRow label="Team" value={<TeamLink name={player.team} />} />
           </CardContent>
         </Card>
       </div>
@@ -233,12 +234,7 @@ export function PlayerProfilePage() {
                         {match.date}
                       </TableCell>
                       <TableCell className="font-medium">
-                        <Link
-                          to={`/matches/${match.matchId}`}
-                          className="rounded-sm underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {match.opponent}
-                        </Link>
+                        <TeamLink name={match.opponent} />
                         {match.playerOfMatch ? (
                           <Badge variant="success" className="ml-2">
                             POM

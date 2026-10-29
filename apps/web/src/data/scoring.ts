@@ -76,8 +76,41 @@ export const fixtures: Fixture[] = [
   },
 ]
 
+const fixtureStoragePrefix = "su:fixture:"
+
+/**
+ * Lets a database fixture open in the local scorecard editor. The editor's
+ * data model is still device-local, so the selected match is remembered for
+ * the session and looked up by `getFixture`.
+ */
+export function rememberFixture(fixture: Fixture) {
+  try {
+    sessionStorage.setItem(
+      `${fixtureStoragePrefix}${fixture.id}`,
+      JSON.stringify(fixture),
+    )
+  } catch {
+    // Private browsing / quota - the fallback fixture is still usable.
+  }
+}
+
 export function getFixture(id: string | undefined): Fixture {
-  return fixtures.find((fixture) => fixture.id === id) ?? fixtures[0]!
+  if (!id) return fixtures[0]!
+
+  const known = fixtures.find((fixture) => fixture.id === id)
+  if (known) return known
+
+  try {
+    const raw = sessionStorage.getItem(`${fixtureStoragePrefix}${id}`)
+    if (raw) {
+      const stored = JSON.parse(raw) as Fixture
+      if (stored?.id === id && stored.teamA && stored.teamB) return stored
+    }
+  } catch {
+    // Ignore malformed session storage and fall through.
+  }
+
+  return fixtures[0]!
 }
 
 export interface BattingEntry {
@@ -113,6 +146,38 @@ export interface Innings {
   batting: BattingEntry[]
   bowling: BowlingEntry[]
   extras: Extras
+  live?: LiveState
+}
+
+export interface LiveSnapshot {
+  batting: BattingEntry[]
+  bowling: BowlingEntry[]
+  extras: Extras
+  strikerId: string
+  nonStrikerId: string
+  bowlerId: string
+  ballsThisOver: number
+  runsThisOver: number
+  maidenEligible: boolean
+  needsBowler: boolean
+  complete: boolean
+  recentBalls: string[]
+}
+
+export interface LiveState {
+  strikerId: string
+  nonStrikerId: string
+  bowlerId: string
+  /** Legal balls bowled in the current over (0–5). */
+  ballsThisOver: number
+  /** Runs charged to the bowler in the current over. */
+  runsThisOver: number
+  /** False when play started mid-over, so a maiden cannot be credited for it. */
+  maidenEligible: boolean
+  needsBowler: boolean
+  complete: boolean
+  recentBalls: string[]
+  history: LiveSnapshot[]
 }
 
 export interface MatchSetup {
@@ -181,7 +246,7 @@ export function createBattingEntry(player = ""): BattingEntry {
 }
 
 export function createBowlingEntry(player = ""): BowlingEntry {
-  return { id: newId(), player, overs: "0", maidens: 0, runs: 0, wickets: 0 }
+  return { id: newId(), player, overs: "0.0", maidens: 0, runs: 0, wickets: 0 }
 }
 
 function emptyExtras(): Extras {
@@ -271,7 +336,6 @@ export function activeBatters(innings: Innings): BattingEntry[] {
 export function activeBowlers(innings: Innings): BowlingEntry[] {
   return innings.bowling.filter(
     (entry) =>
-      entry.player.trim() !== "" ||
       oversToBalls(entry.overs) > 0 ||
       entry.runs > 0 ||
       entry.wickets > 0 ||
@@ -295,8 +359,9 @@ export function inningsTotals(innings: Innings): InningsTotals {
   const extras = extrasTotal(innings.extras)
   const runs = batters.reduce((sum, entry) => sum + entry.runs, 0) + extras
   const wickets = batters.filter(isDismissed).length
-  const balls =
-    batters.reduce((sum, entry) => sum + entry.balls, 0) + innings.extras.wides + innings.extras.noBalls
+  // Every legal delivery is faced by the striker, so batter balls are the
+  // only source of team balls. Wides and no-balls must not be added here.
+  const balls = batters.reduce((sum, entry) => sum + entry.balls, 0)
   return {
     runs,
     wickets,
@@ -348,7 +413,6 @@ export function validateSetup(fixture: Fixture, setup: MatchSetup): Issue[] {
 export function validateInnings(innings: Innings, setup: MatchSetup): Issue[] {
   const issues: Issue[] = []
   const batters = activeBatters(innings)
-  const bowlers = activeBowlers(innings)
   const maxWickets = setup.playersPerSide - 1
 
   if (batters.length === 0) {
@@ -494,6 +558,9 @@ export function playerOfMatchOptions(innings: [Innings, Innings]): string[] {
   for (const entry of [...innings[0].batting, ...innings[1].batting]) {
     if (entry.player.trim()) names.add(entry.player.trim())
   }
+  for (const entry of [...innings[0].bowling, ...innings[1].bowling]) {
+    if (entry.player.trim()) names.add(entry.player.trim())
+  }
   return [...names]
 }
 
@@ -549,14 +616,6 @@ export function clearDraft(fixtureId: string) {
 
 export function saveCompleted(match: CompletedMatch) {
   writeJson(`${COMPLETED_PREFIX}${match.setup.fixtureId}`, match)
-  try {
-    window.localStorage.setItem(
-      `${COMPLETED_PREFIX}index`,
-      JSON.stringify(listCompleted().map((entry) => entry.setup.fixtureId)),
-    )
-  } catch {
-    // ignore
-  }
 }
 
 export function loadCompleted(fixtureId: string): CompletedMatch | null {

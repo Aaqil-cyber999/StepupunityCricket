@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PlayerLink } from "@/components/PlayerLink"
+import { TeamLink } from "@/components/TeamLink"
 import { ArrowLeft, MapPin, Calendar, AlertCircle } from "lucide-react"
 
 const inningsA = {
@@ -55,7 +56,9 @@ export function MatchDetailPage() {
                 WAR
               </div>
               <div>
-                <div className="text-lg font-semibold">Warriors CC</div>
+                <div className="text-lg font-semibold">
+                  <TeamLink name="Warriors CC" className="font-semibold" />
+                </div>
                 <div className="text-3xl font-bold text-primary">178/8</div>
                 <div className="text-xs text-muted-foreground">20.0 overs</div>
               </div>
@@ -63,7 +66,9 @@ export function MatchDetailPage() {
             <div className="text-sm font-medium text-muted-foreground">vs</div>
             <div className="flex flex-1 items-center gap-4 sm:justify-end">
               <div className="sm:text-right">
-                <div className="text-lg font-semibold">Lions CC</div>
+                <div className="text-lg font-semibold">
+                  <TeamLink name="Lions CC" className="font-semibold" />
+                </div>
                 <div className="text-3xl font-bold">154/9</div>
                 <div className="text-xs text-muted-foreground">20.0 overs</div>
               </div>
@@ -73,7 +78,7 @@ export function MatchDetailPage() {
             </div>
           </div>
           <div className="mt-6 rounded-lg bg-primary/10 px-4 py-3 text-sm font-medium text-primary">
-            Warriors CC won by 24 runs
+            <TeamLink name="Warriors CC" className="font-semibold" /> won by 24 runs
           </div>
           <div className="mt-4 flex flex-wrap gap-4 text-sm text-muted-foreground">
             <span className="flex items-center gap-2">
@@ -90,8 +95,8 @@ export function MatchDetailPage() {
 
       <Tabs defaultValue="innings1">
         <TabsList className="mb-6">
-          <TabsTrigger value="innings1">Warriors CC innings</TabsTrigger>
-          <TabsTrigger value="innings2">Lions CC innings</TabsTrigger>
+          <TabsTrigger value="innings1">1st innings</TabsTrigger>
+          <TabsTrigger value="innings2">2nd innings</TabsTrigger>
         </TabsList>
 
         <TabsContent value="innings1" className="space-y-6">
@@ -104,27 +109,42 @@ export function MatchDetailPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Batter</TableHead>
-                      <TableHead>Dismissal</TableHead>
-                      <TableHead className="text-right">R</TableHead>
-                      <TableHead className="text-right">B</TableHead>
-                      <TableHead className="text-right">4s</TableHead>
-                      <TableHead className="text-right">6s</TableHead>
-                      <TableHead className="text-right">SR</TableHead>
+                      <TableHead className="px-2 sm:px-3">Batter</TableHead>
+                      <TableHead className="hidden px-2 sm:table-cell sm:px-3">Dismissal</TableHead>
+                      <TableHead className="px-2 text-right sm:px-3">R</TableHead>
+                      <TableHead className="px-2 text-right sm:px-3">B</TableHead>
+                      <TableHead className="px-2 text-right sm:px-3">4s</TableHead>
+                      <TableHead className="px-2 text-right sm:px-3">6s</TableHead>
+                      <TableHead className="px-2 text-right sm:px-3">SR</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {inningsA.batting.map((b) => (
                       <TableRow key={b.name}>
-                        <TableCell>
+                        <TableCell className="px-2 sm:px-3">
                           <PlayerLink name={b.name} />
+                          <span className="mt-0.5 block text-xs text-muted-foreground sm:hidden">
+                            {b.dismissal}
+                          </span>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">{b.dismissal}</TableCell>
-                        <TableCell className="text-right font-bold">{b.runs}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{b.balls}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{b.fours}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{b.sixes}</TableCell>
-                        <TableCell className="text-right font-mono text-xs">{b.sr.toFixed(2)}</TableCell>
+                        <TableCell className="hidden px-2 text-muted-foreground sm:table-cell sm:px-3">
+                          {b.dismissal}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-2 text-right font-bold sm:px-3">
+                          {b.runs}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-2 text-right text-muted-foreground sm:px-3">
+                          {b.balls}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-2 text-right text-muted-foreground sm:px-3">
+                          {b.fours}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-2 text-right text-muted-foreground sm:px-3">
+                          {b.sixes}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-2 text-right font-mono text-xs sm:px-3">
+                          {b.sr.toFixed(2)}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -146,25 +166,33 @@ export function MatchDetailPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Bowler</TableHead>
-                      <TableHead className="text-right">O</TableHead>
-                      <TableHead className="text-right">M</TableHead>
-                      <TableHead className="text-right">R</TableHead>
-                      <TableHead className="text-right">W</TableHead>
-                      <TableHead className="text-right">Econ</TableHead>
+                      <TableHead className="px-2 sm:px-3">Bowler</TableHead>
+                      <TableHead className="px-2 text-right sm:px-3">O</TableHead>
+                      <TableHead className="px-2 text-right sm:px-3">M</TableHead>
+                      <TableHead className="px-2 text-right sm:px-3">R</TableHead>
+                      <TableHead className="px-2 text-right sm:px-3">W</TableHead>
+                      <TableHead className="px-2 text-right sm:px-3">Econ</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {inningsA.bowling.map((b) => (
                       <TableRow key={b.name}>
-                        <TableCell>
+                        <TableCell className="px-2 sm:px-3">
                           <PlayerLink name={b.name} />
                         </TableCell>
-                        <TableCell className="text-right">{b.overs}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{b.maidens}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{b.runs}</TableCell>
-                        <TableCell className="text-right font-bold text-primary">{b.wickets}</TableCell>
-                        <TableCell className="text-right font-mono text-xs">{b.econ.toFixed(2)}</TableCell>
+                        <TableCell className="whitespace-nowrap px-2 text-right sm:px-3">{b.overs}</TableCell>
+                        <TableCell className="whitespace-nowrap px-2 text-right text-muted-foreground sm:px-3">
+                          {b.maidens}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-2 text-right text-muted-foreground sm:px-3">
+                          {b.runs}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-2 text-right font-bold text-primary sm:px-3">
+                          {b.wickets}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-2 text-right font-mono text-xs sm:px-3">
+                          {b.econ.toFixed(2)}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

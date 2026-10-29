@@ -2,7 +2,19 @@ import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Trophy, Calendar, Users, BarChart3, ArrowRight, Activity } from "lucide-react"
+import { TeamLink } from "@/components/TeamLink"
+import { Trophy, Calendar, Users, BarChart3, ArrowRight, Activity, MapPin } from "lucide-react"
+
+const liveMatch = {
+  id: 1,
+  tournament: "Step Up Unity Summer League 2026",
+  tournamentSlug: "summer-league-2026",
+  teamA: { name: "Warriors CC", short: "WAR", score: "145/6", overs: "20.0" },
+  teamB: { name: "Eagles United", short: "EAG", score: "78/3", overs: "12.4" },
+  runsNeeded: 68,
+  ballsLeft: 44,
+  venue: "Unity Ground A",
+}
 
 export function HomePage() {
   return (
@@ -36,6 +48,82 @@ export function HomePage() {
               <Button size="lg" variant="outline" asChild>
                 <Link to="/matches">View Live Matches</Link>
               </Button>
+            </div>
+
+            <div className="mx-auto mt-10 max-w-3xl text-left">
+              <Card className="overflow-hidden border-primary/30 bg-card/80 shadow-2xl shadow-primary/10 backdrop-blur">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <Badge variant="success" className="gap-1.5">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+                      LIVE NOW
+                    </Badge>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {liveMatch.tournament}
+                    </span>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center justify-between gap-3 sm:gap-6">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary">
+                        {liveMatch.teamA.short}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="truncate font-semibold">
+                          <TeamLink name={liveMatch.teamA.name} className="font-semibold" />
+                        </div>
+                        <div className="text-2xl font-bold text-primary">
+                          {liveMatch.teamA.score}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          ({liveMatch.teamA.overs} ov)
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      vs
+                    </div>
+
+                    <div className="flex min-w-0 flex-1 items-center justify-end gap-3 text-right">
+                      <div className="min-w-0">
+                        <div className="truncate font-semibold">
+                          <TeamLink name={liveMatch.teamB.name} className="font-semibold" />
+                        </div>
+                        <div className="text-2xl font-bold">{liveMatch.teamB.score}</div>
+                        <div className="text-xs text-muted-foreground">
+                          ({liveMatch.teamB.overs} ov)
+                        </div>
+                      </div>
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-secondary text-sm font-bold">
+                        {liveMatch.teamB.short}
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="mt-4 rounded-lg bg-primary/10 px-3 py-2 text-center text-xs font-medium text-primary sm:text-sm">
+                    <TeamLink name={liveMatch.teamB.name} className="font-semibold" /> need{" "}
+                    {liveMatch.runsNeeded} runs from{" "}
+                    {liveMatch.ballsLeft} balls
+                  </p>
+
+                  <div className="mt-3 flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <MapPin className="h-3.5 w-3.5" />
+                      {liveMatch.venue}
+                    </span>
+                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                      <Button size="sm" variant="outline" asChild>
+                        <Link to={`/tournaments/${liveMatch.tournamentSlug}`}>Follow live tournament</Link>
+                      </Button>
+                      <Button size="sm" asChild>
+                        <Link to={`/matches/${liveMatch.id}`}>Follow live match</Link>
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           </div>
         </div>
@@ -96,7 +184,7 @@ export function HomePage() {
       {/* Stats Preview */}
       <section className="border-y border-border/40 bg-card/30">
         <div className="container mx-auto px-4 py-16 sm:px-6 lg:px-8">
-          <div className="grid gap-8 md:grid-cols-4">
+          <div className="grid gap-8 md:grid-cols-3">
             <div className="text-center">
               <div className="mb-2 text-4xl font-bold text-primary">100%</div>
               <div className="text-sm text-muted-foreground">Facts-Based Stats</div>
@@ -108,10 +196,6 @@ export function HomePage() {
             <div className="text-center">
               <div className="mb-2 text-4xl font-bold text-primary">Mobile</div>
               <div className="text-sm text-muted-foreground">First Scoring Wizard</div>
-            </div>
-            <div className="text-center">
-              <div className="mb-2 text-4xl font-bold text-primary">Role</div>
-              <div className="text-sm text-muted-foreground">Based Access Control</div>
             </div>
           </div>
         </div>

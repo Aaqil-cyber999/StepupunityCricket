@@ -11,7 +11,10 @@
 import { PrismaClient } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
 import { DEFAULT_SETTINGS } from "@stepup/shared";
-import "dotenv/config";
+// Loads the repository-level .env: `npm run seed` starts in apps/api, where a
+// plain `dotenv/config` would miss the repo-root file and silently fall back to
+// the default bootstrap credentials.
+import "../src/loadEnv.js";
 
 const prisma = new PrismaClient();
 
@@ -26,6 +29,7 @@ async function seedSuperAdmin() {
   const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@stepupunity.local").toLowerCase();
   const password = process.env.SEED_ADMIN_PASSWORD ?? "StepUp!Admin2026";
   const name = process.env.SEED_ADMIN_NAME ?? "Platform Owner";
+  const explicitPassword = Boolean(process.env.SEED_ADMIN_PASSWORD);
 
   if (process.env.NODE_ENV === "production" && !process.env.SEED_ADMIN_PASSWORD) {
     throw new Error(
@@ -38,10 +42,12 @@ async function seedSuperAdmin() {
   const user = await prisma.user.upsert({
     where: { email },
     update: {
-      // Never silently reset an existing password on re-seed.
       name,
       role: "SUPER_ADMIN",
       isActive: true,
+      // An explicitly configured SEED_ADMIN_PASSWORD is an operator request to
+      // (re)set the bootstrap account, so the seed can be used to recover it.
+      ...(explicitPassword ? { passwordHash, mustChangePassword: false } : {}),
     },
     create: {
       email,
@@ -49,7 +55,9 @@ async function seedSuperAdmin() {
       passwordHash,
       role: "SUPER_ADMIN",
       isActive: true,
-      mustChangePassword: true,
+      // Only the generated fallback password must be changed on first login;
+      // an operator-chosen password is ready to use as-is.
+      mustChangePassword: !explicitPassword,
     },
   });
 

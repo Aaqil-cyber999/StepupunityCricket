@@ -159,10 +159,10 @@ model User {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tournamentsCreated Tournament[]      @relation("TournamentCreatedBy")
-  matchesFinalized   Match[]           @relation("MatchFinalizedBy")
-  scorecardCorrected Match[]           @relation("MatchCorrectedBy")
-  resultOverrides    Match[]           @relation("MatchResultOverriddenBy")
+  tournamentsCreated Tournament[]    @relation("TournamentCreatedBy")
+  matchesFinalized   Match[]         @relation("MatchFinalizedBy")
+  scorecardCorrected Match[]         @relation("MatchCorrectedBy")
+  resultOverrides    Match[]         @relation("MatchResultOverriddenBy")
   revisions          MatchRevision[]
   awardsCreated      Award[]
   auditLogs          AuditLog[]
@@ -202,27 +202,27 @@ model Player {
   isActive     Boolean      @default(true) @map("is_active")
 
   // Player de-duplication: a merged player points at the surviving record.
-  mergedIntoId String?  @map("merged_into_id")
+  mergedIntoId String?   @map("merged_into_id")
   mergedAt     DateTime? @map("merged_at") @db.Timestamptz(3)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  mergedInto     Player?  @relation("PlayerMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
-  mergedFrom     Player[] @relation("PlayerMerge")
-  registrations  PlayerRegistration[]
-  memberships    TeamMembership[]
-  matchSelections MatchPlayer[]
-  battingEntries BattingEntry[] @relation("BattingEntryPlayer")
-  timesBowled    BattingEntry[] @relation("BattingEntryBowler")
-  fieldingDismissals BattingEntry[] @relation("BattingEntryFielder")
-  assistDismissals   BattingEntry[] @relation("BattingEntrySecondFielder")
-  bowlingEntries BowlingEntry[]
-  captainedTeams Team[]         @relation("TeamCaptain")
-  viceCaptainedTeams Team[]     @relation("TeamViceCaptain")
-  matchesAsPlayerOfMatch Match[] @relation("MatchPlayerOfMatch")
-  awards         Award[]
-  statCache      PlayerStatCache?
+  mergedInto             Player?              @relation("PlayerMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedFrom             Player[]             @relation("PlayerMerge")
+  registrations          PlayerRegistration[]
+  memberships            TeamMembership[]
+  matchSelections        MatchPlayer[]
+  battingEntries         BattingEntry[]       @relation("BattingEntryPlayer")
+  timesBowled            BattingEntry[]       @relation("BattingEntryBowler")
+  fieldingDismissals     BattingEntry[]       @relation("BattingEntryFielder")
+  assistDismissals       BattingEntry[]       @relation("BattingEntrySecondFielder")
+  bowlingEntries         BowlingEntry[]
+  captainedTeams         Team[]               @relation("TeamCaptain")
+  viceCaptainedTeams     Team[]               @relation("TeamViceCaptain")
+  matchesAsPlayerOfMatch Match[]              @relation("MatchPlayerOfMatch")
+  awards                 Award[]
+  statCache              PlayerStatCache?
 
   @@index([lastName, firstName])
   @@index([isActive])
@@ -235,29 +235,30 @@ model Player {
 // ---------------------------------------------------------------------------
 
 model Tournament {
-  id              String           @id @default(cuid())
-  name            String           @db.VarChar(120)
-  slug            String           @unique @db.VarChar(140)
-  status          TournamentStatus @default(DRAFT)
-  startDate       DateTime         @map("start_date") @db.Timestamptz(3)
-  endDate         DateTime?        @map("end_date") @db.Timestamptz(3)
-  venue           String           @db.VarChar(160)
-  oversPerInnings Int              @default(20) @map("overs_per_innings")
-  playersPerSide  Int              @default(11) @map("players_per_side")
-  maxSquadSize    Int              @default(15) @map("max_squad_size")
-  pointsForWin    Int              @default(2) @map("points_for_win")
-  pointsForTie    Int              @default(1) @map("points_for_tie")
-  pointsForNoResult Int            @default(0) @map("points_for_no_result")
-  notes           String?          @db.VarChar(4000)
-  statusReason    String?          @map("status_reason") @db.VarChar(500)
-  createdById     String?          @map("created_by_id")
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                String           @id @default(cuid())
+  name              String           @db.VarChar(120)
+  slug              String           @unique @db.VarChar(140)
+  status            TournamentStatus @default(DRAFT)
+  startDate         DateTime         @map("start_date") @db.Timestamptz(3)
+  endDate           DateTime?        @map("end_date") @db.Timestamptz(3)
+  venue             String           @db.VarChar(160)
+  oversPerInnings   Int              @default(20) @map("overs_per_innings")
+  playersPerSide    Int              @default(11) @map("players_per_side")
+  maxSquadSize      Int              @default(15) @map("max_squad_size")
+  pointsForWin      Int              @default(2) @map("points_for_win")
+  pointsForTie      Int              @default(1) @map("points_for_tie")
+  pointsForNoResult Int              @default(0) @map("points_for_no_result")
+  notes             String?          @db.VarChar(4000)
+  statusReason      String?          @map("status_reason") @db.VarChar(500)
+  createdById       String?          @map("created_by_id")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   createdBy     User?                @relation("TournamentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   registrations PlayerRegistration[]
   teams         Team[]
   memberships   TeamMembership[]
+  groups        TournamentGroup[]
   matches       Match[]
   awards        Award[]
 
@@ -267,14 +268,14 @@ model Tournament {
 }
 
 model PlayerRegistration {
-  id          String             @id @default(cuid())
-  tournamentId String            @map("tournament_id")
-  playerId    String             @map("player_id")
-  status      RegistrationStatus @default(REGISTERED)
-  skillRating Int?               @map("skill_rating")
-  registeredAt DateTime          @default(now()) @map("registered_at") @db.Timestamptz(3)
-  withdrawnAt DateTime?          @map("withdrawn_at") @db.Timestamptz(3)
-  reason      String?            @db.VarChar(500)
+  id           String             @id @default(cuid())
+  tournamentId String             @map("tournament_id")
+  playerId     String             @map("player_id")
+  status       RegistrationStatus @default(REGISTERED)
+  skillRating  Int?               @map("skill_rating")
+  registeredAt DateTime           @default(now()) @map("registered_at") @db.Timestamptz(3)
+  withdrawnAt  DateTime?          @map("withdrawn_at") @db.Timestamptz(3)
+  reason       String?            @db.VarChar(500)
 
   tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   player     Player     @relation(fields: [playerId], references: [id], onDelete: Restrict)
@@ -290,29 +291,30 @@ model PlayerRegistration {
 // ---------------------------------------------------------------------------
 
 model Team {
-  id            String   @id @default(cuid())
-  tournamentId  String   @map("tournament_id")
-  name          String   @db.VarChar(60)
-  shortName     String?  @map("short_name") @db.VarChar(6)
-  colorHex      String   @default("#22c55e") @map("color_hex") @db.VarChar(7)
-  captainPlayerId       String? @map("captain_player_id")
-  viceCaptainPlayerId   String? @map("vice_captain_player_id")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                  String   @id @default(cuid())
+  tournamentId        String   @map("tournament_id")
+  name                String   @db.VarChar(60)
+  shortName           String?  @map("short_name") @db.VarChar(6)
+  colorHex            String   @default("#22c55e") @map("color_hex") @db.VarChar(7)
+  captainPlayerId     String?  @map("captain_player_id")
+  viceCaptainPlayerId String?  @map("vice_captain_player_id")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tournament    Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  captain       Player?    @relation("TeamCaptain", fields: [captainPlayerId], references: [id], onDelete: SetNull)
-  viceCaptain   Player?    @relation("TeamViceCaptain", fields: [viceCaptainPlayerId], references: [id], onDelete: SetNull)
-  memberships   TeamMembership[]
+  tournament      Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  captain         Player?          @relation("TeamCaptain", fields: [captainPlayerId], references: [id], onDelete: SetNull)
+  viceCaptain     Player?          @relation("TeamViceCaptain", fields: [viceCaptainPlayerId], references: [id], onDelete: SetNull)
+  memberships     TeamMembership[]
+  groupMembership GroupTeam?
   matchSelections MatchPlayer[]
-  matchesAsTeamA Match[] @relation("MatchTeamA")
-  matchesAsTeamB Match[] @relation("MatchTeamB")
-  inningsBatting Innings[] @relation("InningsBattingTeam")
-  inningsBowling Innings[] @relation("InningsBowlingTeam")
-  battingEntries BattingEntry[]
-  bowlingEntries BowlingEntry[]
-  tossWins       Match[]  @relation("MatchTossWinner")
-  matchWins      Match[]  @relation("MatchWinner")
+  matchesAsTeamA  Match[]          @relation("MatchTeamA")
+  matchesAsTeamB  Match[]          @relation("MatchTeamB")
+  inningsBatting  Innings[]        @relation("InningsBattingTeam")
+  inningsBowling  Innings[]        @relation("InningsBowlingTeam")
+  battingEntries  BattingEntry[]
+  bowlingEntries  BowlingEntry[]
+  tossWins        Match[]          @relation("MatchTossWinner")
+  matchWins       Match[]          @relation("MatchWinner")
 
   /// Composite key target for TeamMembership's (teamId, tournamentId) FK.
   @@unique([id, tournamentId])
@@ -342,69 +344,110 @@ model TeamMembership {
 }
 
 // ---------------------------------------------------------------------------
+// Groups (league phase pools)
+// ---------------------------------------------------------------------------
+
+model TournamentGroup {
+  id           String   @id @default(cuid())
+  tournamentId String   @map("tournament_id")
+  name         String   @db.VarChar(60)
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tournament Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  teams      GroupTeam[]
+  matches    Match[]
+
+  @@unique([tournamentId, name])
+  @@index([tournamentId])
+  @@map("tournament_groups")
+}
+
+model GroupTeam {
+  id        String   @id @default(cuid())
+  groupId   String   @map("group_id")
+  teamId    String   @map("team_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  group TournamentGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  team  Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, teamId])
+  // A team can only be assigned to one group per tournament. Because a team
+  // already belongs to exactly one tournament this is also unique per team.
+  @@unique([teamId])
+  @@index([groupId])
+  @@map("group_teams")
+}
+
+// ---------------------------------------------------------------------------
 // Matches & scorecards
 // ---------------------------------------------------------------------------
 
 model Match {
-  id                  String          @id @default(cuid())
-  tournamentId        String          @map("tournament_id")
-  stage               MatchStage      @default(LEAGUE)
-  round               Int?
-  teamAId             String          @map("team_a_id")
-  teamBId             String          @map("team_b_id")
-  scheduledAt         DateTime        @map("scheduled_at") @db.Timestamptz(3)
-  venue               String?         @db.VarChar(160)
-  status              MatchStatus     @default(SCHEDULED)
+  id           String      @id @default(cuid())
+  tournamentId String      @map("tournament_id")
+  groupId      String?     @map("group_id")
+  stage        MatchStage  @default(LEAGUE)
+  round        Int?
+  teamAId      String      @map("team_a_id")
+  teamBId      String      @map("team_b_id")
+  scheduledAt  DateTime    @map("scheduled_at") @db.Timestamptz(3)
+  venue        String?     @db.VarChar(160)
+  status       MatchStatus @default(SCHEDULED)
 
-  oversPerInnings     Int             @map("overs_per_innings")
-  playersPerSide      Int             @map("players_per_side")
-  tossWonByTeamId     String?         @map("toss_won_by_team_id")
-  tossDecision        TossDecision?   @map("toss_decision")
+  oversPerInnings Int           @map("overs_per_innings")
+  playersPerSide  Int           @map("players_per_side")
+  tossWonByTeamId String?       @map("toss_won_by_team_id")
+  tossDecision    TossDecision? @map("toss_decision")
 
-  resultType          ResultType?     @map("result_type")
-  winnerTeamId        String?         @map("winner_team_id")
-  marginType          MarginType?     @map("margin_type")
-  marginValue         Int?            @map("margin_value")
-  resultNote          String?         @map("result_note") @db.VarChar(500)
-  resultOverrideReason String?        @map("result_override_reason") @db.VarChar(500)
-  resultOverriddenById String?        @map("result_overridden_by_id")
-  playerOfMatchId     String?         @map("player_of_match_id")
+  resultType           ResultType? @map("result_type")
+  winnerTeamId         String?     @map("winner_team_id")
+  marginType           MarginType? @map("margin_type")
+  marginValue          Int?        @map("margin_value")
+  resultNote           String?     @map("result_note") @db.VarChar(500)
+  resultOverrideReason String?     @map("result_override_reason") @db.VarChar(500)
+  resultOverriddenById String?     @map("result_overridden_by_id")
+  playerOfMatchId      String?     @map("player_of_match_id")
 
-  dataCompleteness    DataCompleteness @default(FULL) @map("data_completeness")
+  dataCompleteness       DataCompleteness @default(FULL) @map("data_completeness")
   /// Optimistic concurrency for the scoring wizard.
-  scorecardVersion    Int             @default(0) @map("scorecard_version")
+  scorecardVersion       Int              @default(0) @map("scorecard_version")
   /// Autosaved, not-yet-finalised wizard payload.
-  draftData           Json?           @map("draft_data")
-  draftSavedAt        DateTime?       @map("draft_saved_at") @db.Timestamptz(3)
+  draftData              Json?            @map("draft_data")
+  draftSavedAt           DateTime?        @map("draft_saved_at") @db.Timestamptz(3)
   /// Unique per finalize submission - prevents double counting.
-  finalizeIdempotencyKey String?      @unique @map("finalize_idempotency_key") @db.VarChar(120)
+  finalizeIdempotencyKey String?          @unique @map("finalize_idempotency_key") @db.VarChar(120)
 
-  finalizedAt         DateTime?       @map("finalized_at") @db.Timestamptz(3)
-  finalizedById       String?         @map("finalized_by_id")
-  correctedAt         DateTime?       @map("corrected_at") @db.Timestamptz(3)
-  correctedById       String?         @map("corrected_by_id")
+  finalizedAt   DateTime? @map("finalized_at") @db.Timestamptz(3)
+  finalizedById String?   @map("finalized_by_id")
+  correctedAt   DateTime? @map("corrected_at") @db.Timestamptz(3)
+  correctedById String?   @map("corrected_by_id")
 
-  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tournament    Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  teamA         Team       @relation("MatchTeamA", fields: [teamAId], references: [id], onDelete: Restrict)
-  teamB         Team       @relation("MatchTeamB", fields: [teamBId], references: [id], onDelete: Restrict)
-  tossWonBy     Team?      @relation("MatchTossWinner", fields: [tossWonByTeamId], references: [id], onDelete: SetNull)
-  winner        Team?      @relation("MatchWinner", fields: [winnerTeamId], references: [id], onDelete: SetNull)
-  playerOfMatch Player?    @relation("MatchPlayerOfMatch", fields: [playerOfMatchId], references: [id], onDelete: SetNull)
-  finalizedBy   User?      @relation("MatchFinalizedBy", fields: [finalizedById], references: [id], onDelete: SetNull)
-  correctedBy   User?      @relation("MatchCorrectedBy", fields: [correctedById], references: [id], onDelete: SetNull)
-  resultOverriddenBy User? @relation("MatchResultOverriddenBy", fields: [resultOverriddenById], references: [id], onDelete: SetNull)
+  tournament         Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  group              TournamentGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  teamA              Team             @relation("MatchTeamA", fields: [teamAId], references: [id], onDelete: Restrict)
+  teamB              Team             @relation("MatchTeamB", fields: [teamBId], references: [id], onDelete: Restrict)
+  tossWonBy          Team?            @relation("MatchTossWinner", fields: [tossWonByTeamId], references: [id], onDelete: SetNull)
+  winner             Team?            @relation("MatchWinner", fields: [winnerTeamId], references: [id], onDelete: SetNull)
+  playerOfMatch      Player?          @relation("MatchPlayerOfMatch", fields: [playerOfMatchId], references: [id], onDelete: SetNull)
+  finalizedBy        User?            @relation("MatchFinalizedBy", fields: [finalizedById], references: [id], onDelete: SetNull)
+  correctedBy        User?            @relation("MatchCorrectedBy", fields: [correctedById], references: [id], onDelete: SetNull)
+  resultOverriddenBy User?            @relation("MatchResultOverriddenBy", fields: [resultOverriddenById], references: [id], onDelete: SetNull)
 
-  players    MatchPlayer[]
-  innings    Innings[]
+  players        MatchPlayer[]
+  innings        Innings[]
   battingEntries BattingEntry[]
   bowlingEntries BowlingEntry[]
-  awards     Award[]
-  revisions  MatchRevision[]
+  awards         Award[]
+  revisions      MatchRevision[]
 
   @@index([tournamentId, scheduledAt])
+  @@index([groupId])
   @@index([status])
   @@index([teamAId])
   @@index([teamBId])
@@ -436,32 +479,32 @@ model MatchPlayer {
 }
 
 model Innings {
-  id             String      @id @default(cuid())
-  matchId        String      @map("match_id")
-  inningsNumber  Int         @map("innings_number")
-  battingTeamId  String      @map("batting_team_id")
-  bowlingTeamId  String      @map("bowling_team_id")
-  mode           InningsMode @default(FULL)
+  id            String      @id @default(cuid())
+  matchId       String      @map("match_id")
+  inningsNumber Int         @map("innings_number")
+  battingTeamId String      @map("batting_team_id")
+  bowlingTeamId String      @map("bowling_team_id")
+  mode          InningsMode @default(FULL)
 
-  runs           Int         @default(0)
-  wickets        Int         @default(0)
-  legalBalls     Int         @default(0) @map("legal_balls")
-  byes           Int         @default(0)
-  legByes        Int         @default(0) @map("leg_byes")
-  penaltyRuns    Int         @default(0) @map("penalty_runs")
-  wides          Int         @default(0)
-  noBalls        Int         @default(0) @map("no_balls")
-  isDeclared     Boolean     @default(false) @map("is_declared")
-  targetRuns     Int?        @map("target_runs")
+  runs         Int     @default(0)
+  wickets      Int     @default(0)
+  legalBalls   Int     @default(0) @map("legal_balls")
+  byes         Int     @default(0)
+  legByes      Int     @default(0) @map("leg_byes")
+  penaltyRuns  Int     @default(0) @map("penalty_runs")
+  wides        Int     @default(0)
+  noBalls      Int     @default(0) @map("no_balls")
+  isDeclared   Boolean @default(false) @map("is_declared")
+  targetRuns   Int?    @map("target_runs")
   /// TOTALS_ONLY innings whose legal-ball count is unknown (treated as full quota for NRR).
-  ballsUnknown   Boolean     @default(false) @map("balls_unknown")
+  ballsUnknown Boolean @default(false) @map("balls_unknown")
 
-  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  match        Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  battingTeam  Team  @relation("InningsBattingTeam", fields: [battingTeamId], references: [id], onDelete: Restrict)
-  bowlingTeam  Team  @relation("InningsBowlingTeam", fields: [bowlingTeamId], references: [id], onDelete: Restrict)
+  match       Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  battingTeam Team  @relation("InningsBattingTeam", fields: [battingTeamId], references: [id], onDelete: Restrict)
+  bowlingTeam Team  @relation("InningsBowlingTeam", fields: [bowlingTeamId], references: [id], onDelete: Restrict)
 
   battingEntries BattingEntry[]
   bowlingEntries BowlingEntry[]
@@ -473,32 +516,32 @@ model Innings {
 }
 
 model BattingEntry {
-  id             String        @id @default(cuid())
-  matchId        String        @map("match_id")
-  inningsId      String        @map("innings_id")
-  teamId         String        @map("team_id")
-  playerId       String        @map("player_id")
-  battingPosition Int          @map("batting_position")
-  runs           Int           @default(0)
-  balls          Int           @default(0)
-  fours          Int           @default(0)
-  sixes          Int           @default(0)
-  dismissalType  DismissalType @map("dismissal_type")
+  id                String        @id @default(cuid())
+  matchId           String        @map("match_id")
+  inningsId         String        @map("innings_id")
+  teamId            String        @map("team_id")
+  playerId          String        @map("player_id")
+  battingPosition   Int           @map("batting_position")
+  runs              Int           @default(0)
+  balls             Int           @default(0)
+  fours             Int           @default(0)
+  sixes             Int           @default(0)
+  dismissalType     DismissalType @map("dismissal_type")
   /// Bowler credited with the wicket (null for run-outs, retirements, etc).
-  bowlerId       String?       @map("bowler_id")
+  bowlerId          String?       @map("bowler_id")
   /// Direct fielder (catch / stumping / direct run-out).
-  fielderId      String?       @map("fielder_id")
+  fielderId         String?       @map("fielder_id")
   /// Assisting fielder on an assisted run-out.
-  secondFielderId String?      @map("second_fielder_id")
-  dismissedAtWicket Int?       @map("dismissed_at_wicket")
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  secondFielderId   String?       @map("second_fielder_id")
+  dismissedAtWicket Int?          @map("dismissed_at_wicket")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  match    Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  innings  Innings @relation(fields: [inningsId], references: [id], onDelete: Cascade)
-  team     Team    @relation(fields: [teamId], references: [id], onDelete: Restrict)
-  player   Player  @relation("BattingEntryPlayer", fields: [playerId], references: [id], onDelete: Restrict)
-  bowler   Player? @relation("BattingEntryBowler", fields: [bowlerId], references: [id], onDelete: SetNull)
-  fielder  Player? @relation("BattingEntryFielder", fields: [fielderId], references: [id], onDelete: SetNull)
+  match         Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  innings       Innings @relation(fields: [inningsId], references: [id], onDelete: Cascade)
+  team          Team    @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  player        Player  @relation("BattingEntryPlayer", fields: [playerId], references: [id], onDelete: Restrict)
+  bowler        Player? @relation("BattingEntryBowler", fields: [bowlerId], references: [id], onDelete: SetNull)
+  fielder       Player? @relation("BattingEntryFielder", fields: [fielderId], references: [id], onDelete: SetNull)
   secondFielder Player? @relation("BattingEntrySecondFielder", fields: [secondFielderId], references: [id], onDelete: SetNull)
 
   @@unique([inningsId, playerId])
@@ -605,37 +648,37 @@ model AuditLog {
 // ---------------------------------------------------------------------------
 
 model PlayerStatCache {
-  playerId          String   @id @map("player_id")
-  matchesPlayed     Int      @default(0) @map("matches_played")
-  wins              Int      @default(0)
-  playerOfMatchCount Int     @default(0) @map("player_of_match_count")
+  playerId           String @id @map("player_id")
+  matchesPlayed      Int    @default(0) @map("matches_played")
+  wins               Int    @default(0)
+  playerOfMatchCount Int    @default(0) @map("player_of_match_count")
 
   // Batting
-  battingInnings    Int      @default(0) @map("batting_innings")
-  runs              Int      @default(0)
-  ballsFaced        Int      @default(0) @map("balls_faced")
-  notOuts           Int      @default(0) @map("not_outs")
-  fours             Int      @default(0)
-  sixes             Int      @default(0)
-  highScore         Int      @default(0) @map("high_score")
-  highScoreNotOut   Boolean  @default(false) @map("high_score_not_out")
-  fifties           Int      @default(0)
-  hundreds          Int      @default(0)
+  battingInnings  Int     @default(0) @map("batting_innings")
+  runs            Int     @default(0)
+  ballsFaced      Int     @default(0) @map("balls_faced")
+  notOuts         Int     @default(0) @map("not_outs")
+  fours           Int     @default(0)
+  sixes           Int     @default(0)
+  highScore       Int     @default(0) @map("high_score")
+  highScoreNotOut Boolean @default(false) @map("high_score_not_out")
+  fifties         Int     @default(0)
+  hundreds        Int     @default(0)
 
   // Bowling
-  bowlingInnings    Int      @default(0) @map("bowling_innings")
-  bowlingBalls      Int      @default(0) @map("bowling_balls")
-  maidens           Int      @default(0)
-  runsConceded      Int      @default(0) @map("runs_conceded")
-  wickets           Int      @default(0)
-  bestWickets       Int      @default(0) @map("best_wickets")
-  bestRunsConceded  Int      @default(0) @map("best_runs_conceded")
+  bowlingInnings   Int @default(0) @map("bowling_innings")
+  bowlingBalls     Int @default(0) @map("bowling_balls")
+  maidens          Int @default(0)
+  runsConceded     Int @default(0) @map("runs_conceded")
+  wickets          Int @default(0)
+  bestWickets      Int @default(0) @map("best_wickets")
+  bestRunsConceded Int @default(0) @map("best_runs_conceded")
 
   // Fielding
-  catches           Int      @default(0)
-  stumpings         Int      @default(0)
-  runOutsDirect     Int      @default(0) @map("run_outs_direct")
-  runOutsAssisted   Int      @default(0) @map("run_outs_assisted")
+  catches         Int @default(0)
+  stumpings       Int @default(0)
+  runOutsDirect   Int @default(0) @map("run_outs_direct")
+  runOutsAssisted Int @default(0) @map("run_outs_assisted")
 
   /// Hash of the fact rows used to build this row (cache == recomputation check).
   sourceFingerprint String?  @map("source_fingerprint") @db.VarChar(64)

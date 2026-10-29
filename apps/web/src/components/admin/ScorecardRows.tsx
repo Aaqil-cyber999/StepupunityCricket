@@ -10,6 +10,7 @@ import {
   extrasTotal,
   needsBowler,
   needsFielder,
+  oversToBalls,
   strikeRate,
   type BattingEntry,
   type BowlingEntry,
@@ -62,6 +63,7 @@ export function BatterRowCard({
 
   return (
     <div
+      data-row-id={entry.id}
       className={cn(
         "overflow-hidden rounded-xl border bg-card transition-colors",
         expanded ? "border-primary/40" : "border-border",
@@ -161,7 +163,7 @@ export function BatterRowCard({
                   key={kind}
                   type="button"
                   onClick={() => quickAdd(kind)}
-                  className="h-9 min-w-11 rounded-full border border-border px-3 text-sm font-semibold tabular-nums transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary active:bg-primary/20"
+                  className="h-11 min-w-11 rounded-full border border-border px-3 text-sm font-semibold tabular-nums transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary active:bg-primary/20"
                 >
                   {label}
                 </button>
@@ -291,6 +293,7 @@ export function BowlerRowCard({
 }: BowlerRowCardProps) {
   return (
     <div
+      data-row-id={entry.id}
       className={cn(
         "overflow-hidden rounded-xl border bg-card transition-colors",
         expanded ? "border-primary/40" : "border-border",
@@ -353,8 +356,7 @@ export function BowlerRowCard({
             onChange={(overs) => onChange({ overs })}
             extra={
               <span className="text-[11px] text-muted-foreground">
-                {entry.overs} = {Math.floor((Number(entry.overs.split(".")[0]) || 0))} ov{" "}
-                {Number(entry.overs.split(".")[1]) || 0} b
+                {oversToBalls(entry.overs)} balls
               </span>
             }
           />

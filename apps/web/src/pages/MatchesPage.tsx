@@ -2,6 +2,7 @@ import { Link } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { TeamLink } from "@/components/TeamLink"
 import { Calendar, MapPin } from "lucide-react"
 
 export function MatchesPage() {
@@ -66,7 +67,9 @@ export function MatchesPage() {
                       {match.teamA.short}
                     </div>
                     <div>
-                      <div className="font-semibold">{match.teamA.name}</div>
+                      <div className="font-semibold">
+                        <TeamLink name={match.teamA.name} className="font-semibold" />
+                      </div>
                       {match.status !== "UPCOMING" && (
                         <div className="text-2xl font-bold text-primary">{match.scoreA}</div>
                       )}
@@ -75,7 +78,9 @@ export function MatchesPage() {
                   <div className="text-sm font-medium text-muted-foreground">VS</div>
                   <div className="flex flex-1 items-center justify-end gap-3">
                     <div className="text-right">
-                      <div className="font-semibold">{match.teamB.name}</div>
+                      <div className="font-semibold">
+                        <TeamLink name={match.teamB.name} className="font-semibold" />
+                      </div>
                       {match.status !== "UPCOMING" && (
                         <div className="text-2xl font-bold">{match.scoreB}</div>
                       )}
@@ -94,7 +99,9 @@ export function MatchesPage() {
                     </div>
                   )}
                   {match.status === "COMPLETED" && match.result && (
-                    <div className="font-medium text-foreground">{match.result}</div>
+                    <div className="font-medium text-foreground">
+                      <TeamLink name="Strikers" className="font-medium" /> won by 13 runs
+                    </div>
                   )}
                   <div className="flex items-center gap-2">
                     <MapPin className="h-4 w-4" />

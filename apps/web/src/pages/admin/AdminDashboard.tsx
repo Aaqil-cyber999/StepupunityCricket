@@ -1,129 +1,286 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
+import {
+  Activity,
+  Calendar,
+  ChevronRight,
+  ClipboardCheck,
+  FileText,
+  Plus,
+  Settings,
+  ShieldAlert,
+  Trophy,
+  Users,
+} from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Link } from "react-router-dom"
-import { Trophy, Users, Calendar, Activity, Plus, FileText } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  listCompleted,
+  listDrafts,
+  type CompletedMatch,
+  type Draft,
+  type Fixture,
+} from "@/data/scoring"
+import { useAdminAuth } from "@/lib/adminAuth"
+import { apiFetch } from "@/lib/api"
+
+interface DraftRow {
+  fixture: Fixture
+  draft: Draft
+}
+
+interface AdminSummary {
+  tournaments: number
+  teams: number
+  players: number
+  matches: number
+  liveMatches: number
+  completedMatches: number
+}
+
+function StatCard({
+  title,
+  value,
+  hint,
+  icon: Icon,
+  highlight,
+}: {
+  title: string
+  value: number | null
+  hint: string
+  icon: typeof Trophy
+  highlight?: boolean
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <Icon className="h-4 w-4 text-muted-foreground" />
+      </CardHeader>
+      <CardContent>
+        <div
+          className={
+            highlight
+              ? "text-2xl font-bold text-primary"
+              : "text-2xl font-bold"
+          }
+        >
+          {value === null ? "—" : value}
+        </div>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      </CardContent>
+    </Card>
+  )
+}
 
 export function AdminDashboard() {
+  const { user } = useAdminAuth()
+  const [drafts, setDrafts] = useState<DraftRow[]>([])
+  const [completed, setCompleted] = useState<CompletedMatch[]>([])
+  const [summary, setSummary] = useState<AdminSummary | null>(null)
+  const [summaryError, setSummaryError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setDrafts(listDrafts())
+    setCompleted(listCompleted())
+
+    let active = true
+    apiFetch<AdminSummary>("/admin/summary")
+      .then((data) => {
+        if (active) {
+          setSummary(data)
+          setSummaryError(null)
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setSummaryError(
+            error instanceof Error
+              ? error.message
+              : "Could not load the admin overview.",
+          )
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const hasScorecards = drafts.length > 0 || completed.length > 0
+
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-              <Trophy className="h-5 w-5 text-primary" />
-            </div>
-            <span className="text-lg font-semibold">Admin Dashboard</span>
+    <div>
+      <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Admin dashboard</h1>
+          <p className="mt-2 text-muted-foreground">
+            Welcome back{user?.name ? `, ${user.name}` : ""}. Manage the
+            tournament platform from this portal.
+          </p>
+        </div>
+        <Badge variant="outline" className="w-fit gap-1.5">
+          <ShieldAlert className="h-3.5 w-3.5 text-primary" />
+          Protected admin session
+        </Badge>
+      </div>
+
+      {user?.mustChangePassword ? (
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-amber-200">
+              Your account is using a temporary password
+            </p>
+            <p className="mt-0.5 text-xs text-amber-200/80">
+              Change it before sharing access to the admin portal.
+            </p>
           </div>
-          <Button variant="ghost" asChild>
-            <Link to="/">Back to Site</Link>
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/admin/settings">Change password</Link>
           </Button>
         </div>
-      </header>
-      <main className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-8">
-          <h1 className="mb-2 text-3xl font-bold">Dashboard</h1>
-          <p className="text-muted-foreground">Overview of your tournament platform</p>
+      ) : null}
+
+      {summaryError ? (
+        <div className="mb-6 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+          {summaryError}
         </div>
-        <div className="mb-8 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Tournaments</CardTitle>
-              <Trophy className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">3</div>
-              <p className="text-xs text-muted-foreground">1 active</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Teams</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">36</div>
-              <p className="text-xs text-muted-foreground">Across all tournaments</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Matches</CardTitle>
-              <Calendar className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">88</div>
-              <p className="text-xs text-muted-foreground">12 completed today</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Live Matches</CardTitle>
-              <Activity className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-primary">1</div>
-              <p className="text-xs text-muted-foreground">Currently in progress</p>
-            </CardContent>
-          </Card>
-        </div>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Quick Actions</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-2">
-              <Button className="justify-start" variant="outline">
-                <Plus className="mr-2 h-4 w-4" />
-                Create Tournament
-              </Button>
-              <Button className="justify-start" variant="outline">
-                <Users className="mr-2 h-4 w-4" />
-                Manage Players
-              </Button>
-              <Button className="justify-start" variant="outline">
-                <Calendar className="mr-2 h-4 w-4" />
-                Schedule Matches
-              </Button>
-              <Button className="justify-start" variant="outline">
+      ) : null}
+
+      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
+        <StatCard
+          title="Tournaments"
+          value={summary?.tournaments ?? null}
+          hint="Configured in the database"
+          icon={Trophy}
+        />
+        <StatCard
+          title="Teams"
+          value={summary?.teams ?? null}
+          hint={`${summary?.players ?? "—"} active players`}
+          icon={Users}
+        />
+        <StatCard
+          title="Matches"
+          value={summary?.matches ?? null}
+          hint={`${summary?.completedMatches ?? "—"} completed`}
+          icon={Calendar}
+        />
+        <StatCard
+          title="Live matches"
+          value={summary?.liveMatches ?? null}
+          hint="Currently in progress"
+          icon={Activity}
+          highlight
+        />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Quick actions</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            <Button className="h-12 justify-start" asChild>
+              <Link to="/admin/matches">
                 <FileText className="mr-2 h-4 w-4" />
-                Enter Scorecard
-              </Button>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Recent Activity</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-start gap-4">
-                <div className="mt-1 h-2 w-2 rounded-full bg-primary" />
-                <div className="flex-1">
-                  <p className="text-sm">Match completed: Warriors CC vs Lions CC</p>
-                  <p className="text-xs text-muted-foreground">2 hours ago</p>
+                Enter scorecard
+              </Link>
+            </Button>
+            <Button className="h-12 justify-start" variant="outline" asChild>
+              <Link to="/admin/matches?create=1">
+                <Plus className="mr-2 h-4 w-4" />
+                Create match
+              </Link>
+            </Button>
+            <Button className="h-12 justify-start" variant="outline" asChild>
+              <Link to="/admin/players">
+                <Users className="mr-2 h-4 w-4" />
+                Manage players
+              </Link>
+            </Button>
+            <Button className="h-12 justify-start" variant="outline" asChild>
+              <Link to="/admin/settings">
+                <Settings className="mr-2 h-4 w-4" />
+                Tournament settings
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>Scorecards on this device</CardTitle>
+            <Badge variant="outline">{drafts.length + completed.length}</Badge>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {!hasScorecards ? (
+              <div className="rounded-lg border border-dashed border-border p-6 text-center">
+                <ClipboardCheck className="mx-auto h-8 w-8 text-muted-foreground" />
+                <p className="mt-2 text-sm text-muted-foreground">
+                  No scorecards yet. Open Matches &amp; Scoring to start one.
+                </p>
+                <Button asChild className="mt-4 h-11">
+                  <Link to="/admin/matches">Start scorecard</Link>
+                </Button>
+              </div>
+            ) : null}
+
+            {drafts.map(({ fixture, draft }) => (
+              <Link
+                key={`draft-${fixture.id}`}
+                to={`/admin/matches/${fixture.id}/score`}
+                className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/40 hover:bg-accent/40"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/10">
+                  <FileText className="h-4 w-4 text-amber-400" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">
+                    {fixture.teamA} vs {fixture.teamB}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    Draft saved{" "}
+                    {new Date(draft.updatedAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </div>
+                </div>
+                <Badge variant="warning">Draft</Badge>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </Link>
+            ))}
+
+            {completed.map((match) => (
+              <Link
+                key={`completed-${match.setup.fixtureId}`}
+                to={`/admin/matches/${match.setup.fixtureId}/score`}
+                className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/40 hover:bg-accent/40"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10">
+                  <ClipboardCheck className="h-4 w-4 text-emerald-400" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">
+                    {match.result}
+                  </div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {new Date(match.completedAt).toLocaleDateString([], {
+                      month: "short",
+                      day: "numeric",
+                    })}{" "}
+                    · {match.setup.oversLimit} overs
+                  </div>
                 </div>
                 <Badge variant="success">Completed</Badge>
-              </div>
-              <div className="flex items-start gap-4">
-                <div className="mt-1 h-2 w-2 rounded-full bg-amber-500" />
-                <div className="flex-1">
-                  <p className="text-sm">Registration opened for Unity Cup Knockout</p>
-                  <p className="text-xs text-muted-foreground">5 hours ago</p>
-                </div>
-                <Badge variant="warning">Update</Badge>
-              </div>
-              <div className="flex items-start gap-4">
-                <div className="mt-1 h-2 w-2 rounded-full bg-blue-500" />
-                <div className="flex-1">
-                  <p className="text-sm">New team registered: Phoenix XI</p>
-                  <p className="text-xs text-muted-foreground">Yesterday</p>
-                </div>
-                <Badge variant="secondary">New</Badge>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </main>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }

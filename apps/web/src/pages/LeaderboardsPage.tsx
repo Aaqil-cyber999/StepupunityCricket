@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PlayerLink } from "@/components/PlayerLink"
+import { TeamLink } from "@/components/TeamLink"
 import { Trophy, TrendingUp, Shield, Zap } from "lucide-react"
 import { players } from "@/data/players"
 
@@ -88,7 +89,9 @@ export function LeaderboardsPage() {
                         <td className="py-4">
                           <PlayerLink name={player.name} />
                         </td>
-                        <td className="py-4 text-muted-foreground">{player.team}</td>
+                        <td className="py-4 text-muted-foreground">
+                          <TeamLink name={player.team} />
+                        </td>
                         <td className="py-4 text-right text-muted-foreground">{player.stats.matches}</td>
                         <td className="py-4 text-right text-lg font-bold text-primary">{player.stats.runs}</td>
                         <td className="py-4 text-right">{fmt(player.stats.average, 1)}</td>
@@ -133,7 +136,9 @@ export function LeaderboardsPage() {
                         <td className="py-4">
                           <PlayerLink name={player.name} />
                         </td>
-                        <td className="py-4 text-muted-foreground">{player.team}</td>
+                        <td className="py-4 text-muted-foreground">
+                          <TeamLink name={player.team} />
+                        </td>
                         <td className="py-4 text-right text-muted-foreground">{player.stats.matches}</td>
                         <td className="py-4 text-right text-lg font-bold text-primary">{player.stats.wickets}</td>
                         <td className="py-4 text-right">{fmt(player.stats.bowlingAverage)}</td>
@@ -178,7 +183,9 @@ export function LeaderboardsPage() {
                         <td className="py-4">
                           <PlayerLink name={player.name} />
                         </td>
-                        <td className="py-4 text-muted-foreground">{player.team}</td>
+                        <td className="py-4 text-muted-foreground">
+                          <TeamLink name={player.team} />
+                        </td>
                         <td className="py-4 text-right">{player.stats.catches}</td>
                         <td className="py-4 text-right">{player.stats.stumpings}</td>
                         <td className="py-4 text-right">{player.stats.runOuts}</td>
@@ -223,7 +230,9 @@ export function LeaderboardsPage() {
                         <td className="py-4">
                           <PlayerLink name={player.name} />
                         </td>
-                        <td className="py-4 text-muted-foreground">{player.team}</td>
+                        <td className="py-4 text-muted-foreground">
+                          <TeamLink name={player.team} />
+                        </td>
                         <td className="py-4 text-right text-lg font-bold text-primary">{player.stats.runs}</td>
                         <td className="py-4 text-right">{fmt(player.stats.average, 1)}</td>
                         <td className="py-4 text-right text-lg font-bold">{player.stats.wickets}</td>
