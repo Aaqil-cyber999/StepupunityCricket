@@ -24,6 +24,8 @@ import {
   useAdminQuery,
 } from "@/lib/adminApi"
 import {
+  knockoutTeamChoices,
+  knockoutTeamLabel,
   statusVariant,
   tournamentStatusLabels,
 } from "@/lib/adminLabels"
@@ -42,6 +44,7 @@ interface TournamentRow {
   pointsForWin: number
   pointsForTie: number
   pointsForNoResult: number
+  knockoutTeams: number
   notes: string | null
   statusReason: string | null
   _count: { teams: number; matches: number; registrations: number }
@@ -63,6 +66,7 @@ interface TournamentForm {
   pointsForWin: string
   pointsForTie: string
   pointsForNoResult: string
+  knockoutTeams: string
   notes: string
 }
 
@@ -78,6 +82,7 @@ function emptyForm(): TournamentForm {
     pointsForWin: "2",
     pointsForTie: "1",
     pointsForNoResult: "0",
+    knockoutTeams: "0",
     notes: "",
   }
 }
@@ -203,6 +208,7 @@ export function AdminTournamentsPage() {
           pointsForWin: Number(form.pointsForWin),
           pointsForTie: Number(form.pointsForTie),
           pointsForNoResult: Number(form.pointsForNoResult),
+          knockoutTeams: Number(form.knockoutTeams),
           notes: form.notes.trim() || undefined,
         },
       })
@@ -301,6 +307,7 @@ export function AdminTournamentsPage() {
                   <span>
                     Points {`W${tournament.pointsForWin} / T${tournament.pointsForTie} / NR${tournament.pointsForNoResult}`}
                   </span>
+                  <span>Knockout: {knockoutTeamLabel(tournament.knockoutTeams)}</span>
                 </div>
                 {tournament.statusReason ? (
                   <p className="text-xs text-amber-300/90">
@@ -440,6 +447,30 @@ export function AdminTournamentsPage() {
                   rows={3}
                 />
               </AdminField>
+
+              <AdminField
+                label="Knockout stage"
+                htmlFor="t-knockout"
+                hint="Optional play-off bracket"
+              >
+                <AdminSelect
+                  id="t-knockout"
+                  value={form.knockoutTeams}
+                  onChange={(event) => set("knockoutTeams", event.target.value)}
+                >
+                  {knockoutTeamChoices.map((choice) => (
+                    <option key={choice} value={choice}>
+                      {knockoutTeamLabel(choice)}
+                    </option>
+                  ))}
+                </AdminSelect>
+              </AdminField>
+
+              <p className="rounded-lg bg-secondary/40 p-2.5 text-xs text-muted-foreground">
+                The top two teams from each group qualify. Group winners play
+                runners-up from other groups, and the bracket opens once every
+                group match is finished.
+              </p>
 
               <Button type="submit" className="w-full" disabled={submitting}>
                 {submitting ? (

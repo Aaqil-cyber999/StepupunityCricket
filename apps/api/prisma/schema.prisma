@@ -73,6 +73,7 @@ enum RegistrationStatus {
 
 enum MatchStage {
   LEAGUE
+  ROUND_OF_16
   QUARTER
   SEMI
   FINAL
@@ -250,6 +251,7 @@ model Tournament {
   pointsForWin      Int              @default(2) @map("points_for_win")
   pointsForTie      Int              @default(1) @map("points_for_tie")
   pointsForNoResult Int              @default(0) @map("points_for_no_result")
+  knockoutTeams     Int              @default(0) @map("knockout_teams")
   notes             String?          @db.VarChar(4000)
   statusReason      String?          @map("status_reason") @db.VarChar(500)
   createdById       String?          @map("created_by_id")
@@ -393,6 +395,8 @@ model Match {
   groupId      String?     @map("group_id")
   stage        MatchStage  @default(LEAGUE)
   round        Int?
+  /// Position in the knockout bracket; empty for group-stage fixtures.
+  bracketSlot  Int?        @map("bracket_slot")
   teamAId      String      @map("team_a_id")
   teamBId      String      @map("team_b_id")
   scheduledAt  DateTime    @map("scheduled_at") @db.Timestamptz(3)
@@ -456,6 +460,7 @@ model Match {
   @@index([winnerTeamId])
   @@index([playerOfMatchId])
   @@index([finalizedAt])
+  @@index([tournamentId, stage])
   @@map("matches")
 }
 

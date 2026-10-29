@@ -115,6 +115,23 @@ tournamentsRouter.patch("/:id", async (req, res, next) => {
     });
     if (!existing) return fail(res, 404, "NOT_FOUND", "Tournament not found.");
 
+    if (
+      input.data.knockoutTeams !== undefined &&
+      input.data.knockoutTeams !== existing.knockoutTeams
+    ) {
+      const knockoutMatches = await prisma.match.count({
+        where: { tournamentId: existing.id, bracketSlot: { not: null } },
+      });
+      if (knockoutMatches > 0) {
+        return fail(
+          res,
+          409,
+          "KNOCKOUT_FIXTURES_EXIST",
+          "Knockout fixtures already exist. Delete them before changing the knockout stage.",
+        );
+      }
+    }
+
     const startDate = input.data.startDate ?? existing.startDate;
     const endDate = input.data.endDate ?? existing.endDate;
     if (endDate && endDate < startDate) {

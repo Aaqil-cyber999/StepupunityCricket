@@ -2,6 +2,7 @@ import type { BadgeProps } from "@/components/ui/badge"
 import type {
   BattingStyle,
   BowlingStyle,
+  KnockoutTeamCount,
   MatchStage,
   MatchStatus,
   PlayingRole,
@@ -61,10 +62,40 @@ export const matchStatusLabels: Record<MatchStatus, string> = {
 
 export const matchStageLabels: Record<MatchStage, string> = {
   LEAGUE: "League",
+  ROUND_OF_16: "Round of 16",
   QUARTER: "Quarter-final",
   SEMI: "Semi-final",
   FINAL: "Final",
   OTHER: "Other",
+}
+
+export const knockoutTeamLabels: Record<KnockoutTeamCount, string> = {
+  0: "Group stage only",
+  2: "Final — top 2 teams",
+  4: "Semi-finals — top 4 teams",
+  8: "Quarter-finals — top 8 teams",
+  16: "Round of 16 — top 16 teams",
+}
+
+export const knockoutTeamChoices: KnockoutTeamCount[] = [0, 2, 4, 8, 16]
+
+export function knockoutTeamLabel(size: number): string {
+  return knockoutTeamLabels[(size as KnockoutTeamCount) ?? 0] ?? knockoutTeamLabels[0]
+}
+
+export function knockoutStageAction(stage: MatchStage | null): string {
+  switch (stage) {
+    case "ROUND_OF_16":
+      return "Create round of 16"
+    case "QUARTER":
+      return "Create quarter-finals"
+    case "SEMI":
+      return "Create semi-finals"
+    case "FINAL":
+      return "Create final"
+    default:
+      return "Create knockout round"
+  }
 }
 
 const green = new Set(["COMPLETED", "IN_PROGRESS", "TEAMS_CONFIRMED", "LIVE"])

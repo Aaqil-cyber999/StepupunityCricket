@@ -8,6 +8,7 @@ import {
   MapPin,
   Plus,
   Trash2,
+  Trophy,
 } from "lucide-react"
 import {
   matchStages,
@@ -44,6 +45,8 @@ import {
   useAdminQuery,
 } from "@/lib/adminApi"
 import {
+  knockoutStageAction,
+  knockoutTeamLabel,
   matchStageLabels,
   matchStatusLabels,
   statusVariant,
@@ -56,6 +59,7 @@ interface TournamentOption {
   status: string
   oversPerInnings: number
   playersPerSide: number
+  knockoutTeams: number
 }
 
 interface TeamOption {
@@ -112,6 +116,71 @@ interface GroupRow {
 
 interface GroupsResponse {
   items: GroupRow[]
+}
+
+interface KnockoutTeamRow {
+  teamId: string
+  teamName: string
+  colorHex?: string
+  groupId: string
+  groupName: string
+  position: number
+  points: number
+  wins: number
+  nrr: number | null
+}
+
+interface KnockoutMatchRow {
+  id: string
+  stage: MatchStage
+  bracketSlot: number | null
+  status: MatchStatus
+  scheduledAt: string
+  venue: string | null
+  teamA: TeamOption
+  teamB: TeamOption
+  winner: { id: string; name: string } | null
+}
+
+interface KnockoutRoundRow {
+  stage: MatchStage
+  matches: KnockoutMatchRow[]
+}
+
+interface KnockoutPreviewRow {
+  slot: number
+  teamA: {
+    id: string
+    name: string
+    colorHex?: string
+    groupName: string
+    position: number
+  }
+  teamB: {
+    id: string
+    name: string
+    colorHex?: string
+    groupName: string
+    position: number
+  }
+}
+
+interface KnockoutResponse {
+  enabled: boolean
+  size: number
+  stages: MatchStage[]
+  groupStage: { total: number; finished: number; ready: boolean }
+  groups: Array<{
+    groupId: string
+    groupName: string
+    teams: KnockoutTeamRow[]
+  }>
+  qualifiers: KnockoutTeamRow[]
+  rounds: KnockoutRoundRow[]
+  nextStage: MatchStage | null
+  canCreate: boolean
+  message: string | null
+  firstRound: KnockoutPreviewRow[]
 }
 
 interface MatchForm {
@@ -440,6 +509,283 @@ function GroupCard({
   )
 }
 
+function positionLabel(position: number): string {
+  if (position === 1) return "Winner"
+  if (position === 2) return "Runner-up"
+  const suffix =
+    position % 10 === 1 && position !== 11
+      ? "st"
+      : position % 10 === 2 && position !== 12
+        ? "nd"
+        : position % 10 === 3 && position !== 13
+          ? "rd"
+          : "th"
+  return `${position}${suffix}`
+}
+
+function KnockoutCard({
+  tournamentId,
+  knockout,
+  loading,
+  error,
+  onChanged,
+  setError,
+  setNotice,
+}: {
+  tournamentId: string
+  knockout: KnockoutResponse | null
+  loading: boolean
+  error: string | null
+  onChanged: () => void
+  setError: (value: string | null) => void
+  setNotice: (value: string | null) => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [startAt, setStartAt] = useState(
+    toDateTimeInput(new Date().toISOString()),
+  )
+  const [intervalMinutes, setIntervalMinutes] = useState("60")
+  const [venue, setVenue] = useState("")
+
+  const create = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!knockout?.nextStage) return
+
+    const start = toIso(startAt)
+    if (!start) {
+      setError("Choose when the first knockout match should start.")
+      return
+    }
+    const gap = Number(intervalMinutes)
+    if (!Number.isFinite(gap) || gap < 15) {
+      setError("The gap between matches must be at least 15 minutes.")
+      return
+    }
+
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const response = await apiFetch<{ stage: MatchStage; matchCount: number }>(
+        "/admin/groups/knockout",
+        {
+          method: "POST",
+          body: {
+            tournamentId,
+            startAt: start,
+            intervalMinutes: gap,
+            venue: venue.trim() || null,
+          },
+        },
+      )
+      setNotice(
+        `${response.matchCount} ${response.matchCount === 1 ? "match" : "matches"} added for the ${matchStageLabels[response.stage].toLowerCase()}.`,
+      )
+      onChanged()
+    } catch (caught) {
+      setError(errorMessage(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <Trophy className="h-4 w-4 text-primary" />
+          Knockout stage
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {error ? <AdminAlert>{error}</AdminAlert> : null}
+        {loading ? <AdminLoading label="Loading knockout stage…" /> : null}
+
+        {!loading && !knockout?.enabled ? (
+          <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+            This tournament is group-stage only. Choose a knockout stage when
+            creating a tournament to add play-offs.
+          </p>
+        ) : null}
+
+        {knockout?.enabled ? (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline">{knockoutTeamLabel(knockout.size)}</Badge>
+              <span className="text-xs text-muted-foreground">
+                Group matches: {knockout.groupStage.finished} of{" "}
+                {knockout.groupStage.total} finished
+              </span>
+            </div>
+
+            {knockout.message ? (
+              <p className="rounded-lg bg-secondary/40 p-2.5 text-xs text-muted-foreground">
+                {knockout.message}
+              </p>
+            ) : null}
+
+            <div className="rounded-lg border border-border/60 p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Qualifying places
+                </p>
+                <span className="text-[11px] text-muted-foreground">
+                  {knockout.qualifiers.length} of {knockout.size}
+                </span>
+              </div>
+              {knockout.qualifiers.length === 0 ? (
+                <p className="mt-1.5 text-[11px] text-muted-foreground">
+                  Teams appear here as group results come in.
+                </p>
+              ) : (
+                <ul className="mt-1.5 grid gap-1 sm:grid-cols-2">
+                  {knockout.qualifiers.map((team) => (
+                    <li
+                      key={team.teamId}
+                      className="flex items-center gap-2 rounded border border-border/40 px-2 py-1 text-[11px]"
+                    >
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: team.colorHex ?? "#22c55e" }}
+                      />
+                      <span className="min-w-0 truncate font-medium">
+                        {team.teamName}
+                      </span>
+                      <span className="ml-auto shrink-0 text-muted-foreground">
+                        {positionLabel(team.position)} · {team.groupName}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {knockout.rounds.length === 0 && knockout.firstRound.length > 0 ? (
+              <div className="rounded-lg border border-border/60 p-2.5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  First-round draw
+                </p>
+                <div className="mt-1.5 space-y-1">
+                  {knockout.firstRound.map((pair) => (
+                    <div
+                      key={pair.slot}
+                      className="rounded border border-border/40 px-2 py-1 text-[11px]"
+                    >
+                      <div className="truncate font-medium">
+                        {pair.teamA.name} vs {pair.teamB.name}
+                      </div>
+                      <div className="mt-0.5 text-muted-foreground">
+                        {positionLabel(pair.teamA.position)} {pair.teamA.groupName}{" "}
+                        vs {positionLabel(pair.teamB.position)}{" "}
+                        {pair.teamB.groupName}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {!knockout.groupStage.ready ? (
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    Provisional draw based on the current group tables.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {knockout.rounds.map((round) => (
+              <div
+                key={round.stage}
+                className="rounded-lg border border-border/60 p-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {matchStageLabels[round.stage]}
+                  </p>
+                  <span className="text-[11px] text-muted-foreground">
+                    {round.matches.length}{" "}
+                    {round.matches.length === 1 ? "match" : "matches"}
+                  </span>
+                </div>
+                <div className="mt-1.5 space-y-1">
+                  {round.matches.map((match) => (
+                    <div
+                      key={match.id}
+                      className="rounded border border-border/40 px-2 py-1 text-[11px]"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="min-w-0 truncate font-medium">
+                          {match.teamA.name} vs {match.teamB.name}
+                        </span>
+                        <Badge variant={statusVariant(match.status)}>
+                          {matchStatusLabels[match.status]}
+                        </Badge>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap justify-between gap-1 text-muted-foreground">
+                        <span>{formatDate(match.scheduledAt, true)}</span>
+                        <span>
+                          {match.winner
+                            ? `${match.winner.name} won`
+                            : match.venue || "Venue to be confirmed"}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+
+            {knockout.canCreate && knockout.nextStage ? (
+              <form
+                className="space-y-3 rounded-lg border border-border/60 p-3"
+                onSubmit={create}
+                noValidate
+              >
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {knockoutStageAction(knockout.nextStage)}
+                </p>
+                <AdminField label="First match" htmlFor="ko-start">
+                  <DatePicker
+                    id="ko-start"
+                    type="datetime-local"
+                    value={startAt}
+                    onChange={(event) => setStartAt(event.target.value)}
+                  />
+                </AdminField>
+                <div className="grid grid-cols-2 gap-2">
+                  <AdminField label="Gap" htmlFor="ko-gap" hint="Minutes">
+                    <Input
+                      id="ko-gap"
+                      type="number"
+                      min={15}
+                      max={10080}
+                      value={intervalMinutes}
+                      onChange={(event) => setIntervalMinutes(event.target.value)}
+                    />
+                  </AdminField>
+                  <AdminField label="Venue" htmlFor="ko-venue" hint="Optional">
+                    <Input
+                      id="ko-venue"
+                      value={venue}
+                      onChange={(event) => setVenue(event.target.value)}
+                      maxLength={160}
+                    />
+                  </AdminField>
+                </div>
+                <Button type="submit" className="w-full" disabled={busy}>
+                  {busy ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trophy className="mr-2 h-4 w-4" />
+                  )}
+                  {knockoutStageAction(knockout.nextStage)}
+                </Button>
+              </form>
+            ) : null}
+          </>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function AdminMatchesPage() {
   const [selectedTournamentId, setSelectedTournamentId] = useState("")
   const [statusFilter, setStatusFilter] = useState("")
@@ -488,6 +834,10 @@ export function AdminMatchesPage() {
     0,
   )
 
+  const knockoutQuery = useAdminQuery<KnockoutResponse>(
+    tournamentId ? `/admin/groups/knockout?tournamentId=${tournamentId}` : null,
+  )
+
   const matchesPath = useMemo(() => {
     const params = new URLSearchParams({ pageSize: "100" })
     if (tournamentId) params.set("tournamentId", tournamentId)
@@ -497,6 +847,12 @@ export function AdminMatchesPage() {
 
   const matchesQuery = useAdminQuery<MatchesResponse>(matchesPath)
   const matches = matchesQuery.data?.items ?? []
+
+  const refreshAll = () => {
+    matchesQuery.reload()
+    groupsQuery.reload()
+    knockoutQuery.reload()
+  }
 
   const set = <K extends keyof MatchForm>(key: K, value: MatchForm[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -552,6 +908,7 @@ export function AdminMatchesPage() {
       setNotice("Team added. Regenerate groups to include it.")
       teamsQuery.reload()
       groupsQuery.reload()
+      knockoutQuery.reload()
     } catch (caught) {
       setFormError(errorMessage(caught))
     } finally {
@@ -598,6 +955,7 @@ export function AdminMatchesPage() {
       )
       groupsQuery.reload()
       teamsQuery.reload()
+      knockoutQuery.reload()
       if (autoFixtures) matchesQuery.reload()
     } catch (caught) {
       setFormError(errorMessage(caught))
@@ -625,6 +983,7 @@ export function AdminMatchesPage() {
       setNotice(`${response.matchCount} round-robin group fixtures created.`)
       groupsQuery.reload()
       matchesQuery.reload()
+      knockoutQuery.reload()
     } catch (caught) {
       setFormError(errorMessage(caught))
     } finally {
@@ -647,6 +1006,7 @@ export function AdminMatchesPage() {
       await apiFetch(`/admin/groups/${group.id}`, { method: "DELETE" })
       setNotice(`${group.name} deleted.`)
       groupsQuery.reload()
+      knockoutQuery.reload()
     } catch (caught) {
       setFormError(errorMessage(caught))
     } finally {
@@ -722,6 +1082,7 @@ export function AdminMatchesPage() {
       setNotice("Fixture deleted.")
       matchesQuery.reload()
       groupsQuery.reload()
+      knockoutQuery.reload()
     } catch (caught) {
       setFormError(errorMessage(caught))
     } finally {
@@ -861,7 +1222,7 @@ export function AdminMatchesPage() {
                               </Badge>
                               <MatchStatusControl
                                 match={match}
-                                onUpdated={matchesQuery.reload}
+                                onUpdated={refreshAll}
                                 setError={setFormError}
                               />
                             </div>
@@ -1034,8 +1395,7 @@ export function AdminMatchesPage() {
                         group={group}
                         tournamentId={tournamentId}
                         onChanged={() => {
-                          groupsQuery.reload()
-                          matchesQuery.reload()
+                          refreshAll()
                         }}
                         onDelete={() => void handleDeleteGroup(group)}
                         setError={setFormError}
@@ -1067,6 +1427,16 @@ export function AdminMatchesPage() {
                 )}
               </CardContent>
             </Card>
+
+            <KnockoutCard
+              tournamentId={tournamentId}
+              knockout={knockoutQuery.data}
+              loading={knockoutQuery.loading}
+              error={knockoutQuery.error}
+              onChanged={refreshAll}
+              setError={setFormError}
+              setNotice={setNotice}
+            />
           </div>
 
           <div className="space-y-6">

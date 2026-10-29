@@ -1,6 +1,22 @@
 import { Router } from "express";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
+import {
+  DEFAULT_SETTINGS,
+  buildFirstRound,
+  computeStandings,
+  knockoutStages,
+  pairKnockoutWinners,
+  selectQualifiers,
+  systemSettingsSchema,
+} from "@stepup/shared";
+import type {
+  GroupStandingGroup,
+  KnockoutQualifier,
+  MatchStage,
+  StandingsConfig,
+  StandingsMatchFact,
+} from "@stepup/shared";
 import { prisma } from "../../lib/prisma.js";
 import { fail, invalidInput, recordAudit } from "./shared.js";
 
@@ -45,6 +61,315 @@ const generateFixturesSchema = z.object({
   intervalMinutes: z.number().int().min(15).max(10080).optional().default(60),
   venue: z.string().trim().max(160).optional().nullable(),
 });
+
+const generateKnockoutSchema = z.object({
+  tournamentId: z.string().min(1),
+  startAt: z.coerce.date().optional(),
+  intervalMinutes: z.number().int().min(15).max(10080).optional().default(60),
+  venue: z.string().trim().max(160).optional().nullable(),
+});
+
+/** Statuses that mean a fixture no longer needs to be played. */
+const finishedMatchStatuses = new Set([
+  "COMPLETED",
+  "NO_RESULT",
+  "ABANDONED",
+  "CANCELLED",
+]);
+
+const knockoutMatchSelect = {
+  id: true,
+  stage: true,
+  bracketSlot: true,
+  status: true,
+  scheduledAt: true,
+  venue: true,
+  resultType: true,
+  winnerTeamId: true,
+  teamA: { select: { id: true, name: true, colorHex: true } },
+  teamB: { select: { id: true, name: true, colorHex: true } },
+  winner: { select: { id: true, name: true } },
+} satisfies Prisma.MatchSelect;
+
+type KnockoutMatchRow = Prisma.MatchGetPayload<{ select: typeof knockoutMatchSelect }>;
+
+const knockoutStageName = (stage: MatchStage): string => {
+  switch (stage) {
+    case "ROUND_OF_16":
+      return "round of 16";
+    case "QUARTER":
+      return "quarter-finals";
+    case "SEMI":
+      return "semi-finals";
+    case "FINAL":
+      return "final";
+    default:
+      return "knockout round";
+  }
+};
+
+async function loadSystemSettings() {
+  const rows = await prisma.systemSetting.findMany();
+  const stored: Record<string, unknown> = {};
+  for (const row of rows) stored[row.key] = row.value;
+  const parsed = systemSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...stored });
+  return parsed.success ? parsed.data : DEFAULT_SETTINGS;
+}
+
+interface KnockoutContext {
+  tournament: {
+    id: string;
+    name: string;
+    status: string;
+    knockoutTeams: number;
+    oversPerInnings: number;
+    playersPerSide: number;
+  };
+  groupStage: { total: number; finished: number; ready: boolean };
+  groupTables: GroupStandingGroup[];
+  qualifiers: KnockoutQualifier[];
+  rounds: Array<{ stage: MatchStage; matches: KnockoutMatchRow[] }>;
+  nextStage: MatchStage | null;
+  canCreate: boolean;
+  message: string | null;
+  firstRound: Array<{
+    slot: number;
+    teamA: { id: string; name: string; colorHex?: string; groupName: string; position: number };
+    teamB: { id: string; name: string; colorHex?: string; groupName: string; position: number };
+  }>;
+}
+
+/**
+ * Build the full knockout picture for a tournament: current group tables,
+ * qualifiers, existing rounds and whichever round can be created next.
+ */
+async function loadKnockoutContext(tournamentId: string): Promise<KnockoutContext | null> {
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      knockoutTeams: true,
+      oversPerInnings: true,
+      playersPerSide: true,
+      pointsForWin: true,
+      pointsForTie: true,
+      pointsForNoResult: true,
+    },
+  });
+  if (!tournament) return null;
+
+  const settings = await loadSystemSettings();
+  const cfg: StandingsConfig = {
+    pointsForWin: tournament.pointsForWin,
+    pointsForTie: tournament.pointsForTie,
+    pointsForNoResult: tournament.pointsForNoResult,
+    nrrEnabled: settings.nrrEnabled,
+    countTiedMatchesAsPlayed: settings.countTiedMatchesAsPlayed,
+    countNoResultMatchesAsPlayed: settings.countNoResultMatchesAsPlayed,
+    playersPerSide: tournament.playersPerSide,
+    oversPerInnings: tournament.oversPerInnings,
+    ballsPerOver: settings.ballsPerOver,
+  };
+
+  const groups = await prisma.tournamentGroup.findMany({
+    where: { tournamentId },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    include: {
+      teams: {
+        orderBy: { team: { name: "asc" } },
+        include: {
+          team: { select: { id: true, name: true, colorHex: true } },
+        },
+      },
+    },
+  });
+
+  const groupMatches = await prisma.match.findMany({
+    where: { tournamentId, groupId: { not: null } },
+    select: {
+      id: true,
+      groupId: true,
+      status: true,
+      resultType: true,
+      winnerTeamId: true,
+      teamAId: true,
+      teamBId: true,
+      innings: {
+        select: {
+          battingTeamId: true,
+          runs: true,
+          wickets: true,
+          legalBalls: true,
+        },
+      },
+    },
+  });
+
+  const groupTables: GroupStandingGroup[] = groups.map((group) => {
+    const members = group.teams.map((entry) => entry.team);
+    const names = Object.fromEntries(members.map((team) => [team.id, team.name]));
+    const colors = new Map(members.map((team) => [team.id, team.colorHex]));
+
+    const facts: StandingsMatchFact[] = groupMatches
+      .filter((match) => match.groupId === group.id)
+      .map((match) => ({
+        matchId: match.id,
+        status: match.status,
+        resultType: match.resultType,
+        winnerTeamId: match.winnerTeamId,
+        teamAId: match.teamAId,
+        teamBId: match.teamBId,
+        innings: match.innings,
+      }));
+
+    const rows = computeStandings(
+      facts,
+      members.map((team) => team.id),
+      cfg,
+      names,
+    );
+
+    return {
+      groupId: group.id,
+      groupName: group.name,
+      teams: rows.map((row) => ({
+        teamId: row.teamId,
+        teamName: names[row.teamId] ?? "Team",
+        colorHex: colors.get(row.teamId),
+        points: row.points,
+        wins: row.won,
+        nrr: row.nrr,
+      })),
+    };
+  });
+
+  const total = groupMatches.length;
+  const finished = groupMatches.filter((match) =>
+    finishedMatchStatuses.has(match.status),
+  ).length;
+  const groupStageReady = total > 0 && finished === total;
+
+  const size = tournament.knockoutTeams;
+  const stages = knockoutStages(size);
+  const qualifiers = selectQualifiers(groupTables, size);
+
+  const knockoutMatches =
+    stages.length === 0
+      ? []
+      : await prisma.match.findMany({
+          where: { tournamentId, bracketSlot: { not: null } },
+          select: knockoutMatchSelect,
+          orderBy: [{ bracketSlot: "asc" }],
+        });
+
+  const rounds = stages
+    .map((stage) => ({
+      stage,
+      matches: knockoutMatches
+        .filter((match) => match.stage === stage)
+        .sort((a, b) => (a.bracketSlot ?? 0) - (b.bracketSlot ?? 0)),
+    }))
+    .filter((round) => round.matches.length > 0);
+
+  let nextStage: MatchStage | null = null;
+  let canCreate = false;
+  let message: string | null = null;
+
+  if (size === 0) {
+    message = "This tournament is group-stage only.";
+  } else if (rounds.length === 0) {
+    nextStage = stages[0] ?? null;
+    if (!groupStageReady) {
+      message =
+        total === 0
+          ? "Create the group fixtures first. The knockout draw opens when every group match is finished."
+          : `Finish the remaining group matches first (${finished} of ${total} done).`;
+    } else if (!nextStage) {
+      message = "Choose a knockout stage for this tournament first.";
+    } else if (qualifiers.length < size) {
+      message = `This bracket needs ${size} teams, but only ${qualifiers.length} can qualify from the groups. Add more groups or choose a smaller bracket.`;
+    } else {
+      canCreate = true;
+      message = `Every group match is finished. The ${knockoutStageName(nextStage)} is ready to be created.`;
+    }
+  } else {
+    const lastRound = rounds[rounds.length - 1]!;
+    const lastIndex = stages.indexOf(lastRound.stage);
+    const unfinished = lastRound.matches.filter(
+      (match) => !finishedMatchStatuses.has(match.status),
+    );
+    const withoutWinner = lastRound.matches.filter(
+      (match) =>
+        finishedMatchStatuses.has(match.status) && !match.winnerTeamId,
+    );
+
+    if (lastRound.stage === "FINAL") {
+      const champion = lastRound.matches[0]?.winner?.name ?? null;
+      message = champion
+        ? `The knockout stage is complete. ${champion} won the final.`
+        : "The final is finished. Record the winner to close the knockout stage.";
+    } else if (unfinished.length > 0) {
+      message = `Finish the ${knockoutStageName(lastRound.stage)} first (${lastRound.matches.length - unfinished.length} of ${lastRound.matches.length} done).`;
+    } else if (withoutWinner.length > 0) {
+      message =
+        "Record a winner for every knockout match before creating the next round.";
+    } else {
+      nextStage = stages[lastIndex + 1] ?? null;
+      canCreate = Boolean(nextStage);
+      message = nextStage
+        ? `The ${knockoutStageName(lastRound.stage)} is complete. The ${knockoutStageName(nextStage)} is ready to be created.`
+        : "The knockout stage is complete.";
+    }
+  }
+
+  const firstRound =
+    rounds.length === 0 && qualifiers.length >= size && size > 0
+      ? buildFirstRound(qualifiers, size).map((pair) => ({
+          slot: pair.slot,
+          teamA: {
+            id: pair.teamA.teamId,
+            name: pair.teamA.teamName,
+            colorHex: pair.teamA.colorHex,
+            groupName: pair.teamA.groupName,
+            position: pair.teamA.position,
+          },
+          teamB: {
+            id: pair.teamB.teamId,
+            name: pair.teamB.teamName,
+            colorHex: pair.teamB.colorHex,
+            groupName: pair.teamB.groupName,
+            position: pair.teamB.position,
+          },
+        }))
+      : [];
+
+  return {
+    tournament: {
+      id: tournament.id,
+      name: tournament.name,
+      status: tournament.status,
+      knockoutTeams: tournament.knockoutTeams,
+      oversPerInnings: tournament.oversPerInnings,
+      playersPerSide: tournament.playersPerSide,
+    },
+    groupStage: { total, finished, ready: groupStageReady },
+    groupTables,
+    qualifiers,
+    rounds,
+    nextStage,
+    canCreate,
+    message,
+    firstRound,
+  };
+}
+
+async function knockoutMatchCount(tournamentId: string): Promise<number> {
+  return prisma.match.count({
+    where: { tournamentId, bracketSlot: { not: null } },
+  });
+}
 
 const groupName = (index: number) => `Group ${String.fromCharCode(65 + index)}`;
 
@@ -158,6 +483,15 @@ groupsRouter.post("/generate", async (req, res, next) => {
     if (!tournament) return fail(res, 404, "NOT_FOUND", "Tournament not found.");
     if (["COMPLETED", "CANCELLED"].includes(tournament.status)) {
       return fail(res, 409, "TOURNAMENT_CLOSED", "This tournament is closed.");
+    }
+
+    if ((await knockoutMatchCount(tournament.id)) > 0) {
+      return fail(
+        res,
+        409,
+        "KNOCKOUT_FIXTURES_EXIST",
+        "Knockout fixtures already exist. Delete them before regenerating the groups.",
+      );
     }
 
     const teams = await prisma.team.findMany({
@@ -309,6 +643,15 @@ groupsRouter.post("/fixtures", async (req, res, next) => {
       return fail(res, 409, "TOURNAMENT_CLOSED", "This tournament is closed.");
     }
 
+    if ((await knockoutMatchCount(tournament.id)) > 0) {
+      return fail(
+        res,
+        409,
+        "KNOCKOUT_FIXTURES_EXIST",
+        "Knockout fixtures already exist. Delete them before adding group fixtures.",
+      );
+    }
+
     const groups = await prisma.tournamentGroup.findMany({
       where: { tournamentId: tournament.id },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -371,6 +714,158 @@ groupsRouter.post("/fixtures", async (req, res, next) => {
     });
 
     return res.status(201).json({ matchCount: fixtures.length });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** GET /api/v1/admin/groups/knockout?tournamentId= */
+groupsRouter.get("/knockout", async (req, res, next) => {
+  try {
+    const tournamentId =
+      typeof req.query.tournamentId === "string" ? req.query.tournamentId : undefined;
+    if (!tournamentId) {
+      return fail(res, 400, "INVALID_INPUT", "Choose a tournament first.");
+    }
+
+    const context = await loadKnockoutContext(tournamentId);
+    if (!context) return fail(res, 404, "NOT_FOUND", "Tournament not found.");
+
+    res.set("Cache-Control", "no-store");
+    return res.json({
+      enabled: context.tournament.knockoutTeams > 0,
+      size: context.tournament.knockoutTeams,
+      stages: knockoutStages(context.tournament.knockoutTeams),
+      groupStage: context.groupStage,
+      groups: context.groupTables,
+      qualifiers: context.qualifiers,
+      rounds: context.rounds,
+      nextStage: context.nextStage,
+      canCreate: context.canCreate,
+      message: context.message,
+      firstRound: context.firstRound,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/v1/admin/groups/knockout
+ *
+ * Creates the next knockout round. The first round is drawn from the group
+ * tables; later rounds are built from the winners of the previous round.
+ */
+groupsRouter.post("/knockout", async (req, res, next) => {
+  try {
+    const input = generateKnockoutSchema.safeParse(req.body);
+    if (!input.success) return invalidInput(res, input.error.issues);
+    const data = input.data;
+
+    const context = await loadKnockoutContext(data.tournamentId);
+    if (!context) return fail(res, 404, "NOT_FOUND", "Tournament not found.");
+    if (["COMPLETED", "CANCELLED"].includes(context.tournament.status)) {
+      return fail(res, 409, "TOURNAMENT_CLOSED", "This tournament is closed.");
+    }
+    if (context.tournament.knockoutTeams === 0) {
+      return fail(
+        res,
+        400,
+        "NO_KNOCKOUT_STAGE",
+        "This tournament does not have a knockout stage.",
+      );
+    }
+    if (!context.nextStage || !context.canCreate) {
+      return fail(
+        res,
+        409,
+        "KNOCKOUT_NOT_READY",
+        context.message ?? "The next knockout round is not ready yet.",
+      );
+    }
+
+    const nextStage = context.nextStage;
+    const size = context.tournament.knockoutTeams;
+    const pairings =
+      context.rounds.length === 0
+        ? buildFirstRound(context.qualifiers, size).map((pair) => ({
+            slot: pair.slot,
+            teamAId: pair.teamAId,
+            teamBId: pair.teamBId,
+          }))
+        : pairKnockoutWinners(
+            context.rounds[context.rounds.length - 1]!.matches.map((match) => ({
+              bracketSlot: match.bracketSlot,
+              winnerTeamId: match.winnerTeamId,
+            })),
+          );
+
+    if (pairings.length === 0) {
+      return fail(
+        res,
+        409,
+        "KNOCKOUT_NOT_READY",
+        "Record a winner for every match in the previous round first.",
+      );
+    }
+
+    const existing = await prisma.match.count({
+      where: {
+        tournamentId: context.tournament.id,
+        stage: nextStage,
+        bracketSlot: { not: null },
+      },
+    });
+    if (existing > 0) {
+      return fail(
+        res,
+        409,
+        "KNOCKOUT_ROUND_EXISTS",
+        "This knockout round has already been created.",
+      );
+    }
+
+    const scheduledAt = data.startAt ?? new Date();
+    const venue = data.venue || null;
+
+    const created = await prisma.$transaction(
+      pairings.map((pair, index) =>
+        prisma.match.create({
+          data: {
+            tournamentId: context.tournament.id,
+            groupId: null,
+            stage: nextStage,
+            bracketSlot: pair.slot,
+            round: null,
+            teamAId: pair.teamAId,
+            teamBId: pair.teamBId,
+            scheduledAt: new Date(
+              scheduledAt.getTime() + index * data.intervalMinutes * 60_000,
+            ),
+            venue,
+            oversPerInnings: context.tournament.oversPerInnings,
+            playersPerSide: context.tournament.playersPerSide,
+          },
+          select: { id: true },
+        }),
+      ),
+    );
+
+    const items = await prisma.match.findMany({
+      where: { id: { in: created.map((match) => match.id) } },
+      select: knockoutMatchSelect,
+      orderBy: [{ bracketSlot: "asc" }],
+    });
+
+    await recordAudit(req, "KNOCKOUT_GENERATE", "Tournament", context.tournament.id, {
+      after: { stage: nextStage, matchCount: items.length },
+    });
+
+    return res.status(201).json({
+      stage: nextStage,
+      matchCount: items.length,
+      items,
+    });
   } catch (error) {
     next(error);
   }

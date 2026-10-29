@@ -70,7 +70,14 @@ export const registrationStatuses = ["REGISTERED", "WITHDRAWN"] as const;
 export const registrationStatusSchema = z.enum(registrationStatuses);
 export type RegistrationStatus = (typeof registrationStatuses)[number];
 
-export const matchStages = ["LEAGUE", "QUARTER", "SEMI", "FINAL", "OTHER"] as const;
+export const matchStages = [
+  "LEAGUE",
+  "ROUND_OF_16",
+  "QUARTER",
+  "SEMI",
+  "FINAL",
+  "OTHER",
+] as const;
 export const matchStageSchema = z.enum(matchStages);
 export type MatchStage = (typeof matchStages)[number];
 

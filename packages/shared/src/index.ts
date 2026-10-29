@@ -10,6 +10,7 @@ export * from "./overs";
 export * from "./scoring";
 export * from "./result";
 export * from "./standings";
+export * from "./playoffs";
 export * from "./csv";
 
 export * from "./stats/batting";

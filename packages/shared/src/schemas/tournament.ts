@@ -1,11 +1,13 @@
 import { z } from "zod";
 import {
+  matchStageSchema,
   registrationStatusSchema,
   teamBalancingModes,
   tournamentStatusSchema,
 } from "../enums";
+import { knockoutTeamCountSchema } from "../playoffs";
 import { DEFAULT_SETTINGS } from "../settings";
-import { reasonSchema, slugSchema } from "./common";
+import { reasonSchema } from "./common";
 
 export const createTournamentInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -18,6 +20,7 @@ export const createTournamentInputSchema = z.object({
   pointsForWin: z.number().int().min(0).max(10).default(DEFAULT_SETTINGS.pointsForWin),
   pointsForTie: z.number().int().min(0).max(10).default(DEFAULT_SETTINGS.pointsForTie),
   pointsForNoResult: z.number().int().min(0).max(10).default(DEFAULT_SETTINGS.pointsForNoResult),
+  knockoutTeams: knockoutTeamCountSchema.default(0),
   notes: z.string().trim().max(4000).optional(),
 });
 export type CreateTournamentInput = z.infer<typeof createTournamentInputSchema>;
@@ -96,7 +99,7 @@ export const assignCaptainInputSchema = z.object({
 // --- fixtures --------------------------------------------------------------
 
 export const createMatchInputSchema = z.object({
-  stage: z.enum(["LEAGUE", "QUARTER", "SEMI", "FINAL", "OTHER"]).default("LEAGUE"),
+  stage: matchStageSchema.default("LEAGUE"),
   teamAId: z.string().min(1),
   teamBId: z.string().min(1),
   scheduledAt: z.coerce.date(),
