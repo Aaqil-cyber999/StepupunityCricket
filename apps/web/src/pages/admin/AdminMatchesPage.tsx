@@ -787,200 +787,121 @@ export function AdminMatchesPage() {
       ) : null}
 
       {tournamentId ? (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <ClipboardList className="h-4 w-4 text-primary" />
-                Fixtures
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {matchesQuery.error ? <AdminAlert>{matchesQuery.error}</AdminAlert> : null}
-              {matchesQuery.loading ? (
-                <AdminLoading label="Loading fixtures…" />
-              ) : null}
-
-              {!matchesQuery.loading && matches.length === 0 ? (
-                <AdminEmpty
-                  title="No fixtures yet"
-                  description="Add teams on the right, then create groups with fixtures or schedule a match manually."
-                />
-              ) : null}
-
-              {matches.length > 0 ? (
-                <Table className="mt-2">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Match</TableHead>
-                      <TableHead>Stage</TableHead>
-                      <TableHead>When</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Scorecard</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {matches.map((match) => (
-                      <TableRow key={match.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-2 font-medium">
-                            <span
-                              className="h-2.5 w-2.5 rounded-full"
-                              style={{ backgroundColor: match.teamA.colorHex }}
-                            />
-                            <span className="truncate">
-                              {match.teamA.name} vs {match.teamB.name}
-                            </span>
-                          </div>
-                          {match.venue ? (
-                            <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                              <MapPin className="h-3 w-3" />
-                              {match.venue}
-                            </div>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          <div>{matchStageLabels[match.stage]}</div>
-                          {match.group ? (
-                            <div className="text-muted-foreground">{match.group.name}</div>
-                          ) : null}
-                          {match.round ? (
-                            <div className="text-muted-foreground">
-                              Round {match.round}
-                            </div>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {formatDate(match.scheduledAt, true)}
-                        </TableCell>
-                        <TableCell>
-                          <div className="space-y-1.5">
-                            <Badge variant={statusVariant(match.status)}>
-                              {matchStatusLabels[match.status]}
-                            </Badge>
-                            <MatchStatusControl
-                              match={match}
-                              onUpdated={matchesQuery.reload}
-                              setError={setFormError}
-                            />
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button size="sm" variant="outline" asChild>
-                              <Link
-                                to={`/admin/matches/${match.id}/score`}
-                                onClick={() => openScorecard(match)}
-                              >
-                                Enter
-                              </Link>
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => void deleteMatch(match)}
-                              disabled={deletingId === match.id}
-                              aria-label={`Delete ${match.teamA.name} versus ${match.teamB.name}`}
-                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            >
-                              {deletingId === match.id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-3.5 w-3.5" />
-                              )}
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : null}
-
-              <p className="mt-4 rounded-lg bg-secondary/40 p-3 text-xs text-muted-foreground">
-                Scorecard drafts save automatically. Match status, groups and
-                fixtures are kept up to date here.
-              </p>
-            </CardContent>
-          </Card>
-
-          <div className="space-y-6">
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="min-w-0 space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
-                  <Plus className="h-4 w-4 text-primary" />
-                  Add team
+                  <ClipboardList className="h-4 w-4 text-primary" />
+                  Fixtures
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {teamsQuery.error ? <AdminAlert>{teamsQuery.error}</AdminAlert> : null}
-                <form className="space-y-3" onSubmit={handleAddTeam} noValidate>
-                  <p className="rounded-lg bg-secondary/50 p-2.5 text-xs text-muted-foreground">
-                    {teams.length} team{teams.length === 1 ? "" : "s"} in this
-                    tournament. Teams are created without players; open Teams to fill
-                    the squads.
-                  </p>
+                {matchesQuery.error ? <AdminAlert>{matchesQuery.error}</AdminAlert> : null}
+                {matchesQuery.loading ? (
+                  <AdminLoading label="Loading fixtures…" />
+                ) : null}
 
-                  <AdminField label="Team name" htmlFor="quick-team-name">
-                    <Input
-                      id="quick-team-name"
-                      value={teamForm.name}
-                      onChange={(event) =>
-                        setTeamForm((prev) => ({ ...prev, name: event.target.value }))
-                      }
-                      placeholder="Warriors CC"
-                      maxLength={60}
-                    />
-                  </AdminField>
+                {!matchesQuery.loading && matches.length === 0 ? (
+                  <AdminEmpty
+                    title="No fixtures yet"
+                    description="Add teams and create groups to generate fixtures, or schedule a match manually."
+                  />
+                ) : null}
 
-                  <div className="grid grid-cols-[1fr_auto] gap-3">
-                    <AdminField
-                      label="Short name"
-                      htmlFor="quick-team-short"
-                      hint="Up to 6 characters"
-                    >
-                      <Input
-                        id="quick-team-short"
-                        value={teamForm.shortName}
-                        onChange={(event) =>
-                          setTeamForm((prev) => ({
-                            ...prev,
-                            shortName: event.target.value,
-                          }))
-                        }
-                        placeholder="WAR"
-                        maxLength={6}
-                      />
-                    </AdminField>
-                    <AdminField label="Colour" htmlFor="quick-team-color">
-                      <input
-                        id="quick-team-color"
-                        type="color"
-                        value={teamForm.colorHex}
-                        onChange={(event) =>
-                          setTeamForm((prev) => ({
-                            ...prev,
-                            colorHex: event.target.value,
-                          }))
-                        }
-                        className="h-10 w-14 cursor-pointer rounded-lg border border-input bg-background p-1"
-                      />
-                    </AdminField>
-                  </div>
+                {matches.length > 0 ? (
+                  <Table className="mt-2">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Match</TableHead>
+                        <TableHead>Stage</TableHead>
+                        <TableHead>When</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Scorecard</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {matches.map((match) => (
+                        <TableRow key={match.id}>
+                          <TableCell>
+                            <div className="flex items-center gap-2 font-medium">
+                              <span
+                                className="h-2.5 w-2.5 rounded-full"
+                                style={{ backgroundColor: match.teamA.colorHex }}
+                              />
+                              <span className="truncate">
+                                {match.teamA.name} vs {match.teamB.name}
+                              </span>
+                            </div>
+                            {match.venue ? (
+                              <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                                <MapPin className="h-3 w-3" />
+                                {match.venue}
+                              </div>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <div>{matchStageLabels[match.stage]}</div>
+                            {match.group ? (
+                              <div className="text-muted-foreground">{match.group.name}</div>
+                            ) : null}
+                            {match.round ? (
+                              <div className="text-muted-foreground">
+                                Round {match.round}
+                              </div>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {formatDate(match.scheduledAt, true)}
+                          </TableCell>
+                          <TableCell>
+                            <div className="space-y-1.5">
+                              <Badge variant={statusVariant(match.status)}>
+                                {matchStatusLabels[match.status]}
+                              </Badge>
+                              <MatchStatusControl
+                                match={match}
+                                onUpdated={matchesQuery.reload}
+                                setError={setFormError}
+                              />
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button size="sm" variant="outline" asChild>
+                                <Link
+                                  to={`/admin/matches/${match.id}/score`}
+                                  onClick={() => openScorecard(match)}
+                                >
+                                  Enter
+                                </Link>
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={() => void deleteMatch(match)}
+                                disabled={deletingId === match.id}
+                                aria-label={`Delete ${match.teamA.name} versus ${match.teamB.name}`}
+                                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                              >
+                                {deletingId === match.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : null}
 
-                  <Button
-                    type="submit"
-                    className="w-full"
-                    disabled={teamSubmitting || !tournamentId}
-                  >
-                    {teamSubmitting ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Plus className="mr-2 h-4 w-4" />
-                    )}
-                    Add team
-                  </Button>
-                </form>
+                <p className="mt-4 rounded-lg bg-secondary/40 p-3 text-xs text-muted-foreground">
+                  Scorecard drafts save automatically. Match status, groups and
+                  fixtures are kept up to date here.
+                </p>
               </CardContent>
             </Card>
 
@@ -1144,6 +1065,87 @@ export function AdminMatchesPage() {
                     No groups yet. Choose how many groups and create them.
                   </p>
                 )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Plus className="h-4 w-4 text-primary" />
+                  Add team
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {teamsQuery.error ? <AdminAlert>{teamsQuery.error}</AdminAlert> : null}
+                <form className="space-y-3" onSubmit={handleAddTeam} noValidate>
+                  <p className="rounded-lg bg-secondary/50 p-2.5 text-xs text-muted-foreground">
+                    {teams.length} team{teams.length === 1 ? "" : "s"} in this
+                    tournament. Teams are created without players; open Teams to fill
+                    the squads.
+                  </p>
+
+                  <AdminField label="Team name" htmlFor="quick-team-name">
+                    <Input
+                      id="quick-team-name"
+                      value={teamForm.name}
+                      onChange={(event) =>
+                        setTeamForm((prev) => ({ ...prev, name: event.target.value }))
+                      }
+                      placeholder="Warriors CC"
+                      maxLength={60}
+                    />
+                  </AdminField>
+
+                  <div className="grid grid-cols-[1fr_auto] gap-3">
+                    <AdminField
+                      label="Short name"
+                      htmlFor="quick-team-short"
+                      hint="Up to 6 characters"
+                    >
+                      <Input
+                        id="quick-team-short"
+                        value={teamForm.shortName}
+                        onChange={(event) =>
+                          setTeamForm((prev) => ({
+                            ...prev,
+                            shortName: event.target.value,
+                          }))
+                        }
+                        placeholder="WAR"
+                        maxLength={6}
+                      />
+                    </AdminField>
+                    <AdminField label="Colour" htmlFor="quick-team-color">
+                      <input
+                        id="quick-team-color"
+                        type="color"
+                        value={teamForm.colorHex}
+                        onChange={(event) =>
+                          setTeamForm((prev) => ({
+                            ...prev,
+                            colorHex: event.target.value,
+                          }))
+                        }
+                        className="h-10 w-14 cursor-pointer rounded-lg border border-input bg-background p-1"
+                      />
+                    </AdminField>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={teamSubmitting || !tournamentId}
+                  >
+                    {teamSubmitting ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Plus className="mr-2 h-4 w-4" />
+                    )}
+                    Add team
+                  </Button>
+                </form>
               </CardContent>
             </Card>
 
