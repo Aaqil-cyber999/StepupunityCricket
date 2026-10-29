@@ -116,13 +116,13 @@ export function AdminDashboard() {
         <div>
           <h1 className="text-3xl font-bold">Admin dashboard</h1>
           <p className="mt-2 text-muted-foreground">
-            Welcome back{user?.name ? `, ${user.name}` : ""}. Manage the
-            tournament platform from this portal.
+            Welcome back{user?.name ? `, ${user.name}` : ""}. Manage tournaments,
+            teams and matches from this portal.
           </p>
         </div>
         <Badge variant="outline" className="w-fit gap-1.5">
           <ShieldAlert className="h-3.5 w-3.5 text-primary" />
-          Protected admin session
+          Secure admin access
         </Badge>
       </div>
 
@@ -152,7 +152,7 @@ export function AdminDashboard() {
         <StatCard
           title="Tournaments"
           value={summary?.tournaments ?? null}
-          hint="Configured in the database"
+          hint="Across all tournaments"
           icon={Trophy}
         />
         <StatCard
@@ -211,7 +211,7 @@ export function AdminDashboard() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Scorecards on this device</CardTitle>
+            <CardTitle>Saved scorecards</CardTitle>
             <Badge variant="outline">{drafts.length + completed.length}</Badge>
           </CardHeader>
           <CardContent className="space-y-2">

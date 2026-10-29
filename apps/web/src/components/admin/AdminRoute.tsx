@@ -43,7 +43,7 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   const location = useLocation()
 
   if (status === "checking") {
-    return <AdminRouteFallback label="Verifying your admin session…" />
+    return <AdminRouteFallback label="Checking your access…" />
   }
 
   if (status === "unauthenticated") {
@@ -69,7 +69,7 @@ export function AdminGuestOnly({ children }: { children: ReactNode }) {
   )
 
   if (status === "checking") {
-    return <AdminRouteFallback label="Checking your session…" />
+    return <AdminRouteFallback label="Checking your access…" />
   }
 
   if (status === "authenticated") {

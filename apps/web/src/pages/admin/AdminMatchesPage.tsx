@@ -744,7 +744,7 @@ export function AdminMatchesPage() {
     <div>
       <AdminPageHeader
         title="Matches & Scoring"
-        description="Add teams, split them into groups, auto-create fixtures and open the scorecard entry screen."
+        description="Add teams, split them into groups, create fixtures and open the scorecard entry screen."
       >
         <AdminSelect
           value={tournamentId}
@@ -804,7 +804,7 @@ export function AdminMatchesPage() {
               {!matchesQuery.loading && matches.length === 0 ? (
                 <AdminEmpty
                   title="No fixtures yet"
-                  description="Add teams on the right, then create groups with auto fixtures or schedule a match manually."
+                  description="Add teams on the right, then create groups with fixtures or schedule a match manually."
                 />
               ) : null}
 
@@ -898,8 +898,8 @@ export function AdminMatchesPage() {
               ) : null}
 
               <p className="mt-4 rounded-lg bg-secondary/40 p-3 text-xs text-muted-foreground">
-                Scorecard entry currently saves drafts on this device. Match status,
-                groups and fixtures here are stored in the database.
+                Scorecard drafts save automatically. Match status, groups and
+                fixtures are kept up to date here.
               </p>
             </CardContent>
           </Card>

@@ -266,8 +266,7 @@ export function PlayerProfilePage() {
             </div>
           )}
           <p className="px-6 pt-4 text-xs text-muted-foreground">
-            Statistics are derived from completed scorecards. Placeholder figures are shown until
-            the scoring API is connected.
+            Career statistics update as each scorecard is completed.
           </p>
         </CardContent>
       </Card>

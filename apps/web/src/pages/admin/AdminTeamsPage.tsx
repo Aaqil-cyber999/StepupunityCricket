@@ -405,7 +405,7 @@ export function AdminTeamsPage() {
       {!tournamentsQuery.loading && tournaments.length === 0 ? (
         <AdminEmpty
           title="No tournaments yet"
-          description="Create a tournament first, then come back to build its teams."
+          description="Create a tournament first, then come back to add its teams."
         />
       ) : null}
 

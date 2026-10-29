@@ -486,7 +486,7 @@ export function AdminSettingsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Your session</CardTitle>
+                <CardTitle className="text-lg">Your account</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <div className="flex items-center justify-between gap-2">

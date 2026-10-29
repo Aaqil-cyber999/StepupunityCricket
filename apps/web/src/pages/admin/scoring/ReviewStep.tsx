@@ -212,8 +212,8 @@ export function ReviewStep({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Finalizing locks this scorecard and writes the result to this device. API sync and the
-        audit trail are the next backend step.
+        Finalizing locks this scorecard and saves the result. You can reopen it later if a
+        correction is needed.
       </p>
     </div>
   )
@@ -237,7 +237,7 @@ export function CompletedView({ fixture, match, onReopen, onStartNew }: Complete
         <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
         <h2 className="mt-2 text-xl font-bold sm:text-2xl">Scorecard finalized</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Saved on this device at{" "}
+          Saved at{" "}
           {new Date(match.completedAt).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -302,7 +302,7 @@ export function CompletedView({ fixture, match, onReopen, onStartNew }: Complete
       </div>
 
       <p className="text-center text-xs text-muted-foreground">
-        This entry lives on this device until the scoring API is connected.
+        This scorecard is saved until you start a new one.
       </p>
     </div>
   )

@@ -35,8 +35,8 @@ export function HomePage() {
               <span className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl">Cricket Tournament Platform</span>
             </h1>
             <p className="mb-10 text-lg text-muted-foreground sm:text-xl">
-              Full scorecard-style scoring, derived statistics from facts only, real-time standings,
-              comprehensive leaderboards, and powerful admin tools. Built for complete accuracy and transparency.
+              Follow every match ball by ball, with live scores, standings, leaderboards and
+              player statistics — all in one place.
             </p>
             <div className="flex flex-col gap-4 sm:flex-row sm:justify-center">
               <Button size="lg" asChild className="group">
@@ -132,9 +132,9 @@ export function HomePage() {
       {/* Features Section */}
       <section className="container mx-auto px-4 py-24 sm:px-6 lg:px-8">
         <div className="mb-16 text-center">
-          <h2 className="mb-4 text-3xl font-bold sm:text-4xl">Everything You Need</h2>
+          <h2 className="mb-4 text-3xl font-bold sm:text-4xl">Everything in One Place</h2>
           <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
-            A complete cricket tournament management system with end-to-end coverage
+            From the first ball to the final, follow the whole tournament here
           </p>
         </div>
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -145,7 +145,7 @@ export function HomePage() {
                 <Trophy className="h-6 w-6 text-primary" />
               </div>
               <CardTitle>Tournaments</CardTitle>
-              <CardDescription>Manage leagues, groups, and knockout formats with full control</CardDescription>
+              <CardDescription>League and knockout tournaments with groups, fixtures and points tables</CardDescription>
             </CardHeader>
           </Card>
           <Card className="relative overflow-hidden transition-all hover:shadow-primary/10 hover:shadow-2xl">
@@ -154,8 +154,8 @@ export function HomePage() {
               <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-blue-500/10">
                 <Calendar className="h-6 w-6 text-blue-400" />
               </div>
-              <CardTitle>Scorecard Scoring</CardTitle>
-              <CardDescription>Mobile-first scoring wizard with complete validation and audit trail</CardDescription>
+              <CardTitle>Live Scorecards</CardTitle>
+              <CardDescription>Ball-by-ball scorecards that update live on match day</CardDescription>
             </CardHeader>
           </Card>
           <Card className="relative overflow-hidden transition-all hover:shadow-primary/10 hover:shadow-2xl">
@@ -164,8 +164,8 @@ export function HomePage() {
               <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-purple-500/10">
                 <BarChart3 className="h-6 w-6 text-purple-400" />
               </div>
-              <CardTitle>Derived Stats</CardTitle>
-              <CardDescription>All career and tournament stats computed from facts only, always accurate</CardDescription>
+              <CardTitle>Player Statistics</CardTitle>
+              <CardDescription>Batting and bowling numbers built from every completed scorecard</CardDescription>
             </CardHeader>
           </Card>
           <Card className="relative overflow-hidden transition-all hover:shadow-primary/10 hover:shadow-2xl">
@@ -175,7 +175,7 @@ export function HomePage() {
                 <Users className="h-6 w-6 text-amber-400" />
               </div>
               <CardTitle>Leaderboards</CardTitle>
-              <CardDescription>Rankings with proper qualification rules, averages, and run rates</CardDescription>
+              <CardDescription>Top run scorers, wicket takers and team rankings at a glance</CardDescription>
             </CardHeader>
           </Card>
         </div>
@@ -186,16 +186,16 @@ export function HomePage() {
         <div className="container mx-auto px-4 py-16 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-3">
             <div className="text-center">
-              <div className="mb-2 text-4xl font-bold text-primary">100%</div>
-              <div className="text-sm text-muted-foreground">Facts-Based Stats</div>
+              <div className="mb-2 text-4xl font-bold text-primary">Live</div>
+              <div className="text-sm text-muted-foreground">Scores and standings</div>
             </div>
             <div className="text-center">
               <div className="mb-2 text-4xl font-bold text-primary">Full</div>
-              <div className="text-sm text-muted-foreground">Scorecard Audit Trail</div>
+              <div className="text-sm text-muted-foreground">Match scorecards</div>
             </div>
             <div className="text-center">
-              <div className="mb-2 text-4xl font-bold text-primary">Mobile</div>
-              <div className="text-sm text-muted-foreground">First Scoring Wizard</div>
+              <div className="mb-2 text-4xl font-bold text-primary">All</div>
+              <div className="text-sm text-muted-foreground">Player statistics</div>
             </div>
           </div>
         </div>
@@ -208,7 +208,7 @@ export function HomePage() {
           <CardContent className="relative flex flex-col items-center gap-6 py-16 text-center">
             <h2 className="text-3xl font-bold sm:text-4xl">Ready to Get Started?</h2>
             <p className="max-w-2xl text-lg text-muted-foreground">
-              Explore tournaments, track live matches, and dive into comprehensive cricket statistics
+              Explore tournaments, track live matches, and explore player and team statistics
             </p>
             <div className="flex flex-col gap-4 sm:flex-row">
               <Button size="lg" asChild>

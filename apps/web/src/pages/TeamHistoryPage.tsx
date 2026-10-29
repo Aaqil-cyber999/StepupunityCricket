@@ -336,7 +336,7 @@ export function TeamHistoryPage() {
             </div>
           )}
           <p className="px-6 pt-4 text-xs text-muted-foreground">
-            Results are shown from the shared demo scorecards until the scoring API is connected.
+            Results and statistics update as each scorecard is completed.
           </p>
         </CardContent>
       </Card>

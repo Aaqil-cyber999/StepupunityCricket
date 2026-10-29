@@ -14,8 +14,8 @@ export function SiteFooter() {
               <span className="text-lg font-semibold">Step Up Unity</span>
             </div>
             <p className="mt-4 max-w-md text-sm text-muted-foreground">
-              A production-quality cricket tournament platform with full scorecard entry, derived stats,
-              standings, leaderboards, and comprehensive admin tools.
+              Follow every Step Up Unity match with live scores, full scorecards, standings,
+              leaderboards and team histories.
             </p>
           </div>
           <div>

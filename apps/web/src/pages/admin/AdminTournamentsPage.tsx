@@ -222,7 +222,7 @@ export function AdminTournamentsPage() {
     <div>
       <AdminPageHeader
         title="Tournaments"
-        description="Create competitions and move them through their lifecycle."
+        description="Create tournaments and update their status as they progress."
       >
         <AdminSelect
           value={statusFilter}

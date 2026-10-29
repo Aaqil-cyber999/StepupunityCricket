@@ -11,7 +11,7 @@ export function PlayersPage() {
       <div className="mb-12">
         <h1 className="mb-4 text-4xl font-bold">Players</h1>
         <p className="text-lg text-muted-foreground">
-          Player database with profiles and career statistics
+          Profiles and career statistics for every player in the league.
         </p>
       </div>
 

@@ -250,8 +250,8 @@ export function AdminLoginPage() {
 
               <p className="mt-4 flex items-start gap-2 rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                Admin pages and admin API requests require a valid administrator
-                session. Signing out returns you to the public website.
+                Admin pages require a valid administrator sign-in.
+                Signing out returns you to the public website.
               </p>
 
               <div className="mt-4 text-center text-sm text-muted-foreground">
@@ -265,7 +265,7 @@ export function AdminLoginPage() {
       </main>
 
       <footer className="relative z-10 px-4 py-6 text-center text-xs text-muted-foreground">
-        Authorized personnel only. Activity may be audited.
+        Authorized personnel only.
       </footer>
     </div>
   )
