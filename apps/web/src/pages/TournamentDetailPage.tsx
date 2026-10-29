@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom"
+import { Link, useNavigate, useParams } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PlayerLink } from "@/components/PlayerLink"
 import { TeamLink } from "@/components/TeamLink"
 import { players } from "@/data/players"
-import { demoMatches } from "@/data/teams"
+import { demoMatches, findTeamByName } from "@/data/teams"
 import { Calendar, MapPin, Trophy, ArrowLeft } from "lucide-react"
 
 const standings = [
@@ -33,12 +33,18 @@ const topWicketTakers = [...players]
 
 export function TournamentDetailPage() {
   const { slug } = useParams()
+  const navigate = useNavigate()
   const name = slug
     ? slug
         .split("-")
         .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
         .join(" ")
     : "Tournament"
+
+  const openTeamHistory = (teamName: string) => {
+    const team = findTeamByName(teamName)
+    if (team) navigate(`/teams/${team.slug}`)
+  }
 
   return (
     <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
@@ -98,14 +104,29 @@ export function TournamentDetailPage() {
                   </TableHeader>
                   <TableBody>
                     {standings.map((row) => (
-                      <TableRow key={row.team}>
+                      <TableRow
+                        key={row.team}
+                        role="link"
+                        tabIndex={0}
+                        aria-label={`View ${row.team} history`}
+                        onClick={() => openTeamHistory(row.team)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault()
+                            openTeamHistory(row.team)
+                          }
+                        }}
+                        className="group cursor-pointer focus-visible:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      >
                         <TableCell>
                           <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
                             {row.pos}
                           </div>
                         </TableCell>
                         <TableCell className="font-medium">
-                          <TeamLink name={row.team} className="font-semibold" />
+                          <span className="font-semibold underline-offset-4 group-hover:text-primary group-hover:underline">
+                            {row.team}
+                          </span>
                         </TableCell>
                         <TableCell className="text-right text-muted-foreground">{row.p}</TableCell>
                         <TableCell className="text-right text-muted-foreground">{row.w}</TableCell>

@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom"
 import {
-  CalendarDays,
   ClipboardList,
   ExternalLink,
   LayoutDashboard,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { BackButton } from "@/components/layout/BackButton"
 import { useAdminAuth } from "@/lib/adminAuth"
 import { cn } from "@/lib/utils"
 
@@ -172,6 +172,7 @@ export function AdminLayout() {
             >
               <Menu className="h-5 w-5" />
             </Button>
+            <BackButton className="-ml-2" />
             <Badge variant="success" className="gap-1">
               <ShieldCheck className="h-3 w-3" />
               Admin
