@@ -8,7 +8,7 @@ import { PlayerLink } from "@/components/PlayerLink"
 import { TeamLink } from "@/components/TeamLink"
 import { players } from "@/data/players"
 import { demoMatches, findTeamByName } from "@/data/teams"
-import { Calendar, MapPin, Trophy, ArrowLeft } from "lucide-react"
+import { Calendar, MapPin, Trophy, ArrowLeft, Users } from "lucide-react"
 
 const standings = [
   { pos: 1, team: "Warriors CC", p: 6, w: 5, l: 1, t: 0, nr: 0, pts: 10, nrr: "+1.452" },
@@ -65,6 +65,12 @@ export function TournamentDetailPage() {
           <p className="mt-2 text-muted-foreground">6 teams · 28 matches · Season 2026</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link to={`/teams?tournament=${slug}`}>
+              <Users className="mr-2 h-4 w-4" />
+              Teams
+            </Link>
+          </Button>
           <Button variant="outline" asChild>
             <Link to="/leaderboards">
               <Trophy className="mr-2 h-4 w-4" />

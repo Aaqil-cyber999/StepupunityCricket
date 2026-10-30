@@ -44,3 +44,17 @@ export type PlayerQuery = z.infer<typeof playerQuerySchema>;
 export const duplicateSearchSchema = z.object({
   name: z.string().trim().min(2).max(140),
 });
+
+export const playerRegistrationInputSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(100),
+  contactNumber: z.string().trim().min(7, "Contact number must be at least 7 digits").max(20),
+  playingRole: playingRoleSchema,
+  photoUrl: z.string().trim().max(500).optional().nullable(),
+  bio: z.string().trim().max(2000).optional().nullable(),
+});
+export type PlayerRegistrationInput = z.infer<typeof playerRegistrationInputSchema>;
+
+export const registrationActionSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+export type RegistrationAction = z.infer<typeof registrationActionSchema>;

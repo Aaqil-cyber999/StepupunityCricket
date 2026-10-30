@@ -280,7 +280,7 @@ describe("SECTION 16 #1 - cross-team career test", () => {
     expect(career.bowling.wickets).toBe(3);
     expect(career.bowling.balls).toBe(30);
     expect(career.bowling.runsConceded).toBe(28);
-    expect(career.bowling.overs).toBeUndefined();
+    expect((career.bowling as unknown as Record<string, unknown>).overs).toBeUndefined();
     expect(economyRate(career.bowling.runsConceded, career.bowling.balls)).toBeCloseTo(5.6);
     expect(bowlingAverage(career.bowling.runsConceded, career.bowling.wickets)).toBeCloseTo(28/3, 1);
     expect(career.bowling.best?.wickets).toBe(2);

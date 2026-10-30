@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react"
-import { Loader2, Plus, Trophy } from "lucide-react"
+import { Link } from "react-router-dom"
+import { Loader2, Plus, Trophy, Users } from "lucide-react"
 import { tournamentStatusTransitions } from "@stepup/shared"
 import type { TournamentStatus } from "@stepup/shared"
 import { Badge } from "@/components/ui/badge"
@@ -315,6 +316,14 @@ export function AdminTournamentsPage() {
                   </p>
                 ) : null}
                 <StatusControl tournament={tournament} onUpdated={reload} />
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/40">
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to={`/admin/teams?tournamentId=${tournament.id}`}>
+                      <Users className="mr-1.5 h-3.5 w-3.5" />
+                      Manage Teams ({tournament._count.teams})
+                    </Link>
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ))}

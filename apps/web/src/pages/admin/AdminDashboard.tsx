@@ -22,6 +22,7 @@ import {
   type Draft,
   type Fixture,
 } from "@/data/scoring"
+import { getPendingRegistrations } from "@/data/playerRegistrations"
 import { useAdminAuth } from "@/lib/adminAuth"
 import { apiFetch } from "@/lib/api"
 
@@ -80,10 +81,15 @@ export function AdminDashboard() {
   const [completed, setCompleted] = useState<CompletedMatch[]>([])
   const [summary, setSummary] = useState<AdminSummary | null>(null)
   const [summaryError, setSummaryError] = useState<string | null>(null)
+  const [pendingCount, setPendingCount] = useState<number>(0)
 
   useEffect(() => {
     setDrafts(listDrafts())
     setCompleted(listCompleted())
+    setPendingCount(getPendingRegistrations().length)
+
+    const updateHandler = () => setPendingCount(getPendingRegistrations().length)
+    window.addEventListener("player_registrations_updated", updateHandler)
 
     let active = true
     apiFetch<AdminSummary>("/admin/summary")
@@ -105,6 +111,7 @@ export function AdminDashboard() {
 
     return () => {
       active = false
+      window.removeEventListener("player_registrations_updated", updateHandler)
     }
   }, [])
 
@@ -125,6 +132,22 @@ export function AdminDashboard() {
           Secure admin access
         </Badge>
       </div>
+
+      {pendingCount > 0 && (
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-amber-200">
+              {pendingCount} pending player registration{pendingCount !== 1 ? "s" : ""} awaiting approval
+            </p>
+            <p className="mt-0.5 text-xs text-amber-200/80">
+              Review and approve or reject new player applications.
+            </p>
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/admin/players?tab=registrations">Review Registrations</Link>
+          </Button>
+        </div>
+      )}
 
       {user?.mustChangePassword ? (
         <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">

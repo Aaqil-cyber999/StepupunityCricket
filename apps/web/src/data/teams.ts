@@ -386,3 +386,70 @@ export function teamForm(team: TeamRecord): ("W" | "L" | "T")[] {
     })
     .reverse();
 }
+
+export interface TournamentOption {
+  slug: string;
+  name: string;
+  format: string;
+  status: string;
+  season: string;
+  teamsCount: number;
+}
+
+export const tournamentsList: TournamentOption[] = [
+  {
+    slug: "summer-league-2026",
+    name: "Step Up Unity Summer League 2026",
+    format: "League · T20",
+    status: "IN_PROGRESS",
+    season: "2026",
+    teamsCount: 6,
+  },
+  {
+    slug: "unity-cup-2026",
+    name: "Unity Cup Knockout 2026",
+    format: "Knockout",
+    status: "REGISTRATION_OPEN",
+    season: "2026",
+    teamsCount: 4,
+  },
+  {
+    slug: "winter-t20-2025",
+    name: "Winter T20 Championship 2025",
+    format: "League & Knockout",
+    status: "COMPLETED",
+    season: "2025",
+    teamsCount: 4,
+  },
+];
+
+export const tournamentTeamsMap: Record<string, string[]> = {
+  "summer-league-2026": [
+    "warriors-cc",
+    "eagles-united",
+    "titans-fc",
+    "strikers",
+    "lions-cc",
+    "phoenix-xi",
+  ],
+  "unity-cup-2026": [
+    "warriors-cc",
+    "eagles-united",
+    "lions-cc",
+    "strikers",
+  ],
+  "winter-t20-2025": [
+    "titans-fc",
+    "strikers",
+    "warriors-cc",
+    "eagles-united",
+  ],
+};
+
+export function getTeamsByTournament(tournamentSlug: string | undefined): TeamRecord[] {
+  if (!tournamentSlug || tournamentSlug === "all") {
+    return teams;
+  }
+  const slugs = tournamentTeamsMap[tournamentSlug] ?? [];
+  return teams.filter((t) => slugs.includes(t.slug));
+}

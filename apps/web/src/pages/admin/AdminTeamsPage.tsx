@@ -1,5 +1,15 @@
 import { useMemo, useState, type FormEvent } from "react"
-import { Loader2, Plus, Shield, Trash2, UserPlus, Users } from "lucide-react"
+import { useSearchParams } from "react-router-dom"
+import {
+  ArrowRight,
+  Loader2,
+  Plus,
+  Shield,
+  Trash2,
+  Trophy,
+  UserPlus,
+  Users,
+} from "lucide-react"
 import type { PlayingRole } from "@stepup/shared"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -251,7 +261,7 @@ function TeamCard({
                       </Badge>
                     ) : null}
                     {team.viceCaptain?.id === player.id ? (
-                      <Badge variant="warning" className="px-1.5 py-0 text-[10px]">
+                      <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
                         VC
                       </Badge>
                     ) : null}
@@ -264,8 +274,8 @@ function TeamCard({
                   type="button"
                   onClick={() => removeMember(player)}
                   disabled={busy}
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                  aria-label={`Remove ${playerName(player)}`}
+                  className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  title={`Remove ${playerName(player)}`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -313,7 +323,10 @@ function TeamCard({
 }
 
 export function AdminTeamsPage() {
-  const [selectedTournamentId, setSelectedTournamentId] = useState("")
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialTournamentId = searchParams.get("tournamentId") ?? ""
+
+  const [selectedTournamentId, setSelectedTournamentId] = useState(initialTournamentId)
   const [form, setForm] = useState({ name: "", shortName: "", colorHex: COLORS[0]! })
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -323,8 +336,19 @@ export function AdminTeamsPage() {
     "/admin/tournaments?pageSize=100",
   )
   const tournaments = tournamentsQuery.data?.items ?? []
-  const tournamentId = selectedTournamentId || tournaments[0]?.id || ""
+
+  // Keep selected ID valid if tournaments load
+  const tournamentId = selectedTournamentId || searchParams.get("tournamentId") || ""
   const selectedTournament = tournaments.find((item) => item.id === tournamentId)
+
+  const handleTournamentChange = (id: string) => {
+    setSelectedTournamentId(id)
+    if (id) {
+      setSearchParams({ tournamentId: id })
+    } else {
+      setSearchParams({})
+    }
+  }
 
   const teamsPath = useMemo(
     () => (tournamentId ? `/admin/teams?tournamentId=${tournamentId}` : null),
@@ -347,7 +371,7 @@ export function AdminTeamsPage() {
     setNotice(null)
 
     if (!tournamentId) {
-      setFormError("Create a tournament before adding teams.")
+      setFormError("Please select a tournament first before adding teams.")
       return
     }
     if (!form.name.trim()) {
@@ -380,22 +404,27 @@ export function AdminTeamsPage() {
     <div>
       <AdminPageHeader
         title="Teams"
-        description="Build squads, assign captains and keep membership within the tournament squad limit."
+        description="Select a tournament first to view, build squads, and manage teams for that tournament."
       >
-        <AdminSelect
-          value={tournamentId}
-          onChange={(event) => setSelectedTournamentId(event.target.value)}
-          className="w-64"
-          aria-label="Select tournament"
-          disabled={tournaments.length === 0}
-        >
-          {tournaments.length === 0 ? <option value="">No tournaments</option> : null}
-          {tournaments.map((tournament) => (
-            <option key={tournament.id} value={tournament.id}>
-              {tournament.name}
-            </option>
-          ))}
-        </AdminSelect>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground whitespace-nowrap hidden sm:inline">
+            Tournament:
+          </span>
+          <AdminSelect
+            value={tournamentId}
+            onChange={(event) => handleTournamentChange(event.target.value)}
+            className="w-64"
+            aria-label="Select tournament"
+            disabled={tournaments.length === 0}
+          >
+            <option value="">Choose tournament…</option>
+            {tournaments.map((tournament) => (
+              <option key={tournament.id} value={tournament.id}>
+                {tournament.name} ({tournament.status})
+              </option>
+            ))}
+          </AdminSelect>
+        </div>
       </AdminPageHeader>
 
       {tournamentsQuery.error ? (
@@ -404,118 +433,196 @@ export function AdminTeamsPage() {
 
       {!tournamentsQuery.loading && tournaments.length === 0 ? (
         <AdminEmpty
-          title="No tournaments yet"
-          description="Create a tournament first, then come back to add its teams."
+          title="No tournaments found"
+          description="Create a tournament first in Tournaments, then come back to add its teams."
         />
       ) : null}
 
-      {tournamentId ? (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-4">
-            {teamsQuery.error ? <AdminAlert>{teamsQuery.error}</AdminAlert> : null}
-            {formError ? <AdminAlert>{formError}</AdminAlert> : null}
-            {notice ? <AdminAlert tone="success">{notice}</AdminAlert> : null}
-            {teamsQuery.loading ? <AdminLoading label="Loading teams…" /> : null}
-
-            {!teamsQuery.loading && teams.length === 0 ? (
-              <AdminEmpty
-                title="No teams in this tournament"
-                description="Create the first team with the form on the right."
-              />
-            ) : null}
-
-            <div className="grid gap-4 md:grid-cols-2">
-              {teams.map((team) => (
-                <TeamCard
-                  key={team.id}
-                  team={team}
-                  players={players}
-                  onChanged={teamsQuery.reload}
-                  setError={setFormError}
-                  setNotice={setNotice}
-                />
+      {/* Step 1: Prompt to Select a Tournament if none is selected yet */}
+      {!tournamentId && tournaments.length > 0 ? (
+        <Card className="border-dashed">
+          <CardHeader className="text-center pb-3">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 mb-2">
+              <Trophy className="h-7 w-7 text-primary" />
+            </div>
+            <CardTitle className="text-2xl font-bold">Select a Tournament First</CardTitle>
+            <p className="text-sm text-muted-foreground max-w-lg mx-auto mt-1">
+              Teams are organized per tournament. Please choose a tournament below to view its squads, assign captains, and add new teams.
+            </p>
+          </CardHeader>
+          <CardContent className="pt-2 pb-8">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 max-w-4xl mx-auto">
+              {tournaments.map((tournament) => (
+                <button
+                  key={tournament.id}
+                  type="button"
+                  onClick={() => handleTournamentChange(tournament.id)}
+                  className="flex flex-col items-start p-4 rounded-xl border border-border/80 bg-card hover:border-primary/50 hover:bg-accent/40 transition-all text-left group shadow-sm"
+                >
+                  <div className="flex w-full items-start justify-between gap-2 mb-2">
+                    <span className="font-semibold group-hover:text-primary transition-colors text-base line-clamp-1">
+                      {tournament.name}
+                    </span>
+                    <Badge variant="outline" className="text-[10px] shrink-0">
+                      {tournament.status}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground mb-4">
+                    Squad max: {tournament.maxSquadSize} players
+                  </p>
+                  <div className="mt-auto flex items-center text-xs font-semibold text-primary">
+                    Manage teams
+                    <ArrowRight className="ml-1 h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </div>
+                </button>
               ))}
             </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* Step 2: Once Tournament is selected, show Teams and Management */}
+      {tournamentId ? (
+        <div className="space-y-4">
+          {/* Active Tournament Banner */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card p-4 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                <Trophy className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold">{selectedTournament?.name}</h2>
+                  <Badge variant="outline" className="text-xs">
+                    {selectedTournament?.status}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Max squad: {selectedTournament?.maxSquadSize} players ·{" "}
+                  {teams.length} team{teams.length === 1 ? "" : "s"} in this tournament
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleTournamentChange("")}
+            >
+              Switch tournament
+            </Button>
           </div>
 
-          <Card className="h-fit xl:sticky xl:top-20">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Users className="h-4 w-4 text-primary" />
-                New team
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form className="space-y-3" onSubmit={handleSubmit} noValidate>
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="space-y-4">
+              {teamsQuery.error ? <AdminAlert>{teamsQuery.error}</AdminAlert> : null}
+              {formError ? <AdminAlert>{formError}</AdminAlert> : null}
+              {notice ? <AdminAlert tone="success">{notice}</AdminAlert> : null}
+              {teamsQuery.loading ? <AdminLoading label="Loading teams…" /> : null}
+
+              {!teamsQuery.loading && teams.length === 0 ? (
+                <AdminEmpty
+                  title="No teams in this tournament"
+                  description="Create the first team using the form on the right."
+                />
+              ) : null}
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {teams.map((team) => (
+                  <TeamCard
+                    key={team.id}
+                    team={team}
+                    players={players}
+                    onChanged={teamsQuery.reload}
+                    setError={setFormError}
+                    setNotice={setNotice}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <Card className="h-fit xl:sticky xl:top-20">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Users className="h-4 w-4 text-primary" />
+                  New team
+                </CardTitle>
                 {selectedTournament ? (
-                  <p className="rounded-lg bg-secondary/50 p-2.5 text-xs text-muted-foreground">
-                    {selectedTournament.name} · squad limit{" "}
-                    {selectedTournament.maxSquadSize}
+                  <p className="text-xs text-muted-foreground">
+                    Adding team to <strong className="text-foreground">{selectedTournament.name}</strong>
                   </p>
                 ) : null}
+              </CardHeader>
+              <CardContent>
+                <form className="space-y-3" onSubmit={handleSubmit} noValidate>
+                  {selectedTournament ? (
+                    <p className="rounded-lg bg-secondary/50 p-2.5 text-xs text-muted-foreground">
+                      Tournament squad limit: <strong>{selectedTournament.maxSquadSize}</strong> players
+                    </p>
+                  ) : null}
 
-                <AdminField label="Team name" htmlFor="team-name">
-                  <Input
-                    id="team-name"
-                    value={form.name}
-                    onChange={(event) => set("name", event.target.value)}
-                    placeholder="Warriors CC"
-                    maxLength={60}
-                    required
-                  />
-                </AdminField>
-
-                <AdminField label="Short name" htmlFor="team-short" hint="Up to 6 characters">
-                  <Input
-                    id="team-short"
-                    value={form.shortName}
-                    onChange={(event) => set("shortName", event.target.value)}
-                    placeholder="WAR"
-                    maxLength={6}
-                  />
-                </AdminField>
-
-                <AdminField label="Colour" htmlFor="team-color">
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="team-color"
-                      type="color"
-                      value={form.colorHex}
-                      onChange={(event) => set("colorHex", event.target.value)}
-                      className="h-10 w-14 cursor-pointer rounded-lg border border-input bg-background p-1"
+                  <AdminField label="Team name" htmlFor="team-name">
+                    <Input
+                      id="team-name"
+                      value={form.name}
+                      onChange={(event) => set("name", event.target.value)}
+                      placeholder="Warriors CC"
+                      maxLength={60}
+                      required
                     />
-                    <div className="flex flex-wrap gap-1.5">
-                      {COLORS.map((color) => (
-                        <button
-                          key={color}
-                          type="button"
-                          onClick={() => set("colorHex", color)}
-                          className="h-6 w-6 rounded-full border border-border"
-                          style={{ backgroundColor: color }}
-                          aria-label={`Use colour ${color}`}
-                        />
-                      ))}
+                  </AdminField>
+
+                  <AdminField label="Short name" htmlFor="team-short" hint="Up to 6 characters">
+                    <Input
+                      id="team-short"
+                      value={form.shortName}
+                      onChange={(event) => set("shortName", event.target.value)}
+                      placeholder="WAR"
+                      maxLength={6}
+                    />
+                  </AdminField>
+
+                  <AdminField label="Colour" htmlFor="team-color">
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="team-color"
+                        type="color"
+                        value={form.colorHex}
+                        onChange={(event) => set("colorHex", event.target.value)}
+                        className="h-10 w-14 cursor-pointer rounded-lg border border-input bg-background p-1"
+                      />
+                      <div className="flex flex-wrap gap-1.5">
+                        {COLORS.map((color) => (
+                          <button
+                            key={color}
+                            type="button"
+                            onClick={() => set("colorHex", color)}
+                            className="h-6 w-6 rounded-full border border-border"
+                            style={{ backgroundColor: color }}
+                            aria-label={`Use colour ${color}`}
+                          />
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                </AdminField>
+                  </AdminField>
 
-                <Button type="submit" className="w-full" disabled={submitting}>
-                  {submitting ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Plus className="mr-2 h-4 w-4" />
-                  )}
-                  Create team
-                </Button>
+                  <Button type="submit" className="w-full" disabled={submitting}>
+                    {submitting ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Plus className="mr-2 h-4 w-4" />
+                    )}
+                    Create team
+                  </Button>
 
-                <p className="flex items-start gap-2 text-xs text-muted-foreground">
-                  <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                  A player can only belong to one squad in this tournament. Removing a
-                  player keeps the historical record.
-                </p>
-              </form>
-            </CardContent>
-          </Card>
+                  <p className="flex items-start gap-2 text-xs text-muted-foreground">
+                    <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                    A player can only belong to one squad in this tournament. Removing a
+                    player keeps the historical record.
+                  </p>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       ) : null}
     </div>
