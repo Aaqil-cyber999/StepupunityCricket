@@ -87,9 +87,11 @@ export function AdminTextarea({
 
 export function AdminAlert({
   tone = "error",
+  className,
   children,
 }: {
   tone?: "error" | "success" | "warning"
+  className?: string
   children: ReactNode
 }) {
   const tones = {
@@ -99,7 +101,10 @@ export function AdminAlert({
   } as const
 
   return (
-    <div role="alert" className={cn("rounded-lg border p-3 text-sm", tones[tone])}>
+    <div
+      role="alert"
+      className={cn("rounded-lg border p-3 text-sm", tones[tone], className)}
+    >
       {children}
     </div>
   )

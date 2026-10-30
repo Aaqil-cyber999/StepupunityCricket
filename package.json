@@ -11,7 +11,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "concurrently -n api,web -c green,cyan \"npm run dev -w @stepup/api\" \"npm run dev -w @stepup/web\"",
+    "dev": "node scripts/dev.mjs",
     "build": "npm run build -w @stepup/shared && npm run build -w @stepup/api && npm run build -w @stepup/web",
     "lint": "eslint .",
     "typecheck": "npm run build -w @stepup/shared && npm run typecheck --workspaces",

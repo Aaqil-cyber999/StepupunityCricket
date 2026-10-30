@@ -73,7 +73,7 @@ export async function apiFetch<T>(
     throw new ApiError(
       0,
       "NETWORK_ERROR",
-      "Cannot reach the admin service. Check that the API is running.",
+      "Cannot reach the API. Make sure the dev servers are running (`npm run dev`), then try again.",
     );
   }
 
@@ -88,9 +88,11 @@ export async function apiFetch<T>(
     // user an actionable message instead of the generic "request could not be
     // completed" fallback.
     const fallback =
-      response.status >= 500
-        ? "The admin service is unavailable right now. Check that the API is running and try again."
-        : `The request could not be completed (HTTP ${response.status}).`;
+      response.status === 503
+        ? "The API cannot reach its database. Start it with `npm run db:local` (or `npm run db:up` for Docker) and try again."
+        : response.status >= 500
+          ? "The admin service is unavailable right now. Check that the API is running and try again."
+          : `The request could not be completed (HTTP ${response.status}).`;
     throw new ApiError(
       response.status,
       error?.error ?? "REQUEST_FAILED",
