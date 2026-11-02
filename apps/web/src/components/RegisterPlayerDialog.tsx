@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react"
 import {
-  CheckCircle2,
   Clock,
   Loader2,
   Phone,
@@ -13,10 +12,8 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import {
-  submitPlayerRegistration,
-  type SubmitRegistrationInput,
-} from "@/data/playerRegistrations"
+import { PlayerPhotoUpload } from "@/components/PlayerPhotoUpload"
+import { submitPlayerRegistration } from "@/data/playerRegistrations"
 
 interface RegisterPlayerDialogProps {
   open: boolean
@@ -31,6 +28,7 @@ export function RegisterPlayerDialog({ open, onClose }: RegisterPlayerDialogProp
     "BATTER" | "BOWLER" | "ALL_ROUNDER" | "WICKET_KEEPER"
   >("BATTER")
   const [photoUrl, setPhotoUrl] = useState("")
+  const [photoUploading, setPhotoUploading] = useState(false)
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -44,6 +42,7 @@ export function RegisterPlayerDialog({ open, onClose }: RegisterPlayerDialogProp
     setContactNumber("")
     setPlayingRole("BATTER")
     setPhotoUrl("")
+    setPhotoUploading(false)
     setError(null)
     setSubmittedName(null)
   }
@@ -67,9 +66,14 @@ export function RegisterPlayerDialog({ open, onClose }: RegisterPlayerDialogProp
       return
     }
 
+    if (photoUploading) {
+      setError("Please wait for your photo to finish uploading.")
+      return
+    }
+
     setSubmitting(true)
     try {
-      const result = submitPlayerRegistration({
+      const result = await submitPlayerRegistration({
         fullName: fullName.trim(),
         displayName: displayName.trim() || undefined,
         contactNumber: contactNumber.trim(),
@@ -134,7 +138,8 @@ export function RegisterPlayerDialog({ open, onClose }: RegisterPlayerDialogProp
                 <Shield className="h-4 w-4 shrink-0 text-primary mt-0.5" />
                 <span>
                   <strong>What happens next:</strong> Once an administrator approves
-                  your registration, you will be assigned a permanent <strong>Player ID</strong> (e.g. STU011) and your official cricket profile will be activated.
+                  your application, your official cricket profile will be created
+                  and added to the player register.
                 </span>
               </div>
               <div className="flex items-start gap-2">
@@ -162,8 +167,8 @@ export function RegisterPlayerDialog({ open, onClose }: RegisterPlayerDialogProp
                 Register as a Player
               </h2>
               <p className="text-xs text-muted-foreground">
-                Create your permanent player record. Once approved, you receive a unique
-                Player ID to play across all tournaments.
+                Create your permanent player record. Once approved, your profile is
+                added to the official register and can be selected in any tournament.
               </p>
             </div>
 
@@ -252,16 +257,15 @@ export function RegisterPlayerDialog({ open, onClose }: RegisterPlayerDialogProp
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="reg-photo" className="text-xs font-medium text-foreground">
-                  Profile Picture URL <span className="text-muted-foreground">(optional)</span>
+                <label className="text-xs font-medium text-foreground">
+                  Profile Photo <span className="text-muted-foreground">(optional)</span>
                 </label>
-                <Input
-                  id="reg-photo"
-                  type="url"
-                  value={photoUrl}
-                  onChange={(e) => setPhotoUrl(e.target.value)}
-                  placeholder="https://example.com/photo.jpg"
-                  className="h-10 text-xs"
+                <PlayerPhotoUpload
+                  value={photoUrl || undefined}
+                  name={fullName}
+                  scope="public"
+                  onChange={(url) => setPhotoUrl(url ?? "")}
+                  onBusyChange={setPhotoUploading}
                 />
               </div>
 
@@ -275,12 +279,12 @@ export function RegisterPlayerDialog({ open, onClose }: RegisterPlayerDialogProp
                   type="button"
                   variant="outline"
                   onClick={handleClose}
-                  disabled={submitting}
+                  disabled={submitting || photoUploading}
                   className="flex-1"
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={submitting} className="flex-1">
+                <Button type="submit" disabled={submitting || photoUploading} className="flex-1">
                   {submitting ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : (

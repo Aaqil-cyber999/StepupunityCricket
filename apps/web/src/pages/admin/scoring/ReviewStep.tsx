@@ -224,12 +224,20 @@ interface CompletedViewProps {
   match: CompletedMatch
   onReopen: () => void
   onStartNew: () => void
+  publicMatchId?: string
 }
 
-export function CompletedView({ fixture, match, onReopen, onStartNew }: CompletedViewProps) {
+export function CompletedView({
+  fixture,
+  match,
+  onReopen,
+  onStartNew,
+  publicMatchId,
+}: CompletedViewProps) {
   const [firstTeam, secondTeam] = battingTeams(fixture, match.setup)
   const first = inningsTotals(match.innings[0])
   const second = inningsTotals(match.innings[1])
+  const publicScorecardUrl = publicMatchId ?? fixture.id
 
   return (
     <div className="space-y-4">
@@ -290,7 +298,7 @@ export function CompletedView({ fixture, match, onReopen, onStartNew }: Complete
           </Link>
         </Button>
         <Button variant="outline" asChild className="h-12">
-          <Link to={`/matches/${fixture.id}`}>View public scorecard</Link>
+          <Link to={`/matches/${publicScorecardUrl}`}>View public scorecard</Link>
         </Button>
         <Button variant="outline" onClick={onReopen} className="h-12">
           <RotateCcw className="mr-2 h-4 w-4" />

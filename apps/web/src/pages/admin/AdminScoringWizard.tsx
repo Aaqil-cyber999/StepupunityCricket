@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react"
-import { Link, useNavigate, useParams } from "react-router-dom"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Link, useParams } from "react-router-dom"
 import {
   AlertTriangle,
   ArrowLeft,
@@ -12,11 +12,14 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { NumberField } from "@/components/admin/NumberField"
 import { InningsEditor } from "@/pages/admin/scoring/InningsEditor"
 import { LiveScoringPanel } from "@/pages/admin/scoring/LiveScoringPanel"
 import { CompletedView, ReviewStep } from "@/pages/admin/scoring/ReviewStep"
 import { cn } from "@/lib/utils"
+import { apiFetch } from "@/lib/api"
+import { errorMessage } from "@/lib/adminApi"
 import {
   battingTeams,
   clearCompleted,
@@ -24,19 +27,25 @@ import {
   createDraft,
   createInnings,
   deriveResult,
-  fixtures,
+  emptyFixture,
   getFixture,
   inningsTotals,
   isInningsStarted,
   loadCompleted,
   loadDraft,
+  needsBowler,
+  needsFielder,
+  oversToBalls,
   playerOfMatchOptions,
+  rememberFixture,
   saveCompleted,
   saveDraft,
+  setLiveRosters,
   validateInnings,
   validateSetup,
   type CompletedMatch,
   type Draft,
+  type Fixture,
   type Issue,
   type MatchSetup,
 } from "@/data/scoring"
@@ -49,6 +58,57 @@ const steps: Array<{ id: Step; label: string; short: string; icon: typeof Trophy
   { id: 2, label: "2nd innings", short: "2nd inns", icon: ClipboardList },
   { id: 3, label: "Review", short: "Review", icon: Check },
 ]
+
+/**
+ * The JSON payload shared by the live autosave and the final submission.
+ * Keeping one builder means the public live view and the finalised scorecard
+ * always receive the same shape.
+ */
+function buildScorecardPayload(
+  fixture: Fixture,
+  draft: Draft,
+  playerOfMatch = draft.playerOfMatch,
+) {
+  return {
+    innings: draft.innings.map((inning, index) => {
+      const [firstTeam, secondTeam] = battingTeams(fixture, draft.setup)
+      const team = index === 0 ? firstTeam : secondTeam
+      const totals = inningsTotals(inning)
+      return {
+        team,
+        runs: totals.runs,
+        wickets: totals.wickets,
+        overs: totals.overs,
+        batting: inning.batting
+          .filter((entry) => entry.player.trim() || entry.runs > 0 || entry.balls > 0 || entry.dismissal !== "NOT_OUT")
+          .map((entry) => ({
+            name: entry.player.trim() || "Unnamed",
+            dismissal: entry.dismissal,
+            runs: entry.runs,
+            balls: entry.balls,
+            fours: entry.fours,
+            sixes: entry.sixes,
+            strikeRate: entry.balls > 0 ? Number(((entry.runs / entry.balls) * 100).toFixed(2)) : 0,
+            bowler: needsBowler(entry.dismissal) ? entry.bowler.trim() : "",
+            fielder: needsFielder(entry.dismissal) ? entry.fielder.trim() : "",
+          })),
+        bowling: inning.bowling
+          .filter((entry) => entry.player.trim() || oversToBalls(entry.overs) > 0 || entry.runs > 0 || entry.wickets > 0)
+          .map((entry) => ({
+            name: entry.player.trim() || "Unnamed",
+            overs: entry.overs,
+            maidens: entry.maidens,
+            runs: entry.runs,
+            wickets: entry.wickets,
+            economy: oversToBalls(entry.overs) > 0 ? Number(((entry.runs / oversToBalls(entry.overs)) * 6).toFixed(2)) : 0,
+          })),
+      }
+    }),
+    playerOfMatch,
+    tossWinner: draft.setup.tossWinner,
+    tossDecision: draft.setup.tossDecision,
+  }
+}
 
 function StepIndicator({
   step,
@@ -113,12 +173,215 @@ function StepIndicator({
   )
 }
 
+/** Skeleton that mirrors the scoring shell while the match loads from the API. */
+function ScoringPageSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading scorecard…"
+      className="min-h-screen bg-background"
+    >
+      <header className="border-b border-border bg-background">
+        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-2 px-4">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-8 w-8 rounded-lg" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-3.5 w-32" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+          </div>
+          <Skeleton className="h-8 w-16 rounded-md" />
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-3xl px-4 pb-36 pt-5 sm:px-6">
+        <div className="mb-5 flex items-center gap-1 overflow-hidden">
+          {steps.map((step, index) => (
+            <div key={step.id} className="flex flex-1 items-center gap-1">
+              <Skeleton className="h-9 flex-1 rounded-lg" />
+              {index < steps.length - 1 ? <Skeleton className="h-px w-2 sm:w-5" /> : null}
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-3.5 w-64 max-w-full" />
+          </div>
+
+          <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="mt-3 h-5 w-48" />
+            <Skeleton className="mt-2 h-3 w-56 max-w-full" />
+            <div className="mt-5 flex gap-2">
+              {[10, 20, 40, 50].map((overs) => (
+                <Skeleton key={overs} className="h-9 w-16 rounded-full" />
+              ))}
+            </div>
+            <Skeleton className="mt-4 h-12 w-full rounded-lg" />
+          </div>
+
+          <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
+            <Skeleton className="h-4 w-24" />
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Skeleton className="h-14 rounded-xl" />
+              <Skeleton className="h-14 rounded-xl" />
+            </div>
+            <SkeletonText className="mt-4" lines={2} />
+          </div>
+        </div>
+      </main>
+
+      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background/95">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 py-3 sm:px-6">
+          <Skeleton className="h-12 flex-[2] rounded-lg" />
+        </div>
+      </div>
+      <span className="sr-only">Loading scorecard…</span>
+    </div>
+  )
+}
+
 export function AdminScoringWizard() {
   const { id } = useParams()
-  const navigate = useNavigate()
-  const fixture = useMemo(() => getFixture(id), [id])
+  const [fixture, setFixture] = useState<Fixture>(
+    () => getFixture(id) ?? emptyFixture(id ?? ""),
+  )
+  const [loadingMatch, setLoadingMatch] = useState(Boolean(id))
+  const [matchError, setMatchError] = useState<string | null>(null)
+  const [matchTeams, setMatchTeams] = useState<{ teamAId: string; teamBId: string } | null>(null)
+  const [matchStatus, setMatchStatus] = useState<string | null>(null)
+  // The squad names come from the API. Until they arrive, createDraft() only
+  // has the fixture skeleton, so autosaving it would persist an empty draft
+  // and stop the real roster draft from replacing it.
+  const [rostersReady, setRostersReady] = useState(false)
+  const [savingLive, setSavingLive] = useState(false)
+  const [liveSavedAt, setLiveSavedAt] = useState<string | null>(null)
+  const [liveSaveError, setLiveSaveError] = useState<string | null>(null)
+  const liveFlagRef = useRef(false)
+  const finalizingRef = useRef(false)
+  const livePayloadRef = useRef<string | null>(null)
+  const liveSavedRef = useRef<string | null>(null)
+  const liveSavingRef = useRef<Promise<void> | null>(null)
+  const liveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const [draft, setDraft] = useState<Draft>(() => loadDraft(fixture.id) ?? createDraft(fixture))
+  useEffect(() => {
+    setLoadingMatch(Boolean(id))
+    setMatchError(null)
+    setMatchStatus(null)
+    setRostersReady(false)
+    // Drop the previous fixture's squad until this match's roster arrives so
+    // the reset draft cannot pick up players from the wrong teams.
+    setLiveRosters([])
+    setLiveSavedAt(null)
+    setLiveSaveError(null)
+    liveFlagRef.current = false
+    finalizingRef.current = false
+    livePayloadRef.current = null
+    liveSavedRef.current = null
+    if (liveTimerRef.current) {
+      clearTimeout(liveTimerRef.current)
+      liveTimerRef.current = null
+    }
+    if (!id) {
+      setMatchError("No match was selected. Open a scorecard from Matches & Scoring.")
+      return
+    }
+
+    let active = true
+
+    async function loadMatch() {
+      try {
+        const response = await apiFetch<{
+          id: string
+          status: string
+          tournament: { name: string }
+          teamA: { id: string; name: string }
+          teamB: { id: string; name: string }
+          venue: string | null
+          scheduledAt: string | null
+        }>(`/admin/matches/${id}`)
+
+        if (!active || !response) return
+
+        setMatchStatus(response.status)
+
+        const nextFixture: Fixture = {
+          id: response.id,
+          teamA: response.teamA.name,
+          teamB: response.teamB.name,
+          tournament: response.tournament.name,
+          date: response.scheduledAt ? new Date(response.scheduledAt).toLocaleDateString() : "TBC",
+          venue: response.venue ?? "Venue to be confirmed",
+        }
+
+        // Remember the database match so the dashboard's draft list and a
+        // reload of this URL can label it without any static fixtures.
+        rememberFixture(nextFixture)
+        setFixture(nextFixture)
+        setMatchTeams({ teamAId: response.teamA.id, teamBId: response.teamB.id })
+
+        // Pull the real squads so the scorecard uses database players instead
+        // of a demo roster. Unknown names are still auto-provisioned server
+        // side, but the pickers should show who is actually registered.
+        try {
+          const squads = await apiFetch<{
+            teamA: { name: string; players: Array<{ name: string }> }
+            teamB: { name: string; players: Array<{ name: string }> }
+          }>(`/admin/matches/${id}/squads`)
+          if (!active || !squads) return
+          setLiveRosters([squads.teamA, squads.teamB])
+          setRostersReady(true)
+          if (!loadDraft(response.id) && !loadCompleted(response.id)) {
+            setDraft(createDraft(nextFixture))
+          }
+        } catch (error) {
+          console.warn("Failed to load match squads.", error)
+          // Allow manual name entry when the roster lookup fails, but do not
+          // leave the autosave permanently disabled.
+          if (active) setRostersReady(true)
+        }
+
+        if (
+          !liveFlagRef.current &&
+          response.status !== "COMPLETED" &&
+          response.status !== "CANCELLED" &&
+          response.status !== "ABANDONED" &&
+          response.status !== "NO_RESULT"
+        ) {
+          liveFlagRef.current = true
+          void apiFetch(`/admin/matches/${id}`, {
+            method: "PATCH",
+            body: { status: "LIVE" },
+          }).catch((error: unknown) => {
+            console.warn("Failed to mark match as live.", error)
+          })
+        }
+      } catch (error) {
+        if (!active) return
+        console.warn("Failed to load match from database.", error)
+        setMatchError(
+          errorMessage(
+            error,
+            "This match could not be loaded from the database. Scoring is disabled until it is available.",
+          ),
+        )
+      } finally {
+        if (active) setLoadingMatch(false)
+      }
+    }
+
+    void loadMatch()
+    return () => {
+      active = false
+    }
+  }, [id])
+
+  const fixtureRef = useMemo(() => fixture, [fixture])
+
+  const [draft, setDraft] = useState<Draft>(() => loadDraft(fixture.id) ?? createDraft(fixtureRef))
   const [completed, setCompleted] = useState<CompletedMatch | null>(() =>
     loadCompleted(fixture.id),
   )
@@ -141,12 +404,91 @@ export function AdminScoringWizard() {
   }, [fixture])
 
   // Autosave on every change so a phone can lock or lose signal without data loss.
+  // Wait for the API fixture and its squads: persisting the skeleton draft first
+  // would make the "there is already a saved draft" check skip the real roster.
   useEffect(() => {
+    if (!rostersReady) return
+    if (!fixture.id || !fixture.teamA || !fixture.teamB) return
     saveDraft(draft)
     setSavedAt(
       new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     )
-  }, [draft])
+  }, [draft, fixture.id, fixture.teamA, fixture.teamB, rostersReady])
+
+  const flushLiveDraft = useCallback(async () => {
+    if (!id || finalizingRef.current) return
+    if (liveSavingRef.current) {
+      await liveSavingRef.current
+      return
+    }
+
+    const run = (async () => {
+      let failed = false
+      while (
+        !failed &&
+        !finalizingRef.current &&
+        livePayloadRef.current !== null &&
+        livePayloadRef.current !== liveSavedRef.current
+      ) {
+        const serialized = livePayloadRef.current
+        setSavingLive(true)
+        try {
+          await apiFetch(`/admin/matches/${id}`, {
+            method: "PATCH",
+            body: { draftData: JSON.parse(serialized) as unknown },
+          })
+          liveSavedRef.current = serialized
+          setLiveSaveError(null)
+          setLiveSavedAt(
+            new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          )
+        } catch (error) {
+          failed = true
+          setLiveSaveError(
+            errorMessage(
+              error,
+              "Live scores could not be saved to the server. They are still saved in this browser.",
+            ),
+          )
+        } finally {
+          setSavingLive(false)
+        }
+      }
+    })()
+
+    liveSavingRef.current = run
+    try {
+      await run
+    } finally {
+      if (liveSavingRef.current === run) liveSavingRef.current = null
+    }
+  }, [id])
+
+  // Push the in-progress scorecard to the database so the public live page
+  // updates without the scorer having to finalise the match. Debounced to keep
+  // typing smooth; the final submission is still the authoritative write.
+  useEffect(() => {
+    if (!id || !rostersReady || !fixture.teamA || !fixture.teamB) return
+    if (completed || matchStatus === "COMPLETED" || finalizingRef.current) return
+    if (!draft.innings.some(isInningsStarted)) return
+
+    const serialized = JSON.stringify(buildScorecardPayload(fixture, draft))
+    if (serialized === liveSavedRef.current) return
+
+    livePayloadRef.current = serialized
+    if (liveTimerRef.current) clearTimeout(liveTimerRef.current)
+    liveTimerRef.current = setTimeout(() => {
+      liveTimerRef.current = null
+      void flushLiveDraft()
+    }, 900)
+
+    return () => {
+      if (liveTimerRef.current) {
+        clearTimeout(liveTimerRef.current)
+        liveTimerRef.current = null
+      }
+    }
+  }, [draft, fixture, id, completed, matchStatus, flushLiveDraft])
 
   const [firstTeam, secondTeam] = battingTeams(fixture, draft.setup)
   const targetForSecondInnings =
@@ -178,12 +520,34 @@ export function AdminScoringWizard() {
     updateSetup(patch, true)
   }
 
-  const resetDraft = () => {
+  const resetDraft = async () => {
     const confirmed = window.confirm("Clear the saved draft for this fixture?")
     if (!confirmed) return
+
+    // The draft may also exist on the server: clearing only localStorage would
+    // leave synced innings totals on the public scorecard. The API ignores this
+    // for finalised matches, so completed scorecards are never touched.
+    if (fixture.id) {
+      try {
+        await apiFetch(`/admin/matches/${fixture.id}`, {
+          method: "PATCH",
+          body: { draftData: null },
+        })
+      } catch (error) {
+        window.alert(
+          errorMessage(error, "The saved draft could not be cleared. Please try again."),
+        )
+        return
+      }
+    }
+
     const fresh = createDraft(fixture)
     clearDraft(fixture.id)
     clearCompleted(fixture.id)
+    livePayloadRef.current = null
+    liveSavedRef.current = null
+    setLiveSavedAt(null)
+    setLiveSaveError(null)
     setDraft(fresh)
     setCompleted(null)
     setStep(0)
@@ -235,13 +599,27 @@ export function AdminScoringWizard() {
     if (step > 0) setStep((step - 1) as Step)
   }
 
-  const finalize = () => {
+  const finalize = async () => {
     const issues = issuesForStep(3)
     if (issues.length > 0) {
       setShowIssues(true)
       window.scrollTo({ top: 0, behavior: "smooth" })
       return
     }
+
+    // Stop the live autosave and let any in-flight write land before the
+    // authoritative final submission so a late autosave cannot overwrite it.
+    finalizingRef.current = true
+    if (liveTimerRef.current) {
+      clearTimeout(liveTimerRef.current)
+      liveTimerRef.current = null
+    }
+    try {
+      await liveSavingRef.current
+    } catch {
+      // The live autosave already surfaced its error; finalize remains authoritative.
+    }
+
     const result = deriveResult(fixture, draft.setup, draft.innings)
     const match: CompletedMatch = {
       setup: draft.setup,
@@ -252,11 +630,45 @@ export function AdminScoringWizard() {
       result: result.text,
       completedAt: new Date().toISOString(),
     }
+
+    const scorecardData = buildScorecardPayload(fixture, draft, match.playerOfMatch)
+
+    try {
+      if (id) {
+        const winnerTeamId = matchTeams
+          ? result.winner === fixture.teamA
+            ? matchTeams.teamAId
+            : result.winner === fixture.teamB
+              ? matchTeams.teamBId
+              : null
+          : null
+
+        await apiFetch(`/admin/matches/${id}`, {
+          method: "PATCH",
+          body: {
+            status: "COMPLETED",
+            resultType: result.winner ? "WIN" : "TIE",
+            winnerTeamId,
+            resultNote: result.text,
+            draftData: scorecardData,
+          },
+        })
+        setMatchStatus("COMPLETED")
+      }
+    } catch (error) {
+      finalizingRef.current = false
+      console.warn("Failed to mark match as completed.", error)
+      window.alert("The match could not be finalized in the database. Please try again.")
+      return
+    }
+
     saveCompleted(match)
     clearDraft(fixture.id)
     setCompleted(match)
     setStep(3)
     setShowIssues(false)
+    finalizingRef.current = false
+
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
@@ -280,6 +692,10 @@ export function AdminScoringWizard() {
     const fresh = createDraft(fixture)
     clearDraft(fixture.id)
     clearCompleted(fixture.id)
+    livePayloadRef.current = null
+    liveSavedRef.current = null
+    setLiveSavedAt(null)
+    setLiveSaveError(null)
     setDraft(fresh)
     setCompleted(null)
     setStep(0)
@@ -290,6 +706,49 @@ export function AdminScoringWizard() {
   const reviewResult = deriveResult(fixture, draft.setup, draft.innings)
   const reviewReady = reviewIssues.length === 0
   const blockingIssues = showIssues && step < 3 ? issuesForStep(step) : []
+
+  if (loadingMatch) {
+    return <ScoringPageSkeleton />
+  }
+
+  if (matchError || !fixture.teamA || !fixture.teamB) {
+    return (
+      <div className="min-h-screen bg-background">
+        <header className="border-b border-border bg-background">
+          <div className="mx-auto flex h-14 max-w-3xl items-center gap-2 px-4">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
+              <ClipboardList className="h-4 w-4 text-primary" />
+            </div>
+            <div className="text-sm font-semibold">Scorecard entry</div>
+          </div>
+        </header>
+        <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-5">
+            <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
+              <AlertTriangle className="h-4 w-4" />
+              Match unavailable
+            </div>
+            <p className="mt-2 text-sm text-destructive/90">
+              {matchError ??
+                "This match could not be loaded from the database. Scoring is disabled until it is available."}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button asChild>
+                <Link to="/admin/matches">Back to matches</Link>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => window.location.reload()}
+              >
+                Retry
+              </Button>
+            </div>
+          </div>
+        </main>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -308,7 +767,17 @@ export function AdminScoringWizard() {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <span className="hidden text-[11px] text-muted-foreground sm:inline">
-              {completed ? "Completed" : savedAt ? `Saved ${savedAt}` : "Draft"}
+              {completed
+                ? "Completed"
+                : liveSaveError
+                  ? "Live sync failed"
+                  : savingLive
+                    ? "Syncing live…"
+                    : liveSavedAt
+                      ? `Live synced ${liveSavedAt}`
+                      : savedAt
+                        ? `Draft ${savedAt}`
+                        : "Draft"}
             </span>
             <Button variant="ghost" size="sm" asChild>
               <Link to="/admin/dashboard">Exit</Link>
@@ -318,12 +787,30 @@ export function AdminScoringWizard() {
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pb-36 pt-5 sm:px-6">
+        {liveSaveError ? (
+          <div
+            role="alert"
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200"
+          >
+            <span>{liveSaveError}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 text-amber-200 hover:bg-amber-500/10 hover:text-amber-100"
+              onClick={() => void flushLiveDraft()}
+            >
+              Retry sync
+            </Button>
+          </div>
+        ) : null}
         {completed ? (
           <CompletedView
             fixture={fixture}
             match={completed}
             onReopen={reopen}
             onStartNew={startNew}
+            publicMatchId={id}
           />
         ) : (
           <>
@@ -357,36 +844,20 @@ export function AdminScoringWizard() {
                 <div>
                   <h2 className="text-xl font-bold">Match setup</h2>
                   <p className="mt-0.5 text-sm text-muted-foreground">
-                    Pick the fixture and confirm the playing conditions.
+                    Confirm the playing conditions for this database fixture.
                   </p>
                 </div>
 
                 <Card>
                   <CardContent className="space-y-4 p-4 sm:p-6">
-                    <div>
-                      <label
-                        htmlFor="fixture"
-                        className="mb-1.5 block text-sm font-medium"
-                      >
+                    <div className="rounded-xl border border-border bg-accent/20 p-3">
+                      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                         Fixture
-                      </label>
-                      <select
-                        id="fixture"
-                        value={fixture.id}
-                        onChange={(event) =>
-                          navigate(`/admin/matches/${event.target.value}/score`, {
-                            replace: true,
-                          })
-                        }
-                        className="h-12 w-full rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                      >
-                        {fixtures.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.teamA} vs {item.teamB}
-                          </option>
-                        ))}
-                      </select>
-                      <p className="mt-1.5 text-xs text-muted-foreground">
+                      </div>
+                      <div className="mt-1 text-base font-semibold">
+                        {fixture.teamA} vs {fixture.teamB}
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {fixture.tournament} · {fixture.date} · {fixture.venue}
                       </p>
                     </div>

@@ -225,6 +225,23 @@ export function AdminTournamentsPage() {
 
   const tournaments = data?.items ?? []
 
+  const deleteTournament = async (tournament: TournamentRow) => {
+    if (
+      !window.confirm(
+        `Delete ${tournament.name}? This cannot be undone. Tournaments with teams, matches or registrations cannot be deleted.`,
+      )
+    ) {
+      return
+    }
+
+    try {
+      await apiFetch(`/admin/tournaments/${tournament.id}`, { method: "DELETE" })
+      reload()
+    } catch (caught) {
+      setFormError(errorMessage(caught))
+    }
+  }
+
   return (
     <div>
       <AdminPageHeader
@@ -322,6 +339,13 @@ export function AdminTournamentsPage() {
                       <Users className="mr-1.5 h-3.5 w-3.5" />
                       Manage Teams ({tournament._count.teams})
                     </Link>
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => deleteTournament(tournament)}
+                  >
+                    Delete
                   </Button>
                 </div>
               </CardContent>

@@ -1,22 +1,50 @@
 import type { ReactNode } from "react"
 import { Navigate, useLocation } from "react-router-dom"
-import { Loader2, ShieldCheck } from "lucide-react"
+import { ShieldCheck } from "lucide-react"
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { useAdminAuth } from "@/lib/adminAuth"
 
 export function AdminRouteFallback({ label }: { label: string }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-          <ShieldCheck className="h-6 w-6 text-primary" />
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={label}
+      className="min-h-screen bg-background"
+    >
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="mb-10 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+            <ShieldCheck className="h-5 w-5 text-primary" />
+          </div>
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-3 w-24" />
+          </div>
         </div>
-        <div>
-          <p className="font-semibold">Admin Portal</p>
-          <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {label}
-          </p>
+
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="rounded-xl border border-border bg-card p-4">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="mt-3 h-7 w-14" />
+              <Skeleton className="mt-3 h-3 w-24" />
+            </div>
+          ))}
         </div>
+
+        <div className="mt-8 grid gap-4 lg:grid-cols-3">
+          <div className="rounded-xl border border-border bg-card p-5 lg:col-span-2">
+            <Skeleton className="h-4 w-40" />
+            <SkeletonText className="mt-4" lines={4} />
+          </div>
+          <div className="rounded-xl border border-border bg-card p-5">
+            <Skeleton className="h-4 w-32" />
+            <SkeletonText className="mt-4" lines={3} />
+          </div>
+        </div>
+
+        <span className="sr-only">{label}</span>
       </div>
     </div>
   )

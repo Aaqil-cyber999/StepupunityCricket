@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -7,59 +7,100 @@ import { Input } from "@/components/ui/input"
 import {
   ChevronRight,
   Search,
-  Trophy,
   UserCheck,
   UserPlus,
   Users,
   X,
 } from "lucide-react"
 import { TeamLink } from "@/components/TeamLink"
-import {
-  getAllApprovedPlayers,
-  initials,
-  roleLabels,
-  type PlayerRecord,
-} from "@/data/players"
+import { CardGridSkeleton } from "@/components/ui/skeleton"
+import { ErrorState, StaleDataNotice } from "@/components/ui/error-state"
+import { PlayerAvatar } from "@/components/PlayerAvatar"
 import { RegisterPlayerDialog } from "@/components/RegisterPlayerDialog"
+import { apiFetch } from "@/lib/api"
+import { usePolledResource } from "@/lib/usePolledResource"
+
+export type PublicPlayer = {
+  id: string
+  playerId: string
+  slug: string
+  name: string
+  team: string
+  teamShort: string
+  teamColor: string
+  role: "BATTER" | "BOWLER" | "ALL_ROUNDER" | "WICKET_KEEPER"
+  battingStyle: string
+  bowlingStyle: string
+  age: number
+  bio: string
+  photoUrl?: string
+  isActive: boolean
+  stats: {
+    matches: number
+    innings: number
+    runs: number
+    wickets: number
+    average: number | null
+    strikeRate: number | null
+    bowlingAverage: number | null
+    economy: number | null
+    catches: number
+    stumpings: number
+    runOuts: number
+  }
+}
+
+const roleLabels: Record<string, string> = {
+  BATTER: "Batter",
+  BOWLER: "Bowler",
+  ALL_ROUNDER: "All-Rounder",
+  WICKET_KEEPER: "Wicketkeeper",
+}
 
 export function PlayersPage() {
   const [search, setSearch] = useState("")
   const [selectedRole, setSelectedRole] = useState<string>("ALL")
   const [registerOpen, setRegisterOpen] = useState(false)
-  const [playerList, setPlayerList] = useState<PlayerRecord[]>(() =>
-    getAllApprovedPlayers(),
+  const { data, error, loading, refresh } = usePolledResource<{ items: PublicPlayer[] }>(
+    "players:list",
+    () => apiFetch<{ items: PublicPlayer[] }>("/players"),
+    { intervalMs: 60_000 },
   )
-
-  // Listen for registration approvals
-  useEffect(() => {
-    const handleUpdate = () => {
-      setPlayerList(getAllApprovedPlayers())
-    }
-    window.addEventListener("permanent_players_updated", handleUpdate)
-    window.addEventListener("player_registrations_updated", handleUpdate)
-    return () => {
-      window.removeEventListener("permanent_players_updated", handleUpdate)
-      window.removeEventListener("player_registrations_updated", handleUpdate)
-    }
-  }, [])
+  const playerList = data?.items ?? []
 
   const filteredPlayers = useMemo(() => {
     const query = search.trim().toLowerCase()
     return playerList.filter((player) => {
-      // Role filter
-      if (selectedRole !== "ALL" && player.role !== selectedRole) {
+      if (selectedRole !== 'ALL' && player.role !== selectedRole) {
         return false
       }
-      // Search filter: Matches Name OR Player ID code (e.g. STU001)
-      if (query) {
-        const matchesName = player.name.toLowerCase().includes(query)
-        const matchesId = player.playerId.toLowerCase().includes(query)
-        const matchesTeam = player.team.toLowerCase().includes(query)
-        return matchesName || matchesId || matchesTeam
-      }
-      return true
+      if (!query) return true
+      const matchesName = player.name.toLowerCase().includes(query)
+      const matchesId = player.playerId.toLowerCase().includes(query)
+      const matchesTeam = player.team.toLowerCase().includes(query)
+      return matchesName || matchesId || matchesTeam
     })
   }, [playerList, search, selectedRole])
+
+  if (loading) {
+    return (
+      <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
+        <CardGridSkeleton cards={6} />
+      </div>
+    )
+  }
+
+  if (error && !data) {
+    return (
+      <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
+        <ErrorState
+          title="Players could not be loaded"
+          message="The player directory will appear automatically when the connection is restored."
+          onRetry={refresh}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
@@ -90,6 +131,7 @@ export function PlayersPage() {
       </div>
 
       {/* Search & Filter Toolbar */}
+      {error ? <StaleDataNotice onRetry={refresh} className="mb-4" /> : null}
       <div className="mb-8 space-y-4 rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
@@ -121,11 +163,11 @@ export function PlayersPage() {
         <div className="flex flex-wrap gap-2 pt-2 border-t border-border/40">
           <span className="self-center text-xs text-muted-foreground mr-1">Position:</span>
           {[
-            { id: "ALL", label: "All Positions" },
-            { id: "BATTER", label: "Batsmen" },
-            { id: "BOWLER", label: "Bowlers" },
-            { id: "ALL_ROUNDER", label: "All-rounders" },
-            { id: "WICKET_KEEPER", label: "Wicketkeepers" },
+            { id: 'ALL', label: 'All Positions' },
+            { id: 'BATTER', label: 'Batsmen' },
+            { id: 'BOWLER', label: 'Bowlers' },
+            { id: 'ALL_ROUNDER', label: 'All-rounders' },
+            { id: 'WICKET_KEEPER', label: 'Wicketkeepers' },
           ].map((role) => (
             <button
               key={role.id}
@@ -133,8 +175,8 @@ export function PlayersPage() {
               onClick={() => setSelectedRole(role.id)}
               className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                 selectedRole === role.id
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
               }`}
             >
               {role.label}
@@ -144,13 +186,15 @@ export function PlayersPage() {
       </div>
 
       {/* Players List Grid */}
-      {filteredPlayers.length === 0 ? (
+      {loading ? (
+        <CardGridSkeleton cards={6} />
+      ) : filteredPlayers.length === 0 ? (
         <Card className="p-12 text-center">
           <CardContent className="space-y-4">
             <Users className="mx-auto h-12 w-12 text-muted-foreground" />
             <h3 className="text-xl font-bold">No players found</h3>
             <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-              No players match "{search}". Try searching by another name or Player ID (e.g. STU001).
+              No players match "{search}". Try searching by another name or Player ID.
             </p>
             <div className="pt-2">
               <Button variant="outline" size="sm" onClick={() => { setSearch(""); setSelectedRole("ALL") }}>
@@ -162,26 +206,15 @@ export function PlayersPage() {
       ) : (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {filteredPlayers.map((player) => (
-            <Card
-              key={player.playerId || player.slug}
-              className="group h-full transition-all hover:border-primary/40 hover:shadow-primary/10 hover:shadow-xl"
-            >
+            <Card key={player.playerId || player.slug} className="group h-full transition-all hover:border-primary/40 hover:shadow-primary/10 hover:shadow-xl">
               <CardContent className="flex items-center gap-4 p-5 sm:p-6">
-                <Link
-                  to={`/players/${player.slug}`}
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                  style={{ backgroundColor: player.teamColor || "#3b82f6" }}
-                  aria-label={`View ${player.name}'s profile`}
-                >
-                  {initials(player.name)}
+                <Link to={`/players/${player.slug}`} className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background" aria-label={`View ${player.name}'s profile`}>
+                  <PlayerAvatar name={player.name} photoUrl={player.photoUrl} className="h-14 w-14 rounded-2xl text-lg shadow-sm" style={{ backgroundColor: player.teamColor || '#3b82f6' }} />
                 </Link>
 
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex items-center justify-between gap-1">
-                    <Link
-                      to={`/players/${player.slug}`}
-                      className="truncate text-base font-bold underline-offset-4 transition-colors hover:text-primary hover:underline group-hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
+                    <Link to={`/players/${player.slug}`} className="truncate text-base font-bold underline-offset-4 transition-colors hover:text-primary hover:underline group-hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       {player.name}
                     </Link>
                     <Badge variant="outline" className="font-mono text-[11px] font-semibold text-primary shrink-0">
@@ -190,7 +223,7 @@ export function PlayersPage() {
                   </div>
 
                   <div className="mb-2.5 text-xs text-muted-foreground truncate">
-                    {player.team === "Free Agent" ? (
+                    {player.team === 'Free Agent' ? (
                       <span className="italic text-muted-foreground/80">Available for squad</span>
                     ) : (
                       <TeamLink name={player.team} />
@@ -202,31 +235,19 @@ export function PlayersPage() {
                       {roleLabels[player.role]}
                     </Badge>
                     <span className="text-[11px] text-muted-foreground">
-                      {player.stats.matches} match{player.stats.matches === 1 ? "" : "es"}
+                      {player.stats.matches} match{player.stats.matches === 1 ? '' : 'es'}
                     </span>
                   </div>
                 </div>
 
                 <div className="hidden shrink-0 text-right sm:block border-l border-border/40 pl-3">
-                  <div className="text-base font-bold tabular-nums text-primary">
-                    {player.stats.runs}
-                  </div>
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                    Runs
-                  </div>
-                  <div className="mt-1.5 text-sm font-semibold tabular-nums">
-                    {player.stats.wickets}
-                  </div>
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                    Wkts
-                  </div>
+                  <div className="text-base font-bold tabular-nums text-primary">{player.stats.runs}</div>
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Runs</div>
+                  <div className="mt-1.5 text-sm font-semibold tabular-nums">{player.stats.wickets}</div>
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Wkts</div>
                 </div>
 
-                <Link
-                  to={`/players/${player.slug}`}
-                  className="shrink-0 sm:hidden text-muted-foreground"
-                  aria-label={`View profile for ${player.name}`}
-                >
+                <Link to={`/players/${player.slug}`} className="shrink-0 sm:hidden text-muted-foreground" aria-label={`View profile for ${player.name}`}>
                   <ChevronRight className="h-5 w-5" />
                 </Link>
               </CardContent>
@@ -236,10 +257,7 @@ export function PlayersPage() {
       )}
 
       {/* Registration Dialog */}
-      <RegisterPlayerDialog
-        open={registerOpen}
-        onClose={() => setRegisterOpen(false)}
-      />
+      <RegisterPlayerDialog open={registerOpen} onClose={() => setRegisterOpen(false)} />
     </div>
   )
 }

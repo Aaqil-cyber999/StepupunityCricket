@@ -12,7 +12,6 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { players } from "@/data/players"
 import {
   dismissalLabels,
   economy,
@@ -421,6 +420,14 @@ export function LiveScoringPanel({
     (name) => !usedBatters.has(name.toLowerCase()),
   )
   const bowlerOptions = bowlerSuggestions(current, bowlingTeam)
+
+  // Every name in this match, used for free-text fields (fielder, etc.) so the
+  // datalist only ever suggests real squads from the database.
+  const playerSuggestions = [...new Set(
+    [...rosterFor(battingTeam), ...rosterFor(bowlingTeam)]
+      .map((name) => name.trim())
+      .filter(Boolean),
+  )]
   const changeEntry =
     changeSlot === "striker"
       ? striker
@@ -441,8 +448,18 @@ export function LiveScoringPanel({
   return (
     <div className="space-y-3">
       <datalist id="live-player-suggestions">
-        {players.map((player) => (
-          <option key={player.name} value={player.name} />
+        {playerSuggestions.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+      <datalist id="live-batter-suggestions">
+        {batterOptions.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+      <datalist id="live-bowler-suggestions">
+        {bowlerOptions.map((name) => (
+          <option key={name} value={name} />
         ))}
       </datalist>
 

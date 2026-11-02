@@ -15,7 +15,7 @@
     "build": "npm run build -w @stepup/shared && npm run build -w @stepup/api && npm run build -w @stepup/web",
     "lint": "eslint .",
     "typecheck": "npm run build -w @stepup/shared && npm run typecheck --workspaces",
-    "test": "npm run test -w @stepup/shared && npm run test -w @stepup/api",
+    "test": "npm run test -w @stepup/shared && npm run test -w @stepup/api && npm run test -w @stepup/web",
     "test:e2e": "playwright test",
     "ci": "npm run lint && npm run typecheck && npm run test",
     "generate": "prisma generate --schema apps/api/prisma/schema.prisma",

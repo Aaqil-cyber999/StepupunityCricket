@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom"
 import { cn } from "@/lib/utils"
-import { findTeamByName } from "@/data/teams"
 
 interface TeamLinkProps {
   /** Display name exactly as it appears in the team directory. */
@@ -8,21 +7,24 @@ interface TeamLinkProps {
   className?: string
 }
 
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "team"
+}
+
 /**
- * Renders a team name as a link to its history page. Names that are not in the
- * directory (e.g. ad-hoc admin teams) fall back to plain text so a dead link is
- * never shown.
+ * Renders a team name as a link to its public history page. Use the live slug
+ * pattern directly so names remain valid even when the local demo team list is behind.
  */
 export function TeamLink({ name, className }: TeamLinkProps) {
-  const team = findTeamByName(name)
-
-  if (!team) {
-    return <span className={className}>{name}</span>
-  }
+  const slug = slugify(name)
 
   return (
     <Link
-      to={`/teams/${team.slug}`}
+      to={`/teams/${slug}`}
       className={cn(
         "rounded-sm font-medium underline-offset-4 transition-colors",
         "hover:text-primary hover:underline",

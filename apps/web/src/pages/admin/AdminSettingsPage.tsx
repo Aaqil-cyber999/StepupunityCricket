@@ -111,7 +111,7 @@ function ToggleSetting({
 
 export function AdminSettingsPage() {
   const { user, refresh } = useAdminAuth()
-  const { data, error, loading, reload } = useAdminQuery<SettingsResponse>(
+  const { data, error, reload } = useAdminQuery<SettingsResponse>(
     "/admin/settings",
   )
 
@@ -196,7 +196,7 @@ export function AdminSettingsPage() {
       </AdminPageHeader>
 
       {error ? <AdminAlert>{error}</AdminAlert> : null}
-      {loading || !draft ? <AdminLoading label="Loading settings…" /> : null}
+      {!draft && !error ? <AdminLoading label="Loading settings…" /> : null}
 
       {draft ? (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">

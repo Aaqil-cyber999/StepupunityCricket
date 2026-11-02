@@ -1,13 +1,11 @@
 // ---------------------------------------------------------------------------
 // Client-side scoring model for the admin scorecard editor.
 //
-// Everything here is deliberately framework-free so the same rules can move to
-// the API service layer unchanged when the backend is connected. Until then a
-// draft is persisted in localStorage so a scorer can close the tab mid-innings
-// on a phone and come back to it.
+// The rules here are deliberately framework-free so the same logic can move to
+// the API service layer unchanged. A draft is persisted in localStorage so a
+// scorer can close the tab mid-innings on a phone and come back to it; the
+// match itself always comes from the database, never from a hard-coded fixture.
 // ---------------------------------------------------------------------------
-
-import { players } from "./players"
 
 export type DismissalKind =
   | "NOT_OUT"
@@ -49,68 +47,47 @@ export interface Fixture {
   venue: string
 }
 
-export const fixtures: Fixture[] = [
-  {
-    id: "11",
-    teamA: "Warriors CC",
-    teamB: "Lions CC",
-    tournament: "Step Up Unity Summer League 2026",
-    date: "Oct 18, 2026",
-    venue: "Unity Ground A",
-  },
-  {
-    id: "12",
-    teamA: "Eagles United",
-    teamB: "Strikers",
-    tournament: "Step Up Unity Summer League 2026",
-    date: "Oct 19, 2026",
-    venue: "Unity Ground B",
-  },
-  {
-    id: "13",
-    teamA: "Titans FC",
-    teamB: "Phoenix XI",
-    tournament: "Step Up Unity Summer League 2026",
-    date: "Oct 22, 2026",
-    venue: "Main Stadium",
-  },
-]
+/**
+ * Placeholder used while a real match is loading from the API. It is never
+ * rendered as a scorable fixture: the scoring wizard shows a skeleton or an
+ * error until the database match arrives.
+ */
+export function emptyFixture(id = ""): Fixture {
+  return {
+    id,
+    teamA: "",
+    teamB: "",
+    tournament: "",
+    date: "",
+    venue: "",
+  }
+}
 
-const fixtureStoragePrefix = "su:fixture:"
+const fixtureStoragePrefix = "su:fixture:v1:"
 
 /**
- * Lets a database fixture open in the local scorecard editor. The editor's
- * data model is still device-local, so the selected match is remembered for
- * the session and looked up by `getFixture`.
+ * Remembers the metadata of a database match so the scorecard editor (which is
+ * still device-local) and the dashboard draft list can label it without any
+ * hard-coded fixtures.
  */
 export function rememberFixture(fixture: Fixture) {
+  if (!fixture.id) return
   try {
-    sessionStorage.setItem(
+    window.localStorage.setItem(
       `${fixtureStoragePrefix}${fixture.id}`,
       JSON.stringify(fixture),
     )
   } catch {
-    // Private browsing / quota - the fallback fixture is still usable.
+    // Private browsing / quota - the match still scores in memory.
   }
 }
 
-export function getFixture(id: string | undefined): Fixture {
-  if (!id) return fixtures[0]!
-
-  const known = fixtures.find((fixture) => fixture.id === id)
-  if (known) return known
-
-  try {
-    const raw = sessionStorage.getItem(`${fixtureStoragePrefix}${id}`)
-    if (raw) {
-      const stored = JSON.parse(raw) as Fixture
-      if (stored?.id === id && stored.teamA && stored.teamB) return stored
-    }
-  } catch {
-    // Ignore malformed session storage and fall through.
-  }
-
-  return fixtures[0]!
+/** Looks up a previously opened database match. */
+export function getFixture(id: string | undefined): Fixture | null {
+  if (!id) return null
+  const stored = readJson<Fixture>(`${fixtureStoragePrefix}${id}`)
+  if (stored?.id === id && stored.teamA && stored.teamB) return stored
+  return null
 }
 
 export interface BattingEntry {
@@ -222,8 +199,27 @@ export function otherTeam(fixture: Fixture, team: string) {
   return fixture.teamA === team ? fixture.teamB : fixture.teamA
 }
 
+const liveRosters = new Map<string, string[]>()
+
+/**
+ * Roster names fetched from the database for the match being scored. A team
+ * that is not registered resolves to an empty list - the editor never invents
+ * demo players, and unknown names are auto-provisioned by the API on save.
+ */
+export function setLiveRosters(
+  teams: Array<{ name: string; players: Array<{ name: string }> }>,
+) {
+  liveRosters.clear()
+  for (const team of teams) {
+    liveRosters.set(
+      team.name,
+      team.players.map((player) => player.name.trim()).filter(Boolean),
+    )
+  }
+}
+
 export function rosterFor(team: string): string[] {
-  return players.filter((player) => player.team === team).map((player) => player.name)
+  return liveRosters.get(team) ?? []
 }
 
 export function nextSquadName(team: string, used: string[]): string {
@@ -585,6 +581,21 @@ function readJson<T>(key: string): T | null {
   }
 }
 
+function listStored<T>(prefix: string, isValid: (value: T) => boolean): T[] {
+  const items: T[] = []
+  try {
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index)
+      if (!key || !key.startsWith(prefix)) continue
+      const value = readJson<T>(key)
+      if (value && isValid(value)) items.push(value)
+    }
+  } catch {
+    // Storage can be blocked (private mode); an empty list is safest.
+  }
+  return items
+}
+
 function writeJson(key: string, value: unknown) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value))
@@ -633,14 +644,22 @@ export function clearCompleted(fixtureId: string) {
 }
 
 export function listCompleted(): CompletedMatch[] {
-  return fixtures
-    .map((fixture) => loadCompleted(fixture.id))
-    .filter((match): match is CompletedMatch => Boolean(match))
+  return listStored<CompletedMatch>(
+    COMPLETED_PREFIX,
+    (match) => match.status === "COMPLETED" && Boolean(match.setup?.fixtureId),
+  )
+    .filter((match) => Boolean(getFixture(match.setup.fixtureId)))
+    .sort((a, b) => (a.completedAt < b.completedAt ? 1 : -1))
 }
 
 export function listDrafts(): Array<{ fixture: Fixture; draft: Draft }> {
-  return fixtures.flatMap((fixture) => {
-    const draft = loadDraft(fixture.id)
-    return draft ? [{ fixture, draft }] : []
-  })
+  return listStored<Draft>(
+    DRAFT_PREFIX,
+    (draft) => draft.status === "DRAFT" && Boolean(draft.setup?.fixtureId),
+  )
+    .flatMap((draft) => {
+      const fixture = getFixture(draft.setup.fixtureId)
+      return fixture ? [{ fixture, draft }] : []
+    })
+    .sort((a, b) => (a.draft.updatedAt < b.draft.updatedAt ? 1 : -1))
 }

@@ -3,7 +3,7 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react"
-import { Loader2 } from "lucide-react"
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 export function AdminPageHeader({
@@ -110,11 +110,36 @@ export function AdminAlert({
   )
 }
 
-export function AdminLoading({ label = "Loading…" }: { label?: string }) {
+export function AdminLoading({
+  label = "Loading…",
+  rows = 4,
+}: {
+  label?: string
+  rows?: number
+}) {
   return (
-    <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-      <Loader2 className="h-4 w-4 animate-spin" />
-      {label}
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={label}
+      className="space-y-2 py-2"
+    >
+      {Array.from({ length: rows }).map((_, index) => (
+        <div
+          key={index}
+          className="flex items-center gap-3 rounded-lg border border-border/60 bg-card/40 p-3"
+        >
+          <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-3">
+              <Skeleton className="h-3.5 w-1/3" />
+              <Skeleton className="h-3 w-14" />
+            </div>
+            <SkeletonText className="mt-2" lines={2} />
+          </div>
+        </div>
+      ))}
+      <span className="sr-only">{label}</span>
     </div>
   )
 }

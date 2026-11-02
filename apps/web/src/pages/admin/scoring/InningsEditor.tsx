@@ -15,11 +15,11 @@ import {
   extrasTotal,
   inningsTotals,
   nextSquadName,
+  rosterFor,
   type Innings,
   type Issue,
   type MatchSetup,
 } from "@/data/scoring"
-import { players } from "@/data/players"
 
 type EditorTab = "batting" | "bowling" | "extras"
 
@@ -34,8 +34,6 @@ interface InningsEditorProps {
   title: string
   subtitle: string
 }
-
-const allPlayerNames = players.map((player) => player.name)
 
 export function InningsEditor({
   innings,
@@ -129,14 +127,14 @@ export function InningsEditor({
   return (
     <div className="space-y-4">
       <datalist id={battingListId}>
-        {[...new Set([...allPlayerNames, ...innings.batting.map((row) => row.player)])]
+        {[...new Set([...rosterFor(battingTeam), ...innings.batting.map((row) => row.player)])]
           .filter(Boolean)
           .map((name) => (
             <option key={name} value={name} />
           ))}
       </datalist>
       <datalist id={bowlingListId}>
-        {[...new Set([...allPlayerNames, ...innings.bowling.map((row) => row.player)])]
+        {[...new Set([...rosterFor(bowlingTeam), ...innings.bowling.map((row) => row.player)])]
           .filter(Boolean)
           .map((name) => (
             <option key={name} value={name} />

@@ -6,44 +6,182 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PlayerLink } from "@/components/PlayerLink"
 import { TeamLink } from "@/components/TeamLink"
-import { players } from "@/data/players"
-import { demoMatches, findTeamByName } from "@/data/teams"
+import { PageSkeleton } from "@/components/ui/skeleton"
+import { ErrorState, StaleDataNotice } from "@/components/ui/error-state"
 import { Calendar, MapPin, Trophy, ArrowLeft, Users } from "lucide-react"
+import { apiFetch, ApiError } from "@/lib/api"
+import { usePolledResource } from "@/lib/usePolledResource"
 
-const standings = [
-  { pos: 1, team: "Warriors CC", p: 6, w: 5, l: 1, t: 0, nr: 0, pts: 10, nrr: "+1.452" },
-  { pos: 2, team: "Eagles United", p: 6, w: 4, l: 2, t: 0, nr: 0, pts: 8, nrr: "+0.873" },
-  { pos: 3, team: "Titans FC", p: 5, w: 3, l: 2, t: 0, nr: 0, pts: 6, nrr: "+0.215" },
-  { pos: 4, team: "Strikers", p: 6, w: 2, l: 3, t: 1, nr: 0, pts: 5, nrr: "-0.342" },
-  { pos: 5, team: "Lions CC", p: 6, w: 2, l: 4, t: 0, nr: 0, pts: 4, nrr: "-0.688" },
-  { pos: 6, team: "Phoenix XI", p: 5, w: 1, l: 3, t: 1, nr: 0, pts: 3, nrr: "-1.102" },
-]
+type TournamentGroupStanding = {
+  teamId: string
+  teamName: string
+  played: number
+  wins: number
+  losses: number
+  tied: number
+  points: number
+  nrr: number | null
+}
 
-const fixtures = demoMatches
+type TournamentGroupApi = {
+  id: string
+  name: string
+  teams?: Array<{ team: { id: string; name: string; shortName?: string | null } }>
+  standings?: TournamentGroupStanding[]
+}
 
-const topRunScorers = [...players]
-  .sort((a, b) => b.stats.runs - a.stats.runs)
-  .slice(0, 3)
-  .map((p) => ({ name: p.name, team: p.team, runs: p.stats.runs, avg: p.stats.average }))
+type TournamentApi = {
+  id: string
+  name: string
+  slug: string
+  status?: string
+  format?: string
+  venue?: string
+  startDate?: string
+  endDate?: string
+  _count?: { teams?: number; matches?: number; registrations?: number }
+  teams?: Array<{ id: string; name: string; shortName?: string | null; colorHex?: string }>
+  groups?: TournamentGroupApi[]
+  standings?: TournamentGroupStanding[]
+  stats?: {
+    topRunScorers?: Array<{ playerId: string; name: string; runs: number }>
+    topWicketTakers?: Array<{ playerId: string; name: string; wickets: number }>
+  }
+  matches?: Array<{
+    id: string
+    teamA: { name: string; shortName?: string | null }
+    teamB: { name: string; shortName?: string | null }
+    scheduledAt?: string | null
+    status?: string
+    venue?: string | null
+    resultNote?: string | null
+    winner?: { name: string } | null
+  }>
+}
 
-const topWicketTakers = [...players]
-  .sort((a, b) => b.stats.wickets - a.stats.wickets)
-  .slice(0, 3)
-  .map((p) => ({ name: p.name, team: p.team, wickets: p.stats.wickets, avg: p.stats.bowlingAverage }))
+const formatNrr = (nrr: number | null) => {
+  if (nrr === null || Number.isNaN(nrr)) return '—'
+  return `${nrr >= 0 ? '+' : ''}${nrr.toFixed(2)}`
+}
+
+function StandingsTable({
+  rows,
+  keyPrefix,
+  onSelectTeam,
+}: {
+  rows: TournamentGroupStanding[]
+  keyPrefix: string
+  onSelectTeam: (teamName: string) => void
+}) {
+  if (rows.length === 0) {
+    return (
+      <div className="py-6 text-center text-sm text-muted-foreground">
+        No standings yet — they appear once matches are completed.
+      </div>
+    )
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-12">#</TableHead>
+            <TableHead>Team</TableHead>
+            <TableHead className="text-right">P</TableHead>
+            <TableHead className="text-right">W</TableHead>
+            <TableHead className="text-right">L</TableHead>
+            <TableHead className="text-right">T</TableHead>
+            <TableHead className="text-right">Pts</TableHead>
+            <TableHead className="text-right">NRR</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row, index) => (
+            <TableRow
+              key={`${keyPrefix}-${row.teamId}`}
+              role="link"
+              tabIndex={0}
+              aria-label={`View ${row.teamName} history`}
+              onClick={() => onSelectTeam(row.teamName)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onSelectTeam(row.teamName)
+                }
+              }}
+              className="group cursor-pointer focus-visible:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <TableCell>
+                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                  {index + 1}
+                </div>
+              </TableCell>
+              <TableCell className="font-medium">
+                <span className="font-semibold underline-offset-4 group-hover:text-primary group-hover:underline">
+                  {row.teamName}
+                </span>
+              </TableCell>
+              <TableCell className="text-right">{row.played}</TableCell>
+              <TableCell className="text-right">{row.wins}</TableCell>
+              <TableCell className="text-right">{row.losses}</TableCell>
+              <TableCell className="text-right">{row.tied}</TableCell>
+              <TableCell className="text-right font-semibold">{row.points}</TableCell>
+              <TableCell className="text-right">{formatNrr(row.nrr)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
 
 export function TournamentDetailPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
-  const name = slug
-    ? slug
-        .split("-")
-        .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
-        .join(" ")
-    : "Tournament"
+  const { data: tournament, error, loading, refresh } = usePolledResource<TournamentApi>(
+    `tournament:${slug ?? "none"}`,
+    () => apiFetch<TournamentApi>(`/tournaments/${slug}`),
+    { intervalMs: 30_000, enabled: Boolean(slug) },
+  )
+
+  if (!slug) {
+    return null
+  }
+
+  const fixtures = tournament?.matches ?? []
+
+  const topRunScorers = tournament?.stats?.topRunScorers ?? []
+  const topWicketTakers = tournament?.stats?.topWicketTakers ?? []
 
   const openTeamHistory = (teamName: string) => {
-    const team = findTeamByName(teamName)
-    if (team) navigate(`/teams/${team.slug}`)
+    const teamSlug = teamName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+    if (teamSlug) navigate(`/teams/${teamSlug}`)
+  }
+
+  if (loading) {
+    return <PageSkeleton layout="detail" />
+  }
+
+  if (!tournament) {
+    const notFound = error instanceof ApiError && error.status === 404
+    return (
+      <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
+        {notFound ? (
+          <Card className="p-8 text-center">
+            <CardContent>
+              <p className="text-base font-medium">Tournament not found.</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <ErrorState
+            title="Tournament could not be loaded"
+            message="Standings and fixtures will appear automatically when the connection is restored."
+            onRetry={refresh}
+          />
+        )}
+      </div>
+    )
   }
 
   return (
@@ -55,14 +193,18 @@ export function TournamentDetailPage() {
         </Link>
       </Button>
 
+      {error ? <StaleDataNotice onRetry={refresh} className="mb-6" /> : null}
+
       <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-3">
-            <Badge variant="success">In Progress</Badge>
-            <Badge variant="outline">League · T20</Badge>
+            <Badge variant="success">{tournament.status ?? 'ACTIVE'}</Badge>
+            <Badge variant="outline">{(tournament.format ?? 'T20').replace('_', ' ')} · League</Badge>
           </div>
-          <h1 className="text-3xl font-bold sm:text-4xl">{name}</h1>
-          <p className="mt-2 text-muted-foreground">6 teams · 28 matches · Season 2026</p>
+          <h1 className="text-3xl font-bold sm:text-4xl">{tournament.name}</h1>
+          <p className="mt-2 text-muted-foreground">
+            {(tournament.teams?.length ?? tournament._count?.teams ?? 0)} teams · {(tournament.matches?.length ?? tournament._count?.matches ?? 0)} matches
+          </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" asChild>
@@ -88,106 +230,85 @@ export function TournamentDetailPage() {
         </TabsList>
 
         <TabsContent value="standings">
-          <Card>
-            <CardHeader>
-              <CardTitle>Points Table</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0 sm:p-6">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-12">#</TableHead>
-                      <TableHead>Team</TableHead>
-                      <TableHead className="text-right">P</TableHead>
-                      <TableHead className="text-right">W</TableHead>
-                      <TableHead className="text-right">L</TableHead>
-                      <TableHead className="text-right">T</TableHead>
-                      <TableHead className="text-right">NR</TableHead>
-                      <TableHead className="text-right">Pts</TableHead>
-                      <TableHead className="text-right">NRR</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {standings.map((row) => (
-                      <TableRow
-                        key={row.team}
-                        role="link"
-                        tabIndex={0}
-                        aria-label={`View ${row.team} history`}
-                        onClick={() => openTeamHistory(row.team)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault()
-                            openTeamHistory(row.team)
-                          }
-                        }}
-                        className="group cursor-pointer focus-visible:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                      >
-                        <TableCell>
-                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                            {row.pos}
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          <span className="font-semibold underline-offset-4 group-hover:text-primary group-hover:underline">
-                            {row.team}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-right text-muted-foreground">{row.p}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{row.w}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{row.l}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{row.t}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{row.nr}</TableCell>
-                        <TableCell className="text-right text-base font-bold text-primary">{row.pts}</TableCell>
-                        <TableCell className="text-right font-mono text-sm">{row.nrr}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="grid gap-6 xl:grid-cols-2">
+            {(tournament.groups ?? []).length === 0 ? (
+              <Card className="xl:col-span-2">
+                <CardHeader>
+                  <CardTitle>League table</CardTitle>
+                </CardHeader>
+                <CardContent className="p-0 sm:p-6">
+                  <StandingsTable
+                    rows={tournament.standings ?? []}
+                    keyPrefix="league"
+                    onSelectTeam={openTeamHistory}
+                  />
+                </CardContent>
+              </Card>
+            ) : (
+              (tournament.groups ?? []).map((group) => (
+                <Card key={group.id}>
+                  <CardHeader>
+                    <CardTitle>{group.name}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0 sm:p-6">
+                    <StandingsTable
+                      rows={group.standings ?? []}
+                      keyPrefix={group.id}
+                      onSelectTeam={openTeamHistory}
+                    />
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </div>
         </TabsContent>
 
         <TabsContent value="fixtures">
           <div className="space-y-3">
-            {fixtures.map((m) => (
-              <Card key={m.id}>
-                <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex flex-1 items-center gap-4">
-                    <div className="flex flex-col gap-1">
-                      <span className="font-semibold">
-                        <TeamLink name={m.teamA} className="font-semibold" />
-                      </span>
-                      <span className="font-semibold">
-                        <TeamLink name={m.teamB} className="font-semibold" />
-                      </span>
-                    </div>
-                    <Badge variant={m.status === "COMPLETED" ? "secondary" : "warning"}>
-                      {m.status === "COMPLETED" ? "Result" : "Scheduled"}
-                    </Badge>
-                  </div>
-                  <div className="flex flex-col gap-1 text-sm text-muted-foreground sm:items-end">
-                    {m.result ? (
-                      <span className="font-medium text-foreground">{m.result}</span>
-                    ) : (
-                      <span className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4" />
-                        {m.date}
-                      </span>
-                    )}
-                    <span className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4" />
-                      {m.venue}
-                    </span>
-                  </div>
-                  <Button size="sm" variant="outline" asChild>
-                    <Link to={`/matches/${m.id}`}>Scorecard</Link>
-                  </Button>
+            {fixtures.length === 0 ? (
+              <Card>
+                <CardContent className="p-8 text-center text-muted-foreground">
+                  No fixtures have been created for this tournament yet.
                 </CardContent>
               </Card>
-            ))}
+            ) : (
+              fixtures.map((m) => (
+                <Card key={m.id}>
+                  <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-1 items-center gap-4">
+                      <div className="flex flex-col gap-1">
+                        <span className="font-semibold">
+                          <TeamLink name={m.teamA.name} className="font-semibold" />
+                        </span>
+                        <span className="font-semibold">
+                          <TeamLink name={m.teamB.name} className="font-semibold" />
+                        </span>
+                      </div>
+                      <Badge variant={m.winner ? 'secondary' : 'warning'}>
+                        {m.winner ? 'Result' : 'Scheduled'}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-col gap-1 text-sm text-muted-foreground sm:items-end">
+                      {m.resultNote ? (
+                        <span className="font-medium text-foreground">{m.resultNote}</span>
+                      ) : (
+                        <span className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4" />
+                          {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString() : 'TBD'}
+                        </span>
+                      )}
+                      <span className="flex items-center gap-2">
+                        <MapPin className="h-4 w-4" />
+                        {m.venue ?? tournament.venue ?? 'Venue TBD'}
+                      </span>
+                    </div>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link to={`/matches/${m.id}`}>Scorecard</Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))
+            )}
           </div>
         </TabsContent>
 
@@ -195,50 +316,42 @@ export function TournamentDetailPage() {
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Most Runs</CardTitle>
+                <CardTitle className="text-lg">Top run scorers</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {topRunScorers.map((p, i) => (
-                  <div key={p.name} className="flex items-center justify-between rounded-lg bg-accent/40 px-3 py-2">
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm font-bold text-primary">{i + 1}</span>
-                      <div>
-                        <div className="text-sm font-medium"><PlayerLink name={p.name} /></div>
-                        <div className="text-xs text-muted-foreground">
-                          <TeamLink name={p.team} />
-                        </div>
+                {topRunScorers.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Statistics will appear here once match data is available.</p>
+                ) : (
+                  topRunScorers.map((player, index) => (
+                    <div key={player.playerId} className="flex items-center justify-between gap-3 border-b border-border/50 pb-2 last:border-0 last:pb-0">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{index + 1}</span>
+                        <PlayerLink name={player.name} />
                       </div>
+                      <span className="font-bold tabular-nums text-primary">{player.runs}</span>
                     </div>
-                    <div className="text-right">
-                      <div className="font-bold">{p.runs}</div>
-                      <div className="text-xs text-muted-foreground">Avg {p.avg}</div>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </CardContent>
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Most Wickets</CardTitle>
+                <CardTitle className="text-lg">Top wicket takers</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {topWicketTakers.map((p, i) => (
-                  <div key={p.name} className="flex items-center justify-between rounded-lg bg-accent/40 px-3 py-2">
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm font-bold text-primary">{i + 1}</span>
-                      <div>
-                        <div className="text-sm font-medium"><PlayerLink name={p.name} /></div>
-                        <div className="text-xs text-muted-foreground">
-                          <TeamLink name={p.team} />
-                        </div>
+                {topWicketTakers.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Statistics will appear here once match data is available.</p>
+                ) : (
+                  topWicketTakers.map((player, index) => (
+                    <div key={player.playerId} className="flex items-center justify-between gap-3 border-b border-border/50 pb-2 last:border-0 last:pb-0">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{index + 1}</span>
+                        <PlayerLink name={player.name} />
                       </div>
+                      <span className="font-bold tabular-nums text-primary">{player.wickets}</span>
                     </div>
-                    <div className="text-right">
-                      <div className="font-bold">{p.wickets}</div>
-                      <div className="text-xs text-muted-foreground">Avg {p.avg}</div>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </CardContent>
             </Card>
           </div>

@@ -208,6 +208,7 @@ function emptyForm(): MatchForm {
 const editableStatuses: MatchStatus[] = [
   "SCHEDULED",
   "LIVE",
+  "COMPLETED",
   "ABANDONED",
   "CANCELLED",
   "NO_RESULT",

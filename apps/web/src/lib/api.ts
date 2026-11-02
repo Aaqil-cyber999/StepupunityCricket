@@ -28,6 +28,16 @@ export function setCsrfToken(token: string | null) {
   csrfToken = token;
 }
 
+/** The token for the double-submit header, or null before sign-in. */
+export function getCsrfToken(): string | null {
+  return csrfToken ?? readCookie("su_csrf");
+}
+
+/** Absolute (same-origin relative) URL for a path under the API base. */
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
   const prefix = `${name}=`;
@@ -89,7 +99,7 @@ export async function apiFetch<T>(
     // completed" fallback.
     const fallback =
       response.status === 503
-        ? "The API cannot reach its database. Start it with `npm run db:local` (or `npm run db:up` for Docker) and try again."
+        ? "The API cannot reach the configured database. Check the Supabase connection and environment values, then try again."
         : response.status >= 500
           ? "The admin service is unavailable right now. Check that the API is running and try again."
           : `The request could not be completed (HTTP ${response.status}).`;

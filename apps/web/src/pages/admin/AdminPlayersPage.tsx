@@ -9,9 +9,7 @@ import {
   Phone,
   Plus,
   Search,
-  Shield,
   Trash2,
-  UserCheck,
   UserPlus,
   Users,
   X,
@@ -36,6 +34,8 @@ import {
   AdminTextarea,
 } from "@/components/admin/AdminUI"
 import { DatePicker } from "@/components/admin/DatePicker"
+import { PlayerAvatar } from "@/components/PlayerAvatar"
+import { PlayerPhotoUpload } from "@/components/PlayerPhotoUpload"
 import {
   Table,
   TableBody,
@@ -57,13 +57,10 @@ import {
   approvePlayerRegistration,
   deletePlayerRegistration,
   getAllRegistrations,
-  getPendingRegistrations,
   rejectPlayerRegistration,
   updatePlayerRegistration,
   type PlayerRegistration,
-  type RegistrationStatus,
 } from "@/data/playerRegistrations"
-import { getAllApprovedPlayers } from "@/data/players"
 
 interface PlayerRow {
   id: string
@@ -75,6 +72,7 @@ interface PlayerRow {
   battingStyle: BattingStyle
   bowlingStyle: BowlingStyle
   dateOfBirth: string | null
+  photoUrl?: string | null
   isActive: boolean
   memberships: Array<{
     team: {
@@ -107,6 +105,7 @@ interface PlayerForm {
   bowlingStyle: BowlingStyle
   dateOfBirth: string
   bio: string
+  photoUrl: string
 }
 
 function emptyForm(): PlayerForm {
@@ -119,6 +118,7 @@ function emptyForm(): PlayerForm {
     bowlingStyle: "NONE",
     dateOfBirth: "",
     bio: "",
+    photoUrl: "",
   }
 }
 
@@ -132,31 +132,33 @@ export function AdminPlayersPage() {
   const [activeFilter, setActiveFilter] = useState("true")
   const [form, setForm] = useState<PlayerForm>(emptyForm)
   const [submitting, setSubmitting] = useState(false)
+  const [photoUploading, setPhotoUploading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
   // Registration state
-  const [registrations, setRegistrations] = useState<PlayerRegistration[]>(() =>
-    getAllRegistrations(),
-  )
+  const [registrations, setRegistrations] = useState<PlayerRegistration[]>([])
+  const [registrationsLoading, setRegistrationsLoading] = useState(true)
   const [regStatusFilter, setRegStatusFilter] = useState<string>("PENDING")
   const [editingReg, setEditingReg] = useState<PlayerRegistration | null>(null)
+  const [editingRegPhotoUploading, setEditingRegPhotoUploading] = useState(false)
   const [rejectingId, setRejectingId] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState("")
 
-  const reloadRegistrations = () => {
-    setRegistrations(getAllRegistrations())
+  const reloadRegistrations = async () => {
+    try {
+      const items = await getAllRegistrations()
+      setRegistrations(items)
+    } catch (caught) {
+      setFormError(errorMessage(caught, "Could not load registrations."))
+    } finally {
+      setRegistrationsLoading(false)
+    }
   }
 
   useEffect(() => {
-    const handleUpdate = () => {
-      setRegistrations(getAllRegistrations())
-    }
-    window.addEventListener("player_registrations_updated", handleUpdate)
-    return () => {
-      window.removeEventListener("player_registrations_updated", handleUpdate)
-    }
+    void reloadRegistrations()
   }, [])
 
   const pendingCount = useMemo(
@@ -177,25 +179,25 @@ export function AdminPlayersPage() {
   const set = <K extends keyof PlayerForm>(key: K, value: PlayerForm[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }))
 
-  const handleApprove = (reg: PlayerRegistration) => {
+  const handleApprove = async (reg: PlayerRegistration) => {
     setNotice(null)
     setFormError(null)
-    const result = approvePlayerRegistration(reg.id, "Admin")
+    const result = await approvePlayerRegistration(reg.id)
     if (!result.ok) {
       setFormError(result.error || "Approval failed.")
       return
     }
     setNotice(
-      `Registration approved for ${reg.fullName}! Assigned permanent Player ID: ${result.player?.playerId}.`,
+      `Application approved for ${reg.fullName}. The official player record is now available in the register.`,
     )
-    reloadRegistrations()
+    void reloadRegistrations()
     reload()
   }
 
-  const handleReject = (regId: string) => {
+  const handleReject = async (regId: string) => {
     setNotice(null)
     setFormError(null)
-    const result = rejectPlayerRegistration(regId, "Admin", rejectReason.trim() || undefined)
+    const result = await rejectPlayerRegistration(regId, rejectReason.trim() || undefined)
     if (!result.ok) {
       setFormError(result.error || "Rejection failed.")
       return
@@ -203,24 +205,33 @@ export function AdminPlayersPage() {
     setNotice("Registration rejected.")
     setRejectingId(null)
     setRejectReason("")
-    reloadRegistrations()
+    void reloadRegistrations()
   }
 
-  const handleDelete = (regId: string, name: string) => {
+  const handleDelete = async (regId: string, name: string) => {
     if (!window.confirm(`Delete registration submission for ${name}?`)) return
-    deletePlayerRegistration(regId)
+    const result = await deletePlayerRegistration(regId)
+    if (!result.ok) {
+      setFormError(result.error || "Delete failed.")
+      return
+    }
     setNotice(`Registration for ${name} removed.`)
-    reloadRegistrations()
+    void reloadRegistrations()
   }
 
-  const handleSaveEdit = (e: FormEvent) => {
+  const handleSaveEdit = async (e: FormEvent) => {
     e.preventDefault()
     if (!editingReg) return
-    const result = updatePlayerRegistration(editingReg.id, {
+    if (editingRegPhotoUploading) {
+      setFormError("Please wait for the photo to finish uploading.")
+      return
+    }
+    const result = await updatePlayerRegistration(editingReg.id, {
       fullName: editingReg.fullName,
       contactNumber: editingReg.contactNumber,
       playingRole: editingReg.playingRole,
       bio: editingReg.bio,
+      photoUrl: editingReg.photoUrl,
     })
     if (!result.ok) {
       setFormError(result.error || "Update failed.")
@@ -228,7 +239,7 @@ export function AdminPlayersPage() {
     }
     setNotice(`Registration for ${editingReg.fullName} updated.`)
     setEditingReg(null)
-    reloadRegistrations()
+    void reloadRegistrations()
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -241,13 +252,20 @@ export function AdminPlayersPage() {
       return
     }
 
+    if (photoUploading) {
+      setFormError("Please wait for the photo to finish uploading.")
+      return
+    }
+
     setSubmitting(true)
     try {
+      const firstName = form.firstName.trim()
+      const lastName = form.lastName.trim()
       await apiFetch("/admin/players", {
         method: "POST",
         body: {
-          firstName: form.firstName.trim(),
-          lastName: form.lastName.trim(),
+          firstName,
+          lastName,
           displayName: form.displayName.trim() || undefined,
           playingRole: form.playingRole,
           battingStyle: form.battingStyle,
@@ -256,10 +274,12 @@ export function AdminPlayersPage() {
             ? new Date(`${form.dateOfBirth}T00:00:00`).toISOString()
             : undefined,
           bio: form.bio.trim() || undefined,
+          photoUrl: form.photoUrl || undefined,
         },
       })
+
       setForm(emptyForm())
-      setNotice("Player added to the official register.")
+      setNotice(`Player ${firstName} ${lastName} added to the official register.`)
       reload()
     } catch (caught) {
       setFormError(errorMessage(caught))
@@ -285,47 +305,15 @@ export function AdminPlayersPage() {
     }
   }
 
-  // Combine backend players with local permanent players for rich view
-  const apiPlayers = data?.items ?? []
-  const allPermanentPlayers = getAllApprovedPlayers()
-
-  const displayedPlayers = useMemo(() => {
-    // If API returned items, map them or merge with permanent players
-    if (apiPlayers.length > 0) {
-      return apiPlayers.map((p, idx) => ({
-        ...p,
-        playerId: p.playerId || `STU${String(idx + 1).padStart(3, "0")}`,
-      }))
-    }
-    // Fallback to permanent players list
-    return allPermanentPlayers.map((p) => ({
-      id: p.playerId,
-      playerId: p.playerId,
-      firstName: p.name.split(" ")[0] || p.name,
-      lastName: p.name.split(" ").slice(1).join(" ") || "",
-      displayName: p.name,
-      playingRole: p.role,
-      battingStyle: "RIGHT_HAND" as BattingStyle,
-      bowlingStyle: "NONE" as BowlingStyle,
-      dateOfBirth: null,
-      isActive: true,
-      memberships: p.team !== "Free Agent" ? [{
-        team: {
-          id: p.team,
-          name: p.team,
-          shortName: p.teamShort,
-          colorHex: p.teamColor,
-          tournament: { id: "current", name: "Current Season" },
-        },
-      }] : [],
-      statCache: {
-        matchesPlayed: p.stats.matches,
-        runs: p.stats.runs,
-        wickets: p.stats.wickets,
-        catches: p.stats.catches,
-      },
-    }))
-  }, [apiPlayers, allPermanentPlayers])
+  // The official register is the API's player list only - no local demo rows.
+  const displayedPlayers = useMemo(
+    () =>
+      (data?.items ?? []).map((player) => ({
+        ...player,
+        playerId: player.playerId || player.id.slice(0, 8).toUpperCase(),
+      })),
+    [data],
+  )
 
   const filteredRegistrations = useMemo(() => {
     if (regStatusFilter === "ALL") return registrations
@@ -336,7 +324,7 @@ export function AdminPlayersPage() {
     <div>
       <AdminPageHeader
         title="Players & Registrations"
-        description="Review self-service player registrations, approve permanent Player IDs, and manage official squads."
+        description="Review self-service player applications, approve them into the official register, and manage squads."
       />
 
       {/* Tabs */}
@@ -394,7 +382,7 @@ export function AdminPlayersPage() {
                   Player Registration Submissions
                 </CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Review applicant details, approve to generate permanent Player IDs (e.g. STU001), or reject.
+                  Review applicant details, approve to create an official player record, or reject.
                 </p>
               </div>
 
@@ -422,7 +410,9 @@ export function AdminPlayersPage() {
               </div>
             </CardHeader>
             <CardContent>
-              {filteredRegistrations.length === 0 ? (
+              {registrationsLoading ? (
+                <AdminLoading label="Loading registrations…" />
+              ) : filteredRegistrations.length === 0 ? (
                 <AdminEmpty
                   title="No registrations in this view"
                   description={
@@ -457,7 +447,14 @@ export function AdminPlayersPage() {
                           </TableCell>
 
                           <TableCell className="font-semibold text-foreground">
-                            <div>{reg.fullName}</div>
+                            <div className="flex items-center gap-2.5">
+                              <PlayerAvatar
+                                name={reg.fullName}
+                                photoUrl={reg.photoUrl}
+                                className="h-9 w-9 rounded-full bg-primary text-xs"
+                              />
+                              <span>{reg.fullName}</span>
+                            </div>
                           </TableCell>
 
                           <TableCell className="whitespace-nowrap text-xs font-mono">
@@ -489,9 +486,9 @@ export function AdminPlayersPage() {
                                   <CheckCircle2 className="h-3 w-3" />
                                   Approved
                                 </Badge>
-                                {reg.assignedPlayerId ? (
+                                {reg.playerId ? (
                                   <div className="font-mono text-xs font-bold text-primary">
-                                    ID: {reg.assignedPlayerId}
+                                    ID: {reg.playerId.slice(0, 8).toUpperCase()}
                                   </div>
                                 ) : null}
                               </div>
@@ -663,11 +660,28 @@ export function AdminPlayersPage() {
                     />
                   </div>
 
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium">Profile Photo</label>
+                    <PlayerPhotoUpload
+                      value={editingReg.photoUrl ?? ""}
+                      name={editingReg.fullName}
+                      scope="admin"
+                      onChange={(url) =>
+                        setEditingReg({ ...editingReg, photoUrl: url ?? "" })
+                      }
+                      onBusyChange={setEditingRegPhotoUploading}
+                    />
+                  </div>
+
                   <div className="flex gap-2 justify-end pt-3">
                     <Button type="button" variant="outline" size="sm" onClick={() => setEditingReg(null)}>
                       Cancel
                     </Button>
-                    <Button type="submit" size="sm">
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={editingRegPhotoUploading}
+                    >
                       Save Changes
                     </Button>
                   </div>
@@ -765,13 +779,22 @@ export function AdminPlayersPage() {
                         return (
                           <TableRow key={player.id || player.playerId}>
                             <TableCell className="font-mono text-xs font-bold text-primary whitespace-nowrap">
-                              {player.playerId || "STU001"}
+                              {player.playerId || player.id.slice(0, 8).toUpperCase()}
                             </TableCell>
 
                             <TableCell>
-                              <div className="font-medium">{playerName(player)}</div>
-                              <div className="text-xs text-muted-foreground">
-                                {player.firstName} {player.lastName}
+                              <div className="flex items-center gap-2.5">
+                                <PlayerAvatar
+                                  name={playerName(player)}
+                                  photoUrl={player.photoUrl}
+                                  className="h-9 w-9 rounded-full bg-primary text-xs"
+                                />
+                                <div>
+                                  <div className="font-medium">{playerName(player)}</div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {player.firstName} {player.lastName}
+                                  </div>
+                                </div>
                               </div>
                             </TableCell>
 
@@ -892,6 +915,19 @@ export function AdminPlayersPage() {
                   />
                 </AdminField>
 
+                <AdminField
+                  label="Profile photo"
+                  hint="Optional; JPG, PNG or WEBP up to 5 MB"
+                >
+                  <PlayerPhotoUpload
+                    value={form.photoUrl || undefined}
+                    name={`${form.firstName} ${form.lastName}`.trim()}
+                    scope="admin"
+                    onChange={(url) => set("photoUrl", url ?? "")}
+                    onBusyChange={setPhotoUploading}
+                  />
+                </AdminField>
+
                 <AdminField label="Playing role" htmlFor="p-role">
                   <AdminSelect
                     id="p-role"
@@ -959,7 +995,7 @@ export function AdminPlayersPage() {
                   />
                 </AdminField>
 
-                <Button type="submit" className="w-full" disabled={submitting}>
+                <Button type="submit" className="w-full" disabled={submitting || photoUploading}>
                   {submitting ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : (

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Link, NavLink } from "react-router-dom"
 import { Button } from "@/components/ui/button"
-import { Trophy, Menu, UserPlus } from "lucide-react"
+import { Trophy, UserPlus } from "lucide-react"
 import { BackButton } from "./BackButton"
 import { RegisterPlayerDialog } from "@/components/RegisterPlayerDialog"
 

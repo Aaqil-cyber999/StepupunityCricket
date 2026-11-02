@@ -1,22 +1,97 @@
+import { useMemo } from "react"
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { TeamLink } from "@/components/TeamLink"
+import { Skeleton } from "@/components/ui/skeleton"
+import { ErrorState } from "@/components/ui/error-state"
 import { Trophy, Calendar, Users, BarChart3, ArrowRight, Activity, MapPin } from "lucide-react"
+import { apiFetch } from "@/lib/api"
+import { usePolledResource } from "@/lib/usePolledResource"
 
-const liveMatch = {
-  id: 1,
-  tournament: "Step Up Unity Summer League 2026",
-  tournamentSlug: "summer-league-2026",
-  teamA: { name: "Warriors CC", short: "WAR", score: "145/6", overs: "20.0" },
-  teamB: { name: "Eagles United", short: "EAG", score: "78/3", overs: "12.4" },
-  runsNeeded: 68,
-  ballsLeft: 44,
-  venue: "Unity Ground A",
+type SummaryStats = {
+  tournaments: number
+  teams: number
+  players: number
+  liveMatches: number
+}
+
+type ChaseInfo = {
+  battingTeam: string
+  target: number
+  runsNeeded: number
+  ballsLeft: number
+}
+
+type MatchItem = {
+  id: string
+  tournament: string
+  tournamentSlug: string
+  teamA: { name: string; short: string; score?: string; overs?: string }
+  teamB: { name: string; short: string; score?: string; overs?: string }
+  status: string
+  venue: string
+  result?: string | null
+  winner?: string | null
+  scoreA?: string
+  scoreB?: string
+  overs?: string
+  chase?: ChaseInfo | null
+}
+
+type LiveMatchCard = {
+  id: string
+  tournament: string
+  tournamentSlug: string
+  teamA: { name: string; short: string; score: string; overs: string }
+  teamB: { name: string; short: string; score: string; overs: string }
+  chase: ChaseInfo | null
+  venue: string
 }
 
 export function HomePage() {
+  const summary = usePolledResource<SummaryStats>(
+    "home:summary",
+    () => apiFetch<SummaryStats>("/summary"),
+    { intervalMs: 30_000 },
+  )
+  const matches = usePolledResource<{ items: MatchItem[] }>(
+    "home:matches",
+    () => apiFetch<{ items: MatchItem[] }>("/matches"),
+    { intervalMs: 10_000 },
+  )
+
+  const stats = summary.data ?? { tournaments: 0, teams: 0, players: 0, liveMatches: 0 }
+  const loading = summary.loading || matches.loading
+
+  const liveMatch = useMemo<LiveMatchCard | null>(() => {
+    const currentLive = (matches.data?.items ?? []).find((match) => match.status === "LIVE")
+    if (!currentLive) return null
+
+    return {
+      id: currentLive.id,
+      tournament: currentLive.tournament,
+      tournamentSlug: currentLive.tournamentSlug,
+      teamA: {
+        name: currentLive.teamA.name,
+        short: currentLive.teamA.short,
+        score: currentLive.teamA.score ?? currentLive.scoreA ?? "0/0",
+        overs: currentLive.teamA.overs ?? currentLive.overs ?? "0.0",
+      },
+      teamB: {
+        name: currentLive.teamB.name,
+        short: currentLive.teamB.short,
+        score: currentLive.teamB.score ?? currentLive.scoreB ?? "0/0",
+        overs: currentLive.teamB.overs ?? currentLive.overs ?? "0.0",
+      },
+      chase: currentLive.chase ?? null,
+      venue: currentLive.venue,
+    }
+  }, [matches.data])
+
+  const liveScoresUnavailable = Boolean(matches.error && !matches.data)
+
   return (
     <div>
       {/* Hero Section */}
@@ -46,85 +121,148 @@ export function HomePage() {
                 </Link>
               </Button>
               <Button size="lg" variant="outline" asChild>
-                <Link to="/matches">View Live Matches</Link>
+                <Link to="/matches">View Matches</Link>
               </Button>
             </div>
 
-            <div className="mx-auto mt-10 max-w-3xl text-left">
-              <Card className="overflow-hidden border-primary/30 bg-card/80 shadow-2xl shadow-primary/10 backdrop-blur">
-                <CardHeader className="pb-3">
+            {loading ? (
+              <div className="mx-auto mt-10 max-w-3xl text-left">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  aria-label="Loading live match"
+                  className="rounded-xl border border-border bg-card p-6"
+                >
                   <div className="flex items-center justify-between gap-3">
-                    <Badge variant="success" className="gap-1.5">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
-                      LIVE NOW
-                    </Badge>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {liveMatch.tournament}
-                    </span>
+                    <Skeleton className="h-6 w-24 rounded-full" />
+                    <Skeleton className="h-3 w-40" />
                   </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center justify-between gap-3 sm:gap-6">
+                  <div className="mt-6 flex items-center justify-between gap-4 sm:gap-6">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary">
-                        {liveMatch.teamA.short}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="truncate font-semibold">
-                          <TeamLink name={liveMatch.teamA.name} className="font-semibold" />
-                        </div>
-                        <div className="text-2xl font-bold text-primary">
-                          {liveMatch.teamA.score}
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          ({liveMatch.teamA.overs} ov)
-                        </div>
+                      <Skeleton className="h-12 w-12 shrink-0 rounded-lg" />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <Skeleton className="h-4 w-3/4" />
+                        <Skeleton className="h-6 w-16" />
+                        <Skeleton className="h-3 w-14" />
                       </div>
                     </div>
-
-                    <div className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      vs
-                    </div>
-
-                    <div className="flex min-w-0 flex-1 items-center justify-end gap-3 text-right">
-                      <div className="min-w-0">
-                        <div className="truncate font-semibold">
-                          <TeamLink name={liveMatch.teamB.name} className="font-semibold" />
-                        </div>
-                        <div className="text-2xl font-bold">{liveMatch.teamB.score}</div>
-                        <div className="text-xs text-muted-foreground">
-                          ({liveMatch.teamB.overs} ov)
-                        </div>
+                    <Skeleton className="h-3 w-5 shrink-0" />
+                    <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+                      <div className="min-w-0 flex-1 space-y-2 text-right">
+                        <Skeleton className="ml-auto h-4 w-3/4" />
+                        <Skeleton className="ml-auto h-6 w-16" />
+                        <Skeleton className="ml-auto h-3 w-14" />
                       </div>
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-secondary text-sm font-bold">
-                        {liveMatch.teamB.short}
-                      </div>
+                      <Skeleton className="h-12 w-12 shrink-0 rounded-lg" />
                     </div>
                   </div>
-
-                  <p className="mt-4 rounded-lg bg-primary/10 px-3 py-2 text-center text-xs font-medium text-primary sm:text-sm">
-                    <TeamLink name={liveMatch.teamB.name} className="font-semibold" /> need{" "}
-                    {liveMatch.runsNeeded} runs from{" "}
-                    {liveMatch.ballsLeft} balls
-                  </p>
-
-                  <div className="mt-3 flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
-                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <MapPin className="h-3.5 w-3.5" />
-                      {liveMatch.venue}
-                    </span>
-                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                      <Button size="sm" variant="outline" asChild>
-                        <Link to={`/tournaments/${liveMatch.tournamentSlug}`}>Follow live tournament</Link>
-                      </Button>
-                      <Button size="sm" asChild>
-                        <Link to={`/matches/${liveMatch.id}`}>Follow live match</Link>
-                      </Button>
-                    </div>
+                  <Skeleton className="mt-5 h-9 w-full rounded-lg" />
+                  <div className="mt-4 flex items-center justify-between gap-3">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-8 w-40 rounded-md" />
                   </div>
-                </CardContent>
-              </Card>
-            </div>
+                  <span className="sr-only">Loading live match…</span>
+                </div>
+              </div>
+            ) : liveScoresUnavailable ? (
+              <div className="mx-auto mt-10 max-w-3xl text-left">
+                <ErrorState
+                  title="Live scores are unavailable"
+                  message="We could not reach the live score service. The rest of the site is still available."
+                  onRetry={matches.refresh}
+                />
+              </div>
+            ) : liveMatch ? (
+              <div className="mx-auto mt-10 max-w-3xl text-left">
+                <Card className="overflow-hidden border-primary/30 bg-card/80 shadow-2xl shadow-primary/10 backdrop-blur">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <Badge variant="success" className="gap-1.5">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+                        LIVE NOW
+                      </Badge>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {liveMatch.tournament}
+                      </span>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex items-center justify-between gap-3 sm:gap-6">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary">
+                          {liveMatch.teamA.short}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold">
+                            <TeamLink name={liveMatch.teamA.name} className="font-semibold" />
+                          </div>
+                          <div className="text-2xl font-bold text-primary">{liveMatch.teamA.score}</div>
+                          <div className="text-xs text-muted-foreground">({liveMatch.teamA.overs} ov)</div>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">vs</div>
+
+                      <div className="flex min-w-0 flex-1 items-center justify-end gap-3 text-right">
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold">
+                            <TeamLink name={liveMatch.teamB.name} className="font-semibold" />
+                          </div>
+                          <div className="text-2xl font-bold">{liveMatch.teamB.score}</div>
+                          <div className="text-xs text-muted-foreground">({liveMatch.teamB.overs} ov)</div>
+                        </div>
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-secondary text-sm font-bold">
+                          {liveMatch.teamB.short}
+                        </div>
+                      </div>
+                    </div>
+
+                    {liveMatch.chase ? (
+                      <p className="mt-4 rounded-lg bg-primary/10 px-3 py-2 text-center text-xs font-medium text-primary sm:text-sm">
+                        <TeamLink name={liveMatch.chase.battingTeam} className="font-semibold" /> need{" "}
+                        {liveMatch.chase.runsNeeded} runs from {liveMatch.chase.ballsLeft} balls
+                      </p>
+                    ) : (
+                      <p className="mt-4 rounded-lg bg-primary/10 px-3 py-2 text-center text-xs font-medium text-primary sm:text-sm">
+                        Match in progress
+                      </p>
+                    )}
+
+                    <div className="mt-3 flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
+                      <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {liveMatch.venue}
+                      </span>
+                      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                        <Button size="sm" variant="outline" asChild>
+                          <Link to={`/tournaments/${liveMatch.tournamentSlug}`}>Follow live tournament</Link>
+                        </Button>
+                        <Button size="sm" asChild>
+                          <Link to={`/matches/${liveMatch.id}`}>Follow live match</Link>
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            ) : (
+              <div className="mx-auto mt-10 max-w-xl text-left">
+                <Card className="border-dashed border-border/70 bg-card/60">
+                  <CardContent className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+                    <Badge variant="secondary" className="gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
+                      No live matches ongoing
+                    </Badge>
+                    <p className="text-sm text-muted-foreground">
+                      At the moment there are no matches in progress. Check the tournament fixtures or upcoming schedule.
+                    </p>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link to="/matches">View all matches</Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -184,19 +322,40 @@ export function HomePage() {
       {/* Stats Preview */}
       <section className="border-y border-border/40 bg-card/30">
         <div className="container mx-auto px-4 py-16 sm:px-6 lg:px-8">
-          <div className="grid gap-8 md:grid-cols-3">
-            <div className="text-center">
-              <div className="mb-2 text-4xl font-bold text-primary">Live</div>
-              <div className="text-sm text-muted-foreground">Scores and standings</div>
-            </div>
-            <div className="text-center">
-              <div className="mb-2 text-4xl font-bold text-primary">Full</div>
-              <div className="text-sm text-muted-foreground">Match scorecards</div>
-            </div>
-            <div className="text-center">
-              <div className="mb-2 text-4xl font-bold text-primary">All</div>
-              <div className="text-sm text-muted-foreground">Player statistics</div>
-            </div>
+          <div className="grid gap-8 md:grid-cols-4">
+            {loading ? (
+              Array.from({ length: 4 }).map((_, index) => (
+                <div
+                  key={index}
+                  role="status"
+                  aria-live="polite"
+                  aria-label="Loading statistics"
+                  className="text-center"
+                >
+                  <Skeleton className="mx-auto mb-2 h-10 w-20" />
+                  <Skeleton className="mx-auto h-3.5 w-24" />
+                </div>
+              ))
+            ) : (
+              <>
+                <div className="text-center">
+                  <div className="mb-2 text-4xl font-bold text-primary">{stats.tournaments}</div>
+                  <div className="text-sm text-muted-foreground">Tournaments</div>
+                </div>
+                <div className="text-center">
+                  <div className="mb-2 text-4xl font-bold text-primary">{stats.teams}</div>
+                  <div className="text-sm text-muted-foreground">Teams</div>
+                </div>
+                <div className="text-center">
+                  <div className="mb-2 text-4xl font-bold text-primary">{stats.players}</div>
+                  <div className="text-sm text-muted-foreground">Players</div>
+                </div>
+                <div className="text-center">
+                  <div className="mb-2 text-4xl font-bold text-primary">{stats.liveMatches}</div>
+                  <div className="text-sm text-muted-foreground">Live Matches</div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </section>

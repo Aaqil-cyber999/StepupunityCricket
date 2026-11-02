@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   listCompleted,
   listDrafts,
@@ -22,7 +23,6 @@ import {
   type Draft,
   type Fixture,
 } from "@/data/scoring"
-import { getPendingRegistrations } from "@/data/playerRegistrations"
 import { useAdminAuth } from "@/lib/adminAuth"
 import { apiFetch } from "@/lib/api"
 
@@ -38,6 +38,7 @@ interface AdminSummary {
   matches: number
   liveMatches: number
   completedMatches: number
+  pendingApplications: number
 }
 
 function StatCard({
@@ -46,15 +47,17 @@ function StatCard({
   hint,
   icon: Icon,
   highlight,
+  to,
 }: {
   title: string
   value: number | null
   hint: string
   icon: typeof Trophy
   highlight?: boolean
+  to?: string
 }) {
-  return (
-    <Card>
+  const card = (
+    <Card className={to ? "transition-colors hover:border-primary/40 hover:bg-accent/40" : undefined}>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
         <Icon className="h-4 w-4 text-muted-foreground" />
@@ -73,6 +76,10 @@ function StatCard({
       </CardContent>
     </Card>
   )
+
+  if (!to) return card
+
+  return <Link to={to}>{card}</Link>
 }
 
 export function AdminDashboard() {
@@ -81,15 +88,11 @@ export function AdminDashboard() {
   const [completed, setCompleted] = useState<CompletedMatch[]>([])
   const [summary, setSummary] = useState<AdminSummary | null>(null)
   const [summaryError, setSummaryError] = useState<string | null>(null)
-  const [pendingCount, setPendingCount] = useState<number>(0)
+  const [liveMatchRoute, setLiveMatchRoute] = useState<string>("/admin/matches")
 
   useEffect(() => {
     setDrafts(listDrafts())
     setCompleted(listCompleted())
-    setPendingCount(getPendingRegistrations().length)
-
-    const updateHandler = () => setPendingCount(getPendingRegistrations().length)
-    window.addEventListener("player_registrations_updated", updateHandler)
 
     let active = true
     apiFetch<AdminSummary>("/admin/summary")
@@ -109,13 +112,23 @@ export function AdminDashboard() {
         }
       })
 
+    apiFetch<{ items: Array<{ id: string }> }>('/admin/matches?status=LIVE&pageSize=1')
+      .then((data) => {
+        if (!active) return
+        const firstLive = data.items?.[0]
+        setLiveMatchRoute(firstLive ? `/admin/matches/${firstLive.id}/score` : "/admin/matches")
+      })
+      .catch(() => {
+        if (active) setLiveMatchRoute("/admin/matches")
+      })
+
     return () => {
       active = false
-      window.removeEventListener("player_registrations_updated", updateHandler)
     }
   }, [])
 
   const hasScorecards = drafts.length > 0 || completed.length > 0
+  const pendingCount = summary?.pendingApplications ?? 0
 
   return (
     <div>
@@ -137,7 +150,7 @@ export function AdminDashboard() {
         <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-amber-200">
-              {pendingCount} pending player registration{pendingCount !== 1 ? "s" : ""} awaiting approval
+              {pendingCount} pending player application{pendingCount !== 1 ? "s" : ""} awaiting approval
             </p>
             <p className="mt-0.5 text-xs text-amber-200/80">
               Review and approve or reject new player applications.
@@ -172,31 +185,56 @@ export function AdminDashboard() {
       ) : null}
 
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
-        <StatCard
-          title="Tournaments"
-          value={summary?.tournaments ?? null}
-          hint="Across all tournaments"
-          icon={Trophy}
-        />
-        <StatCard
-          title="Teams"
-          value={summary?.teams ?? null}
-          hint={`${summary?.players ?? "—"} active players`}
-          icon={Users}
-        />
-        <StatCard
-          title="Matches"
-          value={summary?.matches ?? null}
-          hint={`${summary?.completedMatches ?? "—"} completed`}
-          icon={Calendar}
-        />
-        <StatCard
-          title="Live matches"
-          value={summary?.liveMatches ?? null}
-          hint="Currently in progress"
-          icon={Activity}
-          highlight
-        />
+        {!summary && !summaryError
+          ? Array.from({ length: 4 }).map((_, index) => (
+              <div
+                key={index}
+                role="status"
+                aria-live="polite"
+                aria-label="Loading admin summary"
+                className="rounded-xl border border-border bg-card p-5"
+              >
+                <div className="flex items-center justify-between">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-4 w-4 rounded" />
+                </div>
+                <Skeleton className="mt-4 h-8 w-16" />
+                <Skeleton className="mt-2 h-3 w-28" />
+              </div>
+            ))
+          : (
+            <>
+              <StatCard
+                title="Tournaments"
+                value={summary?.tournaments ?? null}
+                hint="Across all tournaments"
+                icon={Trophy}
+                to="/admin/tournaments"
+              />
+              <StatCard
+                title="Teams"
+                value={summary?.teams ?? null}
+                hint={`${summary?.players ?? "—"} active players`}
+                icon={Users}
+                to="/admin/teams"
+              />
+              <StatCard
+                title="Matches"
+                value={summary?.matches ?? null}
+                hint={`${summary?.completedMatches ?? "—"} completed`}
+                icon={Calendar}
+                to="/admin/matches"
+              />
+              <StatCard
+                title="Live matches"
+                value={summary?.liveMatches ?? null}
+                hint="Currently in progress"
+                icon={Activity}
+                highlight
+                to={liveMatchRoute}
+              />
+            </>
+          )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
