@@ -99,6 +99,16 @@ function nameKey(value: string): string {
     .trim();
 }
 
+/**
+ * The wizard builds a row as soon as anything is typed. Until a real player is
+ * picked it sends placeholders like "Unnamed"; autosaving those must never
+ * create ghost players or pollute the career tables.
+ */
+function isPlaceholderName(value: string): boolean {
+  const key = nameKey(value);
+  return !key || key === "unnamed" || key === "unknown" || key === "unknown player";
+}
+
 function splitName(fullName: string): { firstName: string; lastName: string } {
   const parts = fullName.split(" ").filter(Boolean);
   if (parts.length === 0) return { firstName: "Unknown", lastName: "Player" };
@@ -181,7 +191,7 @@ async function buildNameResolver(
     async resolve(name, teamId, hint) {
       const clean = cleanName(name);
       const key = nameKey(clean);
-      if (!key) return null;
+      if (!key || isPlaceholderName(clean)) return null;
 
       let playerId = byName.get(key);
       if (!playerId) {
@@ -234,15 +244,19 @@ function matchTeamId(
 }
 
 /**
- * Replaces every fact row for a match and marks it finalised. Safe to call for
- * corrections: existing innings/entries/selections are deleted first, so no
- * statistic is ever double counted.
+ * Replaces every fact row for a match. Live autosaves use this with
+ * `finalize: false` so runs, wickets and fielding credits reach the career
+ * tables after the very first ball, while the fixture stays LIVE. Finalising
+ * uses the same path and additionally records the result metadata.
+ *
+ * Safe to call for corrections: existing innings/entries/selections are
+ * deleted first, so no statistic is ever double counted.
  */
-export async function applyScorecard(
+async function persistScorecard(
   matchId: string,
   rawDraft: unknown,
-  userId?: string | null,
-): Promise<{ playerIds: string[] }> {
+  { finalize, userId }: { finalize: boolean; userId?: string | null },
+): Promise<string[]> {
   const draft =
     rawDraft && typeof rawDraft === "object" ? (rawDraft as DraftScorecard) : {};
   const inningsInput = Array.isArray(draft.innings) ? draft.innings.slice(0, 2) : [];
@@ -257,6 +271,14 @@ export async function applyScorecard(
   });
   if (!match) throw new Error(`Match ${matchId} not found`);
 
+  // Never let a late live autosave overwrite a finalised scorecard.
+  if (
+    !finalize &&
+    ["COMPLETED", "NO_RESULT", "ABANDONED", "CANCELLED"].includes(match.status)
+  ) {
+    return [];
+  }
+
   const affectedPlayerIds = await prisma.$transaction(
     async (tx) => {
       const resolver = await buildNameResolver(tx, match.tournamentId);
@@ -267,7 +289,7 @@ export async function applyScorecard(
       const hints = new Map<string, Set<RoleHint>>();
       const addHint = (name: string, hint: RoleHint) => {
         const key = nameKey(name);
-        if (!key) return;
+        if (!key || isPlaceholderName(name)) return;
         const set = hints.get(key) ?? new Set<RoleHint>();
         set.add(hint);
         hints.set(key, set);
@@ -314,6 +336,9 @@ export async function applyScorecard(
         if (row.secondFielderId) previousPlayerIds.add(row.secondFielderId);
       }
       for (const row of previousBowling) previousPlayerIds.add(row.playerId);
+      // Include removed players in the recompute so their cache drops the stale
+      // live/finalised figures.
+      for (const playerId of previousPlayerIds) touched.add(playerId);
 
       // Clean slate: children first, then parent rows.
       await tx.battingEntry.deleteMany({ where: { matchId } });
@@ -461,18 +486,25 @@ export async function applyScorecard(
 
       await tx.match.update({
         where: { id: matchId },
-        data: {
-          status: "COMPLETED",
-          finalizedAt: new Date(),
-          finalizedById: userId ?? null,
-          correctedAt: match.status === "COMPLETED" ? new Date() : undefined,
-          correctedById: match.status === "COMPLETED" ? userId ?? null : undefined,
-          scorecardVersion: { increment: 1 },
-          dataCompleteness: "FULL",
-          playerOfMatchId,
-          tossWonByTeamId,
-          tossDecision,
-        },
+        data: finalize
+          ? {
+              status: "COMPLETED",
+              finalizedAt: new Date(),
+              finalizedById: userId ?? null,
+              correctedAt: match.status === "COMPLETED" ? new Date() : undefined,
+              correctedById: match.status === "COMPLETED" ? userId ?? null : undefined,
+              scorecardVersion: { increment: 1 },
+              dataCompleteness: "FULL",
+              playerOfMatchId,
+              tossWonByTeamId,
+              tossDecision,
+            }
+          : {
+              // Live drafts are deliberately partial until the scorer finishes.
+              dataCompleteness: "PARTIAL",
+              tossWonByTeamId,
+              tossDecision,
+            },
       });
 
       return [...touched];
@@ -481,7 +513,65 @@ export async function applyScorecard(
   );
 
   await recomputePlayerStats(affectedPlayerIds);
-  return { playerIds: affectedPlayerIds };
+  return affectedPlayerIds;
+}
+
+/** Finalise a match scorecard (also the correction path). */
+export async function applyScorecard(
+  matchId: string,
+  rawDraft: unknown,
+  userId?: string | null,
+): Promise<{ playerIds: string[] }> {
+  const playerIds = await persistScorecard(matchId, rawDraft, { finalize: true, userId });
+  return { playerIds };
+}
+
+/**
+ * Persist an in-progress scorecard so public stats and leaderboards move after
+ * every ball, without marking the fixture complete.
+ */
+export async function applyLiveScorecard(
+  matchId: string,
+  rawDraft: unknown,
+): Promise<{ playerIds: string[] }> {
+  const playerIds = await persistScorecard(matchId, rawDraft, { finalize: false });
+  return { playerIds };
+}
+
+/** Remove every fact row for an unfinished match (draft cleared). */
+export async function clearScorecardFacts(matchId: string): Promise<void> {
+  const previousPlayerIds = await prisma.$transaction(async (tx) => {
+    const [selections, batting, bowling] = await Promise.all([
+      tx.matchPlayer.findMany({ where: { matchId }, select: { playerId: true } }),
+      tx.battingEntry.findMany({
+        where: { matchId },
+        select: { playerId: true, fielderId: true, secondFielderId: true },
+      }),
+      tx.bowlingEntry.findMany({ where: { matchId }, select: { playerId: true } }),
+    ]);
+
+    const ids = new Set<string>();
+    for (const row of selections) ids.add(row.playerId);
+    for (const row of batting) {
+      ids.add(row.playerId);
+      if (row.fielderId) ids.add(row.fielderId);
+      if (row.secondFielderId) ids.add(row.secondFielderId);
+    }
+    for (const row of bowling) ids.add(row.playerId);
+
+    await tx.battingEntry.deleteMany({ where: { matchId } });
+    await tx.bowlingEntry.deleteMany({ where: { matchId } });
+    await tx.innings.deleteMany({ where: { matchId } });
+    await tx.matchPlayer.deleteMany({ where: { matchId } });
+    await tx.match.update({
+      where: { id: matchId },
+      data: { dataCompleteness: "PARTIAL", playerOfMatchId: null },
+    });
+
+    return [...ids];
+  });
+
+  await recomputePlayerStats(previousPlayerIds);
 }
 
 interface MatchFacts {
@@ -496,8 +586,11 @@ interface MatchFacts {
 }
 
 /**
- * Rebuild one player's PlayerStatCache from the fact rows. The cache is
- * disposable: deleting it and reopening the app would show the same numbers.
+ * Rebuild PlayerStatCache rows from the fact rows. The cache is disposable:
+ * deleting it and reopening the app would show the same numbers.
+ *
+ * Facts are loaded in four batched queries and grouped in memory so a live
+ * autosave touching a full XI does not turn into hundreds of round trips.
  */
 export async function recomputePlayerStats(
   playerIds: string[],
@@ -507,59 +600,96 @@ export async function recomputePlayerStats(
   if (unique.length === 0) return;
   const cfg = settings ?? (await loadSystemSettings());
 
-  for (const playerId of unique) {
-    const [selections, batting, bowling, fielding] = await Promise.all([
-      prisma.matchPlayer.findMany({
-        where: { playerId },
-        select: {
-          matchId: true,
-          teamId: true,
-          match: {
-            select: {
-              status: true,
-              resultType: true,
-              winnerTeamId: true,
-              dataCompleteness: true,
-              playerOfMatchId: true,
-              innings: { select: { legalBalls: true } },
-            },
+  function groupByPlayer<T extends { playerId: string }>(rows: T[]): Map<string, T[]> {
+    const grouped = new Map<string, T[]>();
+    for (const row of rows) {
+      const list = grouped.get(row.playerId);
+      if (list) list.push(row);
+      else grouped.set(row.playerId, [row]);
+    }
+    return grouped;
+  }
+
+  const [selections, batting, bowling, fielding] = await Promise.all([
+    prisma.matchPlayer.findMany({
+      where: { playerId: { in: unique } },
+      select: {
+        playerId: true,
+        matchId: true,
+        teamId: true,
+        match: {
+          select: {
+            status: true,
+            resultType: true,
+            winnerTeamId: true,
+            dataCompleteness: true,
+            playerOfMatchId: true,
+            innings: { select: { legalBalls: true } },
           },
         },
-      }),
-      prisma.battingEntry.findMany({
-        where: { playerId },
-        select: {
-          matchId: true,
-          runs: true,
-          balls: true,
-          fours: true,
-          sixes: true,
-          dismissalType: true,
-        },
-      }),
-      prisma.bowlingEntry.findMany({
-        where: { playerId },
-        select: {
-          matchId: true,
-          legalBalls: true,
-          maidens: true,
-          runsConceded: true,
-          wickets: true,
-        },
-      }),
-      prisma.battingEntry.findMany({
-        where: { OR: [{ fielderId: playerId }, { secondFielderId: playerId }] },
-        select: {
-          matchId: true,
-          playerId: true,
-          dismissalType: true,
-          fielderId: true,
-          secondFielderId: true,
-        },
-      }),
-    ]);
+      },
+    }),
+    prisma.battingEntry.findMany({
+      where: { playerId: { in: unique } },
+      select: {
+        playerId: true,
+        matchId: true,
+        runs: true,
+        balls: true,
+        fours: true,
+        sixes: true,
+        dismissalType: true,
+      },
+    }),
+    prisma.bowlingEntry.findMany({
+      where: { playerId: { in: unique } },
+      select: {
+        playerId: true,
+        matchId: true,
+        legalBalls: true,
+        maidens: true,
+        runsConceded: true,
+        wickets: true,
+      },
+    }),
+    prisma.battingEntry.findMany({
+      where: {
+        OR: [
+          { fielderId: { in: unique } },
+          { secondFielderId: { in: unique } },
+        ],
+      },
+      select: {
+        matchId: true,
+        playerId: true,
+        dismissalType: true,
+        fielderId: true,
+        secondFielderId: true,
+      },
+    }),
+  ]);
 
-    const matches: MatchFacts[] = selections.map((selection) => ({
+  const selectionsByPlayer = groupByPlayer(selections);
+  const battingByPlayer = groupByPlayer(batting);
+  const bowlingByPlayer = groupByPlayer(bowling);
+  const fieldingByPlayer = new Map<string, typeof fielding>();
+  for (const row of fielding) {
+    for (const id of new Set(
+      [row.fielderId, row.secondFielderId].filter((value): value is string => Boolean(value)),
+    )) {
+      const list = fieldingByPlayer.get(id);
+      if (list) list.push(row);
+      else fieldingByPlayer.set(id, [row]);
+    }
+  }
+
+  const upserts = unique.map((playerId) => {
+    const playerSelections = selectionsByPlayer.get(playerId) ?? [];
+    const playerBatting = battingByPlayer.get(playerId) ?? [];
+    const playerBowling = bowlingByPlayer.get(playerId) ?? [];
+    const playerFielding = fieldingByPlayer.get(playerId) ?? [];
+
+    const matches: MatchFacts[] = playerSelections.map((selection) => ({
       matchId: selection.matchId,
       teamId: selection.teamId,
       status: selection.match.status,
@@ -577,7 +707,7 @@ export async function recomputePlayerStats(
       {
         playerId,
         matches,
-        batting: batting.map((entry) => ({
+        batting: playerBatting.map((entry) => ({
           matchId: entry.matchId,
           runs: entry.runs,
           balls: entry.balls,
@@ -585,14 +715,14 @@ export async function recomputePlayerStats(
           sixes: entry.sixes,
           dismissalType: entry.dismissalType,
         })),
-        bowling: bowling.map((entry) => ({
+        bowling: playerBowling.map((entry) => ({
           matchId: entry.matchId,
           legalBalls: entry.legalBalls,
           maidens: entry.maidens,
           runsConceded: entry.runsConceded,
           wickets: entry.wickets,
         })),
-        dismissals: fielding.map((entry) => ({
+        dismissals: playerFielding.map((entry) => ({
           matchId: entry.matchId,
           playerId: entry.playerId,
           dismissalType: entry.dismissalType,
@@ -631,12 +761,14 @@ export async function recomputePlayerStats(
       computedAt: new Date(),
     };
 
-    await prisma.playerStatCache.upsert({
+    return prisma.playerStatCache.upsert({
       where: { playerId },
       create: { playerId, ...data },
       update: data,
     });
-  }
+  });
+
+  await prisma.$transaction(upserts);
 }
 
 /** Recompute every player who appears anywhere in a match (used after corrections). */

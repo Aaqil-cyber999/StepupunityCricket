@@ -207,7 +207,7 @@ function oversLabel(legalBalls: number): string {
  */
 async function loadPlayerHistory(playerId: string): Promise<PlayerHistory> {
   const selections = await prisma.matchPlayer.findMany({
-    where: { playerId, match: { status: { in: ["COMPLETED", "NO_RESULT"] } } },
+    where: { playerId, match: { status: { in: ["COMPLETED", "NO_RESULT", "LIVE"] } } },
     include: {
       team: { select: { name: true } },
       match: {
@@ -927,10 +927,11 @@ publicRouter.get("/matches/:id", async (req, res, next) => {
     });
 
     const settings = await loadSystemSettings();
+    // Persisted live facts must not bypass the admin's privacy setting: hide
+    // scores for any fixture that has not finished yet.
     const hideDraftScores =
       !settings.showLiveScoresPublicly &&
-      !hasPersistedEntries &&
-      match.status !== "COMPLETED";
+      (match.status === "LIVE" || match.status === "SCHEDULED");
 
     return res.json({
       id: match.id,

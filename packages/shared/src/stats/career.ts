@@ -59,7 +59,11 @@ export const EMPTY_CAREER_STATS: PlayerCareerStats = {
 /** Does this match count towards "played" (Section 7)? */
 export function countsAsPlayed(m: CareerMatchInfo, settings: SystemSettings): boolean {
   if (m.status === "ABANDONED" || m.status === "CANCELLED") return false;
-  if (m.status === "SCHEDULED" || m.status === "LIVE") return false;
+  if (m.status === "SCHEDULED") return false;
+  // A LIVE fixture already has real balls, runs and wickets. Counting it as
+  // played keeps career stats and leaderboards moving during the chase; wins
+  // and player-of-the-match only appear once a result is recorded.
+  if (m.status === "LIVE") return true;
   // Finished states: COMPLETED and NO_RESULT.
   switch (m.resultType) {
     case "WIN":
@@ -79,7 +83,10 @@ export function countsAsPlayed(m: CareerMatchInfo, settings: SystemSettings): bo
 
 /** Do full-scorecard entries from this match feed batting/bowling aggregates? */
 export function countsForEntries(m: CareerMatchInfo): boolean {
-  return m.status === "COMPLETED" && m.dataCompleteness !== "TOTALS_ONLY";
+  return (
+    (m.status === "COMPLETED" || m.status === "LIVE") &&
+    m.dataCompleteness !== "TOTALS_ONLY"
+  );
 }
 
 export function computeCareer(input: CareerInput, settings: SystemSettings): PlayerCareerStats {

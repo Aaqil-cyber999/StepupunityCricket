@@ -11,8 +11,12 @@ import {
   resultTypeSchema,
 } from "@stepup/shared";
 import { prisma } from "../../lib/prisma.js";
-import { applyScorecard, recomputeMatchStats } from "../../lib/scorecard.js";
-import { parseOversToBalls } from "../../lib/standings.js";
+import {
+  applyLiveScorecard,
+  applyScorecard,
+  clearScorecardFacts,
+  recomputeMatchStats,
+} from "../../lib/scorecard.js";
 import { fail, invalidInput, recordAudit } from "./shared.js";
 
 export const matchesRouter = Router();
@@ -44,65 +48,6 @@ const matchInclude = {
   teamB: { select: { id: true, name: true, shortName: true, colorHex: true } },
   winner: { select: { id: true, name: true } },
 } satisfies Prisma.MatchInclude;
-
-async function syncMatchInningsForStandings(matchId: string, draftData: unknown) {
-  if (!draftData || typeof draftData !== "object") return;
-
-  const innings = Array.isArray((draftData as { innings?: unknown[] }).innings)
-    ? ((draftData as { innings: unknown[] }).innings as Array<Record<string, unknown>>)
-    : [];
-
-  if (innings.length === 0) return;
-
-  const match = await prisma.match.findUnique({
-    where: { id: matchId },
-    include: { teamA: true, teamB: true },
-  });
-
-  if (!match) return;
-
-  const teamAId = match.teamAId;
-  const teamBId = match.teamBId;
-  const teamAName = match.teamA.name;
-  const teamBName = match.teamB.name;
-
-  const rows = innings.map((entry, index) => {
-    const teamName = typeof entry.team === "string" ? entry.team.trim() : "";
-    const battingTeamId =
-      teamName === teamAName
-        ? teamAId
-        : teamName === teamBName
-          ? teamBId
-          : index === 0
-            ? teamAId
-            : teamBId;
-    const bowlingTeamId = battingTeamId === teamAId ? teamBId : teamAId;
-
-    return {
-      matchId,
-      inningsNumber: index + 1,
-      battingTeamId,
-      bowlingTeamId,
-      mode: "FULL" as const,
-      runs: Number(entry.runs ?? 0),
-      wickets: Number(entry.wickets ?? 0),
-      legalBalls: parseOversToBalls(entry.overs),
-      byes: 0,
-      legByes: 0,
-      penaltyRuns: 0,
-      wides: 0,
-      noBalls: 0,
-      isDeclared: false,
-      targetRuns: null,
-      ballsUnknown: false,
-    };
-  });
-
-  await prisma.innings.deleteMany({ where: { matchId } });
-  if (rows.length > 0) {
-    await prisma.innings.createMany({ data: rows });
-  }
-}
 
 /** GET /api/v1/admin/matches/:id/squads - real rosters for the scoring wizard. */
 matchesRouter.get("/:id/squads", async (req, res, next) => {
@@ -319,6 +264,22 @@ matchesRouter.patch("/:id", async (req, res, next) => {
       changes.status === undefined &&
       ["SCHEDULED", "LIVE"].includes(existing.status);
 
+    const completesNow =
+      changes.status === "COMPLETED" || existing.status === "COMPLETED";
+    const draftHasInnings =
+      Boolean(changes.draftData) &&
+      typeof changes.draftData === "object" &&
+      Array.isArray((changes.draftData as { innings?: unknown }).innings) &&
+      ((changes.draftData as { innings: unknown[] }).innings.length > 0);
+    // A scored ball means the fixture is live. The wizard also sends this
+    // explicitly, but deriving it here keeps API clients (and older deployments)
+    // from storing facts on a fixture that still looks scheduled.
+    const startsLive =
+      draftHasInnings &&
+      !completesNow &&
+      changes.status === undefined &&
+      existing.status === "SCHEDULED";
+
     if (changes.status === "COMPLETED" && !changes.resultType && !existing.resultType) {
       return fail(
         res,
@@ -336,7 +297,7 @@ matchesRouter.patch("/:id", async (req, res, next) => {
       where: { id: existing.id },
       data: {
         ...changes,
-        status: clearsLiveDraft ? "SCHEDULED" : changes.status,
+        status: clearsLiveDraft ? "SCHEDULED" : startsLive ? "LIVE" : changes.status,
         venue: changes.venue === undefined ? undefined : changes.venue || null,
         round: changes.round === undefined ? undefined : changes.round ?? null,
         resultNote: changes.resultNote === undefined ? undefined : changes.resultNote || null,
@@ -351,26 +312,23 @@ matchesRouter.patch("/:id", async (req, res, next) => {
       include: matchInclude,
     });
 
-    if (clearsLiveDraft) {
-      await prisma.innings.deleteMany({ where: { matchId: match.id } });
-    }
-
-    // A finished scorecard is the single source of truth: persist the innings,
-    // selections and every batting/bowling entry, then rebuild the stat cache.
-    // Live drafts only keep the innings totals in sync so standings stay fresh.
-    const completesNow =
-      changes.status === "COMPLETED" || existing.status === "COMPLETED";
+    // A scorecard is the single source of truth. Finalising persists the whole
+    // card and closes the match; live drafts persist the same fact rows (so
+    // player/team stats and leaderboards move after the first ball) while the
+    // fixture stays LIVE.
     if (changes.draftData && completesNow) {
       await applyScorecard(match.id, changes.draftData, req.admin?.id);
     } else if (changes.draftData) {
-      await syncMatchInningsForStandings(match.id, changes.draftData);
+      await applyLiveScorecard(match.id, changes.draftData);
+    } else if (clearsLiveDraft) {
+      await clearScorecardFacts(match.id);
     } else if (
       existing.status === "COMPLETED" ||
-      changes.status === "COMPLETED" ||
+      changes.status !== undefined ||
       changes.resultType !== undefined ||
       changes.winnerTeamId !== undefined
     ) {
-      // Result corrections change wins/player-of-the-match counts.
+      // Status/result corrections change played/wins/player-of-the-match counts.
       await recomputeMatchStats(match.id);
     }
 

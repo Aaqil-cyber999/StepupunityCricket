@@ -68,10 +68,27 @@ function isFinished(status: MatchStatus): boolean {
 }
 
 function decide(m: StandingsMatchFact, cfg: StandingsConfig): Decision | null {
-  if (!isFinished(m.status)) return null; // scheduled/live/abandoned/cancelled
-  if (m.status === "ABANDONED" || m.status === "CANCELLED") return null;
+  if (m.status === "ABANDONED" || m.status === "CANCELLED" || m.status === "SCHEDULED") {
+    return null;
+  }
 
   const anyPlay = m.innings.some((i) => i.legalBalls > 0);
+
+  // Live fixtures count as played and feed the run/NRR columns as soon as the
+  // first legal ball is recorded, but no points or wins exist until a result.
+  if (m.status === "LIVE") {
+    if (!anyPlay) return null;
+    return {
+      countedAsPlayed: true,
+      pointsA: 0,
+      pointsB: 0,
+      winnerTeamId: null,
+      isTie: false,
+      isNoResult: false,
+    };
+  }
+
+  if (!isFinished(m.status)) return null;
 
   switch (m.resultType) {
     case "WIN":

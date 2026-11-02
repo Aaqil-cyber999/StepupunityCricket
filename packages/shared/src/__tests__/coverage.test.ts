@@ -159,6 +159,22 @@ describe("standings (Section 7)", () => {
     const table = computeStandings(matches, ["A", "B"], cfg({ nrrEnabled: false }));
     expect(table[0].nrr).toBeNull();
   });
+
+  it("a live match with play counts as played but awards no points", () => {
+    const matches = [
+      { matchId: "live", status: "LIVE" as const, resultType: null, winnerTeamId: null, teamAId: "A", teamBId: "B", innings: [
+        { battingTeamId: "A", runs: 40, wickets: 1, legalBalls: 24 },
+        { battingTeamId: "B", runs: 10, wickets: 0, legalBalls: 6 },
+      ] },
+      { matchId: "not-started", status: "LIVE" as const, resultType: null, winnerTeamId: null, teamAId: "C", teamBId: "D", innings: [] },
+    ];
+    const table = computeStandings(matches, ["A", "B", "C", "D"], cfg());
+    const a = table.find((row) => row.teamId === "A");
+    expect(a?.played).toBe(1);
+    expect(a?.points).toBe(0);
+    expect(a?.nrr).not.toBeNull();
+    expect(table.find((row) => row.teamId === "C")?.played).toBe(0);
+  });
 });
 
 describe("leaderboards (Section 8)", () => {
@@ -433,6 +449,29 @@ describe("career edge cases", () => {
     expect(c.batting.runs).toBe(0);
     expect(c.bowling.wickets).toBe(0);
     expect(c.fielding.catches).toBe(0);
+  });
+
+  it("LIVE fixtures count as played and feed entries before finalisation", () => {
+    const c = computeCareer(
+      {
+        playerId: "p",
+        matches: [
+          { matchId: "live", teamId: "t", status: "LIVE", resultType: null, winnerTeamId: null, dataCompleteness: "PARTIAL", legalBallsBowled: 6, playerOfMatch: false },
+          { matchId: "totals", teamId: "t", status: "LIVE", resultType: null, winnerTeamId: null, dataCompleteness: "TOTALS_ONLY", legalBallsBowled: 6, playerOfMatch: false },
+        ],
+        batting: [
+          { matchId: "live", runs: 4, balls: 3, fours: 1, sixes: 0, dismissalType: "NOT_OUT" },
+          { matchId: "totals", runs: 99, balls: 20, fours: 0, sixes: 0, dismissalType: "NOT_OUT" },
+        ],
+        bowling: [{ matchId: "live", legalBalls: 6, maidens: 0, runsConceded: 5, wickets: 1 }],
+        dismissals: [],
+      },
+      settings,
+    );
+    expect(c.matchesPlayed).toBe(2);
+    expect(c.batting.runs).toBe(4);
+    expect(c.batting.inningsBatted).toBe(1);
+    expect(c.bowling.wickets).toBe(1);
   });
 
   it("FORFEIT win credit", () => {
