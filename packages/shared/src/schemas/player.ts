@@ -1,6 +1,23 @@
 import { z } from "zod";
 import { battingStyleSchema, bowlingStyleSchema, playingRoleSchema } from "../enums";
 
+/**
+ * A profile photo is either a file managed by this API (`/uploads/...`), a
+ * Supabase Storage public object, or another secure https URL. The database
+ * only ever stores this reference - never the image bytes.
+ */
+export const photoUrlSchema = z
+  .string()
+  .trim()
+  .max(500, "Photo URL must be 500 characters or fewer.")
+  .refine(
+    (value) =>
+      value === "" ||
+      value.startsWith("/uploads/") ||
+      /^https:\/\/[^\s]+$/i.test(value),
+    { message: "Photo must be an uploaded photo or a secure https URL." },
+  );
+
 export const createPlayerInputSchema = z.object({
   firstName: z.string().trim().min(1).max(60),
   lastName: z.string().trim().min(1).max(60),
@@ -10,6 +27,7 @@ export const createPlayerInputSchema = z.object({
   bowlingStyle: bowlingStyleSchema.default("NONE"),
   bio: z.string().trim().max(2000).optional(),
   dateOfBirth: z.coerce.date().optional(),
+  photoUrl: photoUrlSchema.optional().nullable(),
 });
 export type CreatePlayerInput = z.infer<typeof createPlayerInputSchema>;
 
@@ -49,7 +67,7 @@ export const playerRegistrationInputSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(100),
   contactNumber: z.string().trim().min(7, "Contact number must be at least 7 digits").max(20),
   playingRole: playingRoleSchema,
-  photoUrl: z.string().trim().max(500).optional().nullable(),
+  photoUrl: photoUrlSchema.optional().nullable(),
   bio: z.string().trim().max(2000).optional().nullable(),
 });
 export type PlayerRegistrationInput = z.infer<typeof playerRegistrationInputSchema>;

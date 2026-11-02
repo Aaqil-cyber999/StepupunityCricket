@@ -196,4 +196,41 @@ describe("remaining utility branches", () => {
     expect(codes).toContain("XI_TOO_LARGE");
     expect(codes).toContain("BATTING_TEAM_NOT_IN_MATCH");
   });
+
+  it("playoffs: ranks teams with identical stats by groupName", async () => {
+    const { selectQualifiers } = await import("../playoffs");
+    const res = selectQualifiers(
+      [
+        {
+          groupId: "g2",
+          groupName: "Group B",
+          teams: [
+            {
+              teamId: "t1",
+              teamName: "Warriors",
+              points: 2,
+              wins: 1,
+              nrr: 1.5,
+            },
+          ],
+        },
+        {
+          groupId: "g1",
+          groupName: "Group A",
+          teams: [
+            {
+              teamId: "t2",
+              teamName: "Warriors",
+              points: 2,
+              wins: 1,
+              nrr: 1.5,
+            },
+          ],
+        },
+      ],
+      2,
+    );
+    expect(res[0].groupName).toBe("Group A");
+    expect(res[1].groupName).toBe("Group B");
+  });
 });

@@ -27,6 +27,7 @@ export function slugify(input: string): string {
   return input
     .toLowerCase()
     .normalize("NFKD")
+    // eslint-disable-next-line no-control-regex
     .replace(/[^\x00-\x7F]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")

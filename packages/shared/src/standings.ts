@@ -112,8 +112,23 @@ function decide(m: StandingsMatchFact, cfg: StandingsConfig): Decision | null {
     }
     case "ABANDONED":
       return null;
-    default:
+    default: {
+      // Some completed matches are recorded with a winner before the resultType is
+      // populated, especially while the match is being finalized. Count those as a
+      // regular win so standings update immediately as soon as a result exists.
+      if (m.status === "COMPLETED" && m.winnerTeamId) {
+        const pointsFor = cfg.pointsForWin;
+        return {
+          countedAsPlayed: true,
+          pointsA: m.winnerTeamId === m.teamAId ? pointsFor : 0,
+          pointsB: m.winnerTeamId === m.teamBId ? pointsFor : 0,
+          winnerTeamId: m.winnerTeamId,
+          isTie: false,
+          isNoResult: false,
+        };
+      }
       return null;
+    }
   }
 }
 
@@ -166,11 +181,17 @@ function accumulate(row: StandingRow, m: StandingsMatchFact, d: Decision, cfg: S
 
 function computeNrr(row: StandingRow, cfg: StandingsConfig): number | null {
   if (!cfg.nrrEnabled) return null;
-  const oversFor = row.ballsFor / cfg.ballsPerOver;
-  const oversAgainst = row.ballsAgainst / cfg.ballsPerOver;
-  if (oversFor === 0 && oversAgainst === 0) return null;
+
+  const legalBallsFor = row.ballsFor;
+  const legalBallsAgainst = row.ballsAgainst;
+
+  if (legalBallsFor === 0 && legalBallsAgainst === 0) return null;
+
+  const oversFor = legalBallsFor / cfg.ballsPerOver;
+  const oversAgainst = legalBallsAgainst / cfg.ballsPerOver;
   const forRate = oversFor === 0 ? 0 : row.runsFor / oversFor;
   const againstRate = oversAgainst === 0 ? 0 : row.runsAgainst / oversAgainst;
+
   return forRate - againstRate;
 }
 
@@ -225,7 +246,7 @@ function headToHead(
   a: StandingRow,
   b: StandingRow,
   decided: Array<{ m: StandingsMatchFact; d: Decision }>,
-  cfg: StandingsConfig,
+  _cfg: StandingsConfig,
 ): number {
   let pointsA = 0;
   let pointsB = 0;

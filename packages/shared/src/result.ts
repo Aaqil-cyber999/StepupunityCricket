@@ -62,7 +62,7 @@ export function deriveResult(
   if (!innings2) return null;
   const t2 = "totals" in innings2 ? innings2.totals : computeInningsTotals(innings2);
   const bat2 = innings2.battingTeamId;
-  const bowl2 = innings2.bowlingTeamId; // kept for API compatibility
+  const _bowl2 = innings2.bowlingTeamId; // kept for API compatibility
 
   if (bat2 !== bowl1) return null; // second innings not set up correctly
 
