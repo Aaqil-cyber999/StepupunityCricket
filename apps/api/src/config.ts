@@ -1,7 +1,12 @@
 // Loads the repository-level .env from any entry point / working directory.
 import "./loadEnv.js";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const isProduction = process.env.NODE_ENV === "production";
+
+// apps/api/src/config.ts -> apps/api
+const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const jwtSecret =
   process.env.JWT_SECRET ??
@@ -21,6 +26,14 @@ function list(value: string | undefined, fallback: string[]): string[] {
   return items.length > 0 ? items : fallback;
 }
 
+function positiveInt(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
+const supabaseUrl = (process.env.SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
+const supabaseServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+
 export const config = {
   nodeEnv: process.env.NODE_ENV ?? "development",
   isProduction,
@@ -33,4 +46,14 @@ export const config = {
     "http://localhost:5173",
     "http://localhost:4173",
   ]),
+  /** Absolute directory used when Supabase Storage is not configured. */
+  uploadDir: path.resolve(apiRoot, process.env.UPLOAD_DIR?.trim() || "uploads"),
+  /** Hard limit for a single uploaded photo (5 MB by default). */
+  maxUploadBytes: positiveInt(process.env.MAX_UPLOAD_BYTES, 5 * 1024 * 1024),
+  supabase: {
+    url: supabaseUrl,
+    serviceRoleKey: supabaseServiceRoleKey,
+    bucket: (process.env.SUPABASE_STORAGE_BUCKET ?? "player-photos").trim(),
+    configured: Boolean(supabaseUrl && supabaseServiceRoleKey),
+  },
 };

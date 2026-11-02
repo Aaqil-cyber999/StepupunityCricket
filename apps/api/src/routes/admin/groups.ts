@@ -2,13 +2,11 @@ import { Router } from "express";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import {
-  DEFAULT_SETTINGS,
   buildFirstRound,
   computeStandings,
   knockoutStages,
   pairKnockoutWinners,
   selectQualifiers,
-  systemSettingsSchema,
 } from "@stepup/shared";
 import type {
   GroupStandingGroup,
@@ -18,6 +16,7 @@ import type {
   StandingsMatchFact,
 } from "@stepup/shared";
 import { prisma } from "../../lib/prisma.js";
+import { loadSystemSettings, toStandingsMatchFact } from "../../lib/standings.js";
 import { fail, invalidInput, recordAudit } from "./shared.js";
 
 export const groupsRouter = Router();
@@ -108,14 +107,6 @@ const knockoutStageName = (stage: MatchStage): string => {
   }
 };
 
-async function loadSystemSettings() {
-  const rows = await prisma.systemSetting.findMany();
-  const stored: Record<string, unknown> = {};
-  for (const row of rows) stored[row.key] = row.value;
-  const parsed = systemSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...stored });
-  return parsed.success ? parsed.data : DEFAULT_SETTINGS;
-}
-
 interface KnockoutContext {
   tournament: {
     id: string;
@@ -196,12 +187,16 @@ async function loadKnockoutContext(tournamentId: string): Promise<KnockoutContex
       winnerTeamId: true,
       teamAId: true,
       teamBId: true,
+      draftData: true,
+      teamA: { select: { name: true } },
+      teamB: { select: { name: true } },
       innings: {
         select: {
           battingTeamId: true,
           runs: true,
           wickets: true,
           legalBalls: true,
+          ballsUnknown: true,
         },
       },
     },
@@ -214,15 +209,7 @@ async function loadKnockoutContext(tournamentId: string): Promise<KnockoutContex
 
     const facts: StandingsMatchFact[] = groupMatches
       .filter((match) => match.groupId === group.id)
-      .map((match) => ({
-        matchId: match.id,
-        status: match.status,
-        resultType: match.resultType,
-        winnerTeamId: match.winnerTeamId,
-        teamAId: match.teamAId,
-        teamBId: match.teamBId,
-        innings: match.innings,
-      }));
+      .map((match) => toStandingsMatchFact(match));
 
     const rows = computeStandings(
       facts,

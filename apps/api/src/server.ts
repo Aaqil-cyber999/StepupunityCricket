@@ -8,6 +8,10 @@ import helmet from "helmet";
 import { config } from "./config.js";
 import { authRouter } from "./routes/auth.js";
 import { adminRouter } from "./routes/admin.js";
+import { publicRouter } from "./routes/public.js";
+import { publicUploadsRouter } from "./routes/uploads.js";
+import { publicTournamentsRouter } from "./routes/tournaments.js";
+import { publicApplicationsRouter } from "./routes/applications.js";
 
 export function createApp() {
   const app = express();
@@ -30,11 +34,30 @@ export function createApp() {
   );
   app.use(express.json({ limit: "256kb" }));
 
+  // Locally stored photos (used when Supabase Storage is not configured).
+  app.use(
+    "/uploads",
+    express.static(config.uploadDir, {
+      dotfiles: "deny",
+      fallthrough: false,
+      index: false,
+      immutable: true,
+      maxAge: "365d",
+      setHeaders(res) {
+        res.setHeader("X-Content-Type-Options", "nosniff");
+      },
+    }),
+  );
+
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true });
   });
 
+  app.use("/api/v1", publicRouter);
   app.use("/api/v1/auth", authRouter);
+  app.use("/api/v1/uploads", publicUploadsRouter);
+  app.use("/api/v1/player-applications", publicApplicationsRouter);
+  app.use("/api/v1/tournaments", publicTournamentsRouter);
   app.use("/api/v1/admin", adminRouter);
 
   app.use("/api", (_req, res) => {

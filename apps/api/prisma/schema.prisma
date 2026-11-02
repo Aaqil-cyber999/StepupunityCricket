@@ -71,6 +71,12 @@ enum RegistrationStatus {
   WITHDRAWN
 }
 
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum MatchStage {
   LEAGUE
   ROUND_OF_16
@@ -214,6 +220,7 @@ model Player {
   mergedInto             Player?              @relation("PlayerMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
   mergedFrom             Player[]             @relation("PlayerMerge")
   registrations          PlayerRegistration[]
+  applications           PlayerApplication[]
   memberships            TeamMembership[]
   matchSelections        MatchPlayer[]
   battingEntries         BattingEntry[]       @relation("BattingEntryPlayer")
@@ -288,6 +295,39 @@ model PlayerRegistration {
   @@index([playerId])
   @@index([tournamentId, status])
   @@map("player_registrations")
+}
+
+// ---------------------------------------------------------------------------
+// Public player applications
+//
+// A public visitor can apply for a permanent player profile before any Player
+// row exists. Approved applications are converted into a Player and linked via
+// playerId so the application history stays attached to the real record.
+// ---------------------------------------------------------------------------
+
+model PlayerApplication {
+  id            String            @id @default(cuid())
+  fullName      String            @map("full_name") @db.VarChar(100)
+  displayName   String?           @map("display_name") @db.VarChar(80)
+  contactNumber String            @map("contact_number") @db.VarChar(30)
+  playingRole   PlayingRole       @map("playing_role")
+  photoUrl      String?           @map("photo_url") @db.VarChar(500)
+  bio           String?           @db.VarChar(2000)
+  status        ApplicationStatus @default(PENDING)
+  submittedAt   DateTime          @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  reviewedAt    DateTime?         @map("reviewed_at") @db.Timestamptz(3)
+  reviewedBy    String?           @map("reviewed_by") @db.VarChar(120)
+  reviewNotes   String?           @map("review_notes") @db.VarChar(500)
+  playerId      String?           @map("player_id")
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  player Player? @relation(fields: [playerId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([contactNumber])
+  @@index([playerId])
+  @@map("player_applications")
 }
 
 // ---------------------------------------------------------------------------

@@ -220,3 +220,32 @@ tournamentsRouter.get("/slug/:slug", async (req, res, next) => {
     next(error);
   }
 });
+
+/** DELETE /api/v1/admin/tournaments/:id */
+tournamentsRouter.delete("/:id", async (req, res, next) => {
+  try {
+    const tournament = await prisma.tournament.findUnique({
+      where: { id: req.params.id },
+      include: {
+        _count: { select: { teams: true, matches: true, registrations: true } },
+      },
+    });
+    if (!tournament) return fail(res, 404, "NOT_FOUND", "Tournament not found.");
+    if (tournament._count.teams > 0 || tournament._count.matches > 0 || tournament._count.registrations > 0) {
+      return fail(
+        res,
+        409,
+        "TOURNAMENT_IN_USE",
+        "This tournament has teams, matches or registrations and cannot be deleted.",
+      );
+    }
+
+    await prisma.tournament.delete({ where: { id: tournament.id } });
+    await recordAudit(req, "TOURNAMENT_DELETE", "Tournament", tournament.id, {
+      before: tournament,
+    });
+    return res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
