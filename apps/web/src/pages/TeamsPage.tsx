@@ -64,7 +64,7 @@ export function TeamsPage() {
         teams: teamsResponse.items ?? [],
       }
     },
-    { intervalMs: 60_000 },
+    { intervalMs: 15_000 },
   )
   const tournaments = data?.tournaments ?? []
   const teams = data?.teams ?? []

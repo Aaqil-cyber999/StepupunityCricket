@@ -152,7 +152,12 @@ async function buildNameResolver(
 
   const byName = new Map<string, string>();
   const playerNames = new Map<string, string>();
-  const membershipKeys = new Set<string>();
+  // The database enforces one *active* squad per player per tournament, keyed
+  // on (tournament_id, player_id) with `left_at IS NULL`. Tracking only the
+  // (teamId, playerId) pair is not enough: a scorecard name can resolve to a
+  // player who already plays for the other team in this same tournament, and
+  // inserting a second membership would abort the whole save.
+  const teamForActivePlayer = new Map<string, string>();
 
   for (const player of players) {
     const display = player.displayName?.trim() || "";
@@ -174,7 +179,7 @@ async function buildNameResolver(
 
   const teamForPlayer = new Map<string, string>();
   for (const membership of memberships) {
-    membershipKeys.add(`${membership.teamId}:${membership.playerId}`);
+    teamForActivePlayer.set(membership.playerId, membership.teamId);
     if (!teamForPlayer.has(membership.playerId)) {
       teamForPlayer.set(membership.playerId, membership.teamId);
     }
@@ -213,18 +218,28 @@ async function buildNameResolver(
         await tx.teamMembership.create({
           data: { teamId, tournamentId, playerId },
         });
-        membershipKeys.add(`${teamId}:${playerId}`);
+        teamForActivePlayer.set(playerId, teamId);
         teamForPlayer.set(playerId, teamId);
         return { id: playerId, name: clean };
       }
 
       const display = playerNames.get(playerId) ?? clean;
-      if (!membershipKeys.has(`${teamId}:${playerId}`)) {
-        // A scorecard name may already have a profile but not yet a squad row
-        // in this tournament. Add the membership so the player links publicly.
-        await tx.teamMembership.create({ data: { teamId, tournamentId, playerId } });
-        membershipKeys.add(`${teamId}:${playerId}`);
+      const activeTeam = teamForActivePlayer.get(playerId);
+      if (activeTeam === undefined) {
+        // No active squad row in this tournament yet. Upsert on the
+        // (teamId, playerId) unique pair so a previously left membership is
+        // revived instead of colliding with the old row.
+        await tx.teamMembership.upsert({
+          where: { teamId_playerId: { teamId, playerId } },
+          create: { teamId, tournamentId, playerId },
+          update: { leftAt: null },
+        });
+        teamForActivePlayer.set(playerId, teamId);
       }
+      // If the player already has an active squad elsewhere in this tournament,
+      // keep it. The career tables only need the player id; rewriting their
+      // squad here would violate the one-active-squad constraint and fail the
+      // entire live save.
       if (!teamForPlayer.has(playerId)) teamForPlayer.set(playerId, teamId);
       return { id: playerId, name: display };
     },

@@ -106,7 +106,7 @@ export function PlayerProfilePage() {
   const { data: player, error, loading, refresh } = usePolledResource<PublicPlayerProfile>(
     `player:${slug ?? "none"}`,
     () => apiFetch<PublicPlayerProfile>(`/players/${slug}`),
-    { intervalMs: 60_000, enabled: Boolean(slug) },
+    { intervalMs: 15_000, enabled: Boolean(slug) },
   )
 
   if (loading) {

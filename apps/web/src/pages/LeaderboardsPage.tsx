@@ -42,7 +42,7 @@ export function LeaderboardsPage() {
     batting: LeaderboardItem[]
     bowling: LeaderboardItem[]
     fielding: LeaderboardItem[]
-  }>("/leaderboards"), { intervalMs: 60_000 })
+  }>("/leaderboards"), { intervalMs: 15_000 })
 
   const batting = data?.batting ?? []
   const bowling = data?.bowling ?? []

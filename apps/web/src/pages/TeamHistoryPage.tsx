@@ -80,7 +80,7 @@ export function TeamHistoryPage() {
   const { data: team, error, loading, refresh } = usePolledResource<TeamDetail>(
     `team:${slug ?? "none"}`,
     () => apiFetch<TeamDetail>(`/teams/${slug}`),
-    { intervalMs: 60_000, enabled: Boolean(slug) },
+    { intervalMs: 15_000, enabled: Boolean(slug) },
   )
 
   if (loading) {

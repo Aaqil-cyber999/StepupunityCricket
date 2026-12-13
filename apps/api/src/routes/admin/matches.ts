@@ -322,6 +322,24 @@ matchesRouter.patch("/:id", async (req, res, next) => {
       await applyLiveScorecard(match.id, changes.draftData);
     } else if (clearsLiveDraft) {
       await clearScorecardFacts(match.id);
+    } else if (changes.status === "LIVE" && existing.draftData) {
+      // Opening the scoring wizard on a fixture that was scored before live
+      // facts existed re-materialises the saved draft into the fact tables, so
+      // player/team stats and leaderboards heal without waiting for a new ball.
+      // Only do this when the facts are actually missing, so the status patch
+      // can never overwrite a newer autosave.
+      const facts = await prisma.match.findUnique({
+        where: { id: match.id },
+        select: {
+          _count: { select: { battingEntries: true, bowlingEntries: true } },
+        },
+      });
+      if (
+        !facts ||
+        (facts._count.battingEntries === 0 && facts._count.bowlingEntries === 0)
+      ) {
+        await applyLiveScorecard(match.id, existing.draftData);
+      }
     } else if (
       existing.status === "COMPLETED" ||
       changes.status !== undefined ||

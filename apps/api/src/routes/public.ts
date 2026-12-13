@@ -422,7 +422,7 @@ function toPublicPlayer(
           ),
         )
       : 24,
-    bio: player.bio ?? `${name} is a registered player on the Step Up Unity platform.`,
+    bio: player.bio ?? `${name} is a registered player on the Step Up Unity X Power Warriors platform.`,
     photoUrl: player.photoUrl ?? undefined,
     isActive: player.isActive,
     stats: {
@@ -983,14 +983,17 @@ publicRouter.get("/leaderboards", async (_req, res, next) => {
         const dismissals = Math.max(innings - notOuts, 0);
         return {
           ...player,
+          innings,
           runs,
           matches: Number(cache?.matchesPlayed ?? 0),
           average: dismissals > 0 ? runs / dismissals : runs > 0 ? runs : null,
           strikeRate: balls > 0 ? (runs / balls) * 100 : null,
         };
       })
-      .filter((player) => player.runs > 0)
-      .sort((a, b) => b.runs - a.runs)
+      // A batter who has faced a ball belongs on the board even before scoring
+      // a run; filtering on runs alone would leave the board empty after a dot.
+      .filter((player) => player.innings > 0)
+      .sort((a, b) => b.runs - a.runs || b.matches - a.matches)
       .slice(0, 5)
       .map((player) => ({
         name: playerName(player),
@@ -1010,14 +1013,17 @@ publicRouter.get("/leaderboards", async (_req, res, next) => {
         const balls = Number(cache?.bowlingBalls ?? 0);
         return {
           ...player,
+          innings: Number(cache?.bowlingInnings ?? 0),
           wickets,
           matches: Number(cache?.matchesPlayed ?? 0),
           average: wickets > 0 ? conceded / wickets : null,
           economy: balls > 0 ? (conceded / balls) * 6 : null,
         };
       })
-      .filter((player) => player.wickets > 0)
-      .sort((a, b) => b.wickets - a.wickets)
+      // Same rule for bowlers: one ball bowled is enough to appear, even with
+      // no wicket yet.
+      .filter((player) => player.innings > 0)
+      .sort((a, b) => b.wickets - a.wickets || b.matches - a.matches)
       .slice(0, 5)
       .map((player) => ({
         name: playerName(player),

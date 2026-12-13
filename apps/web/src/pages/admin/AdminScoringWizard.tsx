@@ -27,6 +27,7 @@ import {
   createDraft,
   createInnings,
   deriveResult,
+  draftFromScorecard,
   emptyFixture,
   getFixture,
   inningsTotals,
@@ -302,6 +303,11 @@ export function AdminScoringWizard() {
           teamB: { id: string; name: string }
           venue: string | null
           scheduledAt: string | null
+          oversPerInnings: number
+          playersPerSide: number
+          tossWonByTeamId: string | null
+          tossDecision: "BAT" | "BOWL" | null
+          draftData?: unknown
         }>(`/admin/matches/${id}`)
 
         if (!active || !response) return
@@ -335,7 +341,18 @@ export function AdminScoringWizard() {
           setLiveRosters([squads.teamA, squads.teamB])
           setRostersReady(true)
           if (!loadDraft(response.id) && !loadCompleted(response.id)) {
-            setDraft(createDraft(nextFixture))
+            // localStorage is per-device, so fall back to the scorecard the
+            // server already stored for this match before starting a blank one.
+            const serverDraft = draftFromScorecard(nextFixture, response.draftData, {
+              oversLimit: response.oversPerInnings,
+              playersPerSide: response.playersPerSide,
+              tossWinner:
+                response.tossWonByTeamId === response.teamB.id
+                  ? nextFixture.teamB
+                  : nextFixture.teamA,
+              tossDecision: response.tossDecision === "BOWL" ? "BOWL" : "BAT",
+            })
+            setDraft(serverDraft ?? createDraft(nextFixture))
           }
         } catch (error) {
           console.warn("Failed to load match squads.", error)
@@ -392,12 +409,17 @@ export function AdminScoringWizard() {
   const firstRender = useRef(true)
 
   // Switching fixture in the picker is a route change; load that fixture's draft.
+  // Keep a draft that was just hydrated from the API for the same fixture.
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false
       return
     }
-    setDraft(loadDraft(fixture.id) ?? createDraft(fixture))
+    setDraft((current) =>
+      current.setup.fixtureId === fixture.id
+        ? current
+        : loadDraft(fixture.id) ?? createDraft(fixture),
+    )
     setCompleted(loadCompleted(fixture.id))
     setStep(0)
     setShowIssues(false)
@@ -488,7 +510,7 @@ export function AdminScoringWizard() {
         liveTimerRef.current = null
       }
     }
-  }, [draft, fixture, id, completed, matchStatus, flushLiveDraft])
+  }, [draft, fixture, id, completed, matchStatus, rostersReady, flushLiveDraft])
 
   const [firstTeam, secondTeam] = battingTeams(fixture, draft.setup)
   const targetForSecondInnings =

@@ -64,7 +64,7 @@ export function PlayersPage() {
   const { data, error, loading, refresh } = usePolledResource<{ items: PublicPlayer[] }>(
     "players:list",
     () => apiFetch<{ items: PublicPlayer[] }>("/players"),
-    { intervalMs: 60_000 },
+    { intervalMs: 15_000 },
   )
   const playerList = data?.items ?? []
 

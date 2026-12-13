@@ -287,6 +287,133 @@ export function createDraft(fixture: Fixture, overrides: Partial<MatchSetup> = {
   }
 }
 
+type ServerScorecard = {
+  innings?: Array<{
+    team?: unknown
+    runs?: unknown
+    wickets?: unknown
+    overs?: unknown
+    batting?: Array<Record<string, unknown>>
+    bowling?: Array<Record<string, unknown>>
+  }>
+  playerOfMatch?: unknown
+  tossWinner?: unknown
+  tossDecision?: unknown
+}
+
+function normalizeDismissal(value: unknown): DismissalKind {
+  const key = String(value ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_")
+  return (dismissalOptions as string[]).includes(key) ? (key as DismissalKind) : "NOT_OUT"
+}
+
+function serverName(value: unknown): string {
+  const name = typeof value === "string" ? value.trim() : ""
+  return name && name.toLowerCase() !== "unnamed" ? name : ""
+}
+
+/**
+ * Rebuild the editor draft from the scorecard the API stores on the match.
+ * localStorage is the fast path for the scorer's own device, but the server
+ * copy is what another device (or a cleared browser) must fall back to.
+ * Returns null when the match has no innings to restore.
+ */
+export function draftFromScorecard(
+  fixture: Fixture,
+  raw: unknown,
+  overrides: Partial<Pick<MatchSetup, "oversLimit" | "playersPerSide" | "tossWinner" | "tossDecision">> = {},
+): Draft | null {
+  if (!raw || typeof raw !== "object") return null
+  const data = raw as ServerScorecard
+  const serverInnings = Array.isArray(data.innings) ? data.innings.slice(0, 2) : []
+  if (serverInnings.length === 0) return null
+
+  const serverTossWinner =
+    data.tossWinner === fixture.teamA || data.tossWinner === fixture.teamB
+      ? data.tossWinner
+      : null
+  const setup: MatchSetup = {
+    fixtureId: fixture.id,
+    oversLimit: overrides.oversLimit ?? 20,
+    playersPerSide: overrides.playersPerSide ?? 11,
+    tossWinner: serverTossWinner ?? overrides.tossWinner ?? fixture.teamA,
+    tossDecision:
+      data.tossDecision === "BOWL"
+        ? "BOWL"
+        : data.tossDecision === "BAT"
+          ? "BAT"
+          : overrides.tossDecision ?? "BAT",
+  }
+
+  // The innings array order is authoritative. If the stored toss fields are
+  // missing, align the setup so the editor does not swap the two innings on the
+  // next autosave.
+  const serverFirstTeam = serverInnings[0]?.team
+  if (
+    (serverFirstTeam === fixture.teamA || serverFirstTeam === fixture.teamB) &&
+    battingTeams(fixture, setup)[0] !== serverFirstTeam
+  ) {
+    setup.tossWinner = serverFirstTeam
+    setup.tossDecision = "BAT"
+  }
+
+  const [firstTeam, secondTeam] = battingTeams(fixture, setup)
+  const battingTeamsInOrder = [firstTeam, secondTeam]
+
+  const innings = battingTeamsInOrder.map((battingTeam, index) => {
+    const serverInning = serverInnings[index]
+    const bowlingTeam = otherTeam(fixture, battingTeam)
+    if (!serverInning) return createInnings(battingTeam, bowlingTeam)
+
+    const batting = (serverInning.batting ?? []).map((row) => {
+      const entry = createBattingEntry(serverName(row.name))
+      entry.runs = Math.max(0, Number(row.runs) || 0)
+      entry.balls = Math.max(0, Number(row.balls) || 0)
+      entry.fours = Math.max(0, Number(row.fours) || 0)
+      entry.sixes = Math.max(0, Number(row.sixes) || 0)
+      entry.dismissal = normalizeDismissal(row.dismissal)
+      entry.bowler = typeof row.bowler === "string" ? row.bowler : ""
+      entry.fielder = typeof row.fielder === "string" ? row.fielder : ""
+      return entry
+    })
+
+    const bowling = (serverInning.bowling ?? []).map((row) => {
+      const entry = createBowlingEntry(serverName(row.name))
+      entry.overs =
+        typeof row.overs === "string" ? row.overs : ballsToOvers(Number(row.overs) || 0)
+      entry.maidens = Math.max(0, Number(row.maidens) || 0)
+      entry.runs = Math.max(0, Number(row.runs) || 0)
+      entry.wickets = Math.max(0, Number(row.wickets) || 0)
+      return entry
+    })
+
+    // The server payload keeps team totals but not an extras breakdown. Put any
+    // difference into wides so reopening the draft preserves the team total
+    // instead of silently losing extras.
+    const extras = emptyExtras()
+    const battingRuns = batting.reduce((sum, entry) => sum + entry.runs, 0)
+    const serverRuns = Math.max(0, Number(serverInning.runs) || 0)
+    if (serverRuns > battingRuns) extras.wides = serverRuns - battingRuns
+
+    const fallback = createInnings(battingTeam, bowlingTeam)
+    return {
+      batting: batting.length > 0 ? batting : fallback.batting,
+      bowling: bowling.length > 0 ? bowling : fallback.bowling,
+      extras,
+    }
+  }) as [Innings, Innings]
+
+  return {
+    setup,
+    innings,
+    playerOfMatch: typeof data.playerOfMatch === "string" ? data.playerOfMatch : "",
+    updatedAt: new Date().toISOString(),
+    status: "DRAFT",
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Maths
 // ---------------------------------------------------------------------------
