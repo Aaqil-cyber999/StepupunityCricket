@@ -95,7 +95,9 @@ export function AdminLoginPage() {
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
             <Trophy className="h-5 w-5 text-primary" />
           </div>
-          <span className="text-sm font-semibold">Step Up Unity</span>
+          <span className="text-sm font-semibold">
+            Step Up Unity <span className="text-primary">X Power Warriors</span>
+          </span>
         </Link>
         <Button variant="ghost" size="sm" asChild>
           <Link to="/">

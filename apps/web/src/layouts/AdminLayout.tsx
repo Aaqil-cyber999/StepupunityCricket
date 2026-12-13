@@ -57,7 +57,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold leading-none">
-              Step Up Unity
+              Step Up Unity <span className="text-primary">X Power Warriors</span>
             </div>
             <div className="mt-1 flex items-center gap-1.5 text-[11px] leading-none text-muted-foreground">
               <ShieldCheck className="h-3 w-3 text-primary" />

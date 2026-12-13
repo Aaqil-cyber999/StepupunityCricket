@@ -20,8 +20,8 @@ export function SiteHeader() {
               </div>
               <div className="hidden flex-col sm:flex">
                 <span className="text-sm font-semibold leading-none">Step Up Unity</span>
-                <span className="text-xs text-muted-foreground leading-none mt-1">
-                  Cricket Tournament Platform
+                <span className="mt-1 text-xs font-semibold leading-none text-primary">
+                  X Power Warriors
                 </span>
               </div>
             </Link>
