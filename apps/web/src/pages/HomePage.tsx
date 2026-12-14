@@ -105,37 +105,39 @@ export function HomePage() {
               Live Cricket Tournament Platform
             </Badge>
             <h1 className="mb-6 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
-              <span className="brand-name-hover px-4 py-2 font-extrabold">
-                <span aria-hidden="true" className="brand-glow" />
-                <span
-                  className="brand-word text-green-800 dark:text-green-600"
-                  style={{ ["--word-delay" as string]: "0ms" }}
-                >
-                  Step
-                </span>
-                <span
-                  className="brand-word text-green-800 dark:text-green-600"
-                  style={{ ["--word-delay" as string]: "55ms" }}
-                >
-                  Up
-                </span>
-                <span
-                  className="brand-word text-black dark:text-white"
-                  style={{ ["--word-delay" as string]: "110ms" }}
-                >
-                  Unity
-                </span>
-                <span
-                  className="brand-word text-primary"
-                  style={{ ["--word-delay" as string]: "165ms" }}
-                >
-                  Sports
-                </span>
-                <span aria-hidden="true" className="brand-underline" />
+              <span className="inline-flex flex-wrap items-baseline justify-center px-4 py-2 font-extrabold">
+                {"Step Up".split("").map((char, index) => (
+                  <span
+                    key={`su-${index}`}
+                    className={
+                      char === " "
+                        ? "w-[0.26em]"
+                        : "brand-letter text-green-800 dark:text-green-600"
+                    }
+                  >
+                    {char === " " ? "\u00A0" : char}
+                  </span>
+                ))}
+                <span className="w-[0.26em]">{"\u00A0"}</span>
+                {"Unity".split("").map((char, index) => (
+                  <span
+                    key={`un-${index}`}
+                    className="brand-letter text-black dark:text-white"
+                  >
+                    {char}
+                  </span>
+                ))}
               </span>
               <br />
-              <span className="mt-2 inline-block text-3xl sm:text-4xl md:text-5xl lg:text-6xl">
-                Cricket Tournament Platform
+              <span className="mt-1 inline-flex items-baseline justify-center text-3xl font-extrabold sm:text-4xl md:text-5xl lg:text-6xl">
+                {"Sports".split("").map((char, index) => (
+                  <span
+                    key={`sp-${index}`}
+                    className="brand-letter text-primary"
+                  >
+                    {char}
+                  </span>
+                ))}
               </span>
             </h1>
             <p className="mb-10 text-lg text-muted-foreground sm:text-xl">
