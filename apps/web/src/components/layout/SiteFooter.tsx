@@ -1,5 +1,6 @@
 import { Trophy } from "lucide-react"
 import { Link } from "react-router-dom"
+import { IS_STATIC_DEMO } from "@/lib/env"
 
 export function SiteFooter() {
   return (
@@ -33,7 +34,9 @@ export function SiteFooter() {
             <h3 className="mb-3 text-sm font-semibold">Resources</h3>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li><Link to="/players" className="hover:text-primary transition-colors">Players</Link></li>
-              <li><Link to="/admin/login" className="hover:text-primary transition-colors">Admin Portal</Link></li>
+              {!IS_STATIC_DEMO && (
+                <li><Link to="/admin/login" className="hover:text-primary transition-colors">Admin Portal</Link></li>
+              )}
             </ul>
           </div>
         </div>

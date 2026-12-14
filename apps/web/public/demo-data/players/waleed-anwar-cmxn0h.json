@@ -1,0 +1,61 @@
+{
+  "id": "cmxn0hri0008ak4rcy2ypddk5",
+  "playerId": "CMXN0HRI",
+  "slug": "waleed-anwar-cmxn0h",
+  "name": "Waleed Anwar",
+  "displayName": "Waleed Anwar",
+  "team": "Sky Blazers",
+  "teamShort": "SB",
+  "teamColor": "#3b82f6",
+  "role": "ALL_ROUNDER",
+  "battingStyle": "RIGHT_HAND",
+  "bowlingStyle": "RIGHT_ARM_MEDIUM",
+  "age": 24,
+  "bio": "Waleed Anwar is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 1,
+    "innings": 1,
+    "runs": 4,
+    "highScore": "4",
+    "average": 4,
+    "strikeRate": 133.33333333333331,
+    "fifties": 0,
+    "hundreds": 0,
+    "fours": 0,
+    "sixes": 0,
+    "bowlingInnings": 1,
+    "overs": "4.0",
+    "runsConceded": 38,
+    "wickets": 0,
+    "bestFigures": "-",
+    "bowlingAverage": null,
+    "economy": 9.5,
+    "bowlingStrikeRate": null,
+    "catches": 0,
+    "stumpings": 0,
+    "runOuts": 0,
+    "playerOfMatch": 0
+  },
+  "recent": [
+    {
+      "date": "2026-12-12",
+      "opponent": "Thunder Kings",
+      "batting": "4 (3)",
+      "bowling": "0/38 (4.0)",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Sky Blazers",
+      "matches": 1,
+      "runs": 4,
+      "wickets": 0,
+      "season": "2026"
+    }
+  ]
+}

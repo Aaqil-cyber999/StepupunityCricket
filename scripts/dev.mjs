@@ -13,6 +13,7 @@
 
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { createConnection } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -108,8 +109,19 @@ async function ensureDatabase() {
   }
 
   const { default: EmbeddedPostgres } = await import("embedded-postgres");
-  const databaseDir = resolve(repoRoot, ".local/postgres");
-  mkdirSync(resolve(repoRoot, ".local"), { recursive: true });
+  // Keep the cluster outside OneDrive. Cloud-synced folders suspend file
+  // handles and make PostgreSQL startup extremely slow (or hang outright).
+  // Override with LOCAL_DB_DIR if you want a different location.
+  const databaseDir = process.env.LOCAL_DB_DIR
+    ? resolve(repoRoot, process.env.LOCAL_DB_DIR)
+    : process.platform === "win32"
+      ? resolve(
+          process.env.LOCALAPPDATA ?? resolve(homedir(), "AppData", "Local"),
+          "stepup-unity",
+          "postgres",
+        )
+      : resolve(homedir(), ".local", "share", "stepup-unity", "postgres");
+  mkdirSync(databaseDir, { recursive: true });
 
   console.log(`[dev] starting local PostgreSQL on localhost:${LOCAL_DB_PORT}...`);
   postgres = new EmbeddedPostgres({

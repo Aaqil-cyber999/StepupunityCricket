@@ -128,6 +128,14 @@ export function HomePage() {
                 <Link to="/matches">View Matches</Link>
               </Button>
             </div>
+            <div className="mt-4 flex justify-center">
+              <Button size="lg" variant="secondary" asChild>
+                <Link to="/leaderboards">
+                  <BarChart3 className="mr-2 h-4 w-4" />
+                  View Leaderboards
+                </Link>
+              </Button>
+            </div>
 
             {loading ? (
               <div className="mx-auto mt-10 max-w-3xl text-left">

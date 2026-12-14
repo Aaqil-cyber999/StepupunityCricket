@@ -1,0 +1,61 @@
+{
+  "id": "cmxn0hoje0004k4rcf0m7ct9j",
+  "playerId": "CMXN0HOJ",
+  "slug": "imran-shah-cmxn0h",
+  "name": "Imran Shah",
+  "displayName": "Imran Shah",
+  "team": "Thunder Kings",
+  "teamShort": "TK",
+  "teamColor": "#22c55e",
+  "role": "WICKET_KEEPER",
+  "battingStyle": "RIGHT_HAND",
+  "bowlingStyle": "NONE",
+  "age": 24,
+  "bio": "Imran Shah is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 1,
+    "innings": 1,
+    "runs": 21,
+    "highScore": "21",
+    "average": 21,
+    "strikeRate": 131.25,
+    "fifties": 0,
+    "hundreds": 0,
+    "fours": 2,
+    "sixes": 0,
+    "bowlingInnings": 1,
+    "overs": "4.0",
+    "runsConceded": 32,
+    "wickets": 1,
+    "bestFigures": "1/32",
+    "bowlingAverage": 32,
+    "economy": 8,
+    "bowlingStrikeRate": 24,
+    "catches": 0,
+    "stumpings": 1,
+    "runOuts": 0,
+    "playerOfMatch": 0
+  },
+  "recent": [
+    {
+      "date": "2026-12-12",
+      "opponent": "Sky Blazers",
+      "batting": "21 (16)",
+      "bowling": "1/32 (4.0)",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Thunder Kings",
+      "matches": 1,
+      "runs": 21,
+      "wickets": 1,
+      "season": "2026"
+    }
+  ]
+}

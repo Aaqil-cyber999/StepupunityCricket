@@ -9,6 +9,7 @@
 import { PrismaClient } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
 import { DEFAULT_SETTINGS } from "@stepup/shared";
+import { applyLiveScorecard, applyScorecard } from "../src/lib/scorecard.js";
 import "../src/loadEnv.js";
 
 const prisma = new PrismaClient();
@@ -37,6 +38,101 @@ const playerSeeds = [
   { firstName: "Tariq", lastName: "Wali", playingRole: "BATTER", battingStyle: "RIGHT_HAND", bowlingStyle: "RIGHT_ARM_OFF_BREAK" },
   { firstName: "Bilal", lastName: "Aziz", playingRole: "ALL_ROUNDER", battingStyle: "LEFT_HAND", bowlingStyle: "LEFT_ARM_MEDIUM" },
 ] as const;
+
+// A full demo scorecard so the seeded leaderboards, player profiles, team
+// history and tournament standings are populated on a fresh database.
+const completedDraft = {
+  playerOfMatch: "Aaqil Hussain",
+  tossWinner: "Thunder Kings",
+  tossDecision: "BAT",
+  innings: [
+    {
+      team: "Thunder Kings",
+      runs: 176,
+      wickets: 7,
+      overs: 20,
+      batting: [
+        { name: "Aaqil Hussain", dismissal: "CAUGHT", runs: 78, balls: 45, fours: 8, sixes: 4, bowler: "Rayan Mansoor", fielder: "Junaid Ali" },
+        { name: "Sameer Khan", dismissal: "BOWLED", runs: 52, balls: 32, fours: 5, sixes: 2, bowler: "Nabil Farooq" },
+        { name: "Imran Shah", dismissal: "STUMPED", runs: 21, balls: 16, fours: 2, sixes: 0, bowler: "Rayan Mansoor", fielder: "Haris Iqbal" },
+        { name: "Adil Rahman", dismissal: "RUN_OUT", runs: 12, balls: 9, fours: 1, sixes: 0, fielder: "Nabil Farooq" },
+        { name: "Usman Tariq", dismissal: "NOT_OUT", runs: 8, balls: 8, fours: 1, sixes: 0 },
+        { name: "Hamza Sheikh", dismissal: "LBW", runs: 3, balls: 5, fours: 0, sixes: 0, bowler: "Rayan Mansoor" },
+        { name: "Faisal Mahmood", dismissal: "CAUGHT", runs: 2, balls: 3, fours: 0, sixes: 0, bowler: "Nabil Farooq", fielder: "Haris Iqbal" },
+        { name: "Bilal Aslam", dismissal: "BOWLED", runs: 0, balls: 1, fours: 0, sixes: 0, bowler: "Nabil Farooq" },
+        { name: "Zeeshan Akram", dismissal: "NOT_OUT", runs: 0, balls: 1, fours: 0, sixes: 0 },
+        { name: "Danish Latif", dismissal: "DID_NOT_BAT", runs: 0, balls: 0, fours: 0, sixes: 0 },
+        { name: "Tariq Jameel", dismissal: "DID_NOT_BAT", runs: 0, balls: 0, fours: 0, sixes: 0 },
+      ],
+      bowling: [
+        { name: "Rayan Mansoor", overs: 4, maidens: 0, runs: 30, wickets: 3 },
+        { name: "Nabil Farooq", overs: 4, maidens: 0, runs: 34, wickets: 3 },
+        { name: "Haris Iqbal", overs: 4, maidens: 0, runs: 38, wickets: 1 },
+        { name: "Junaid Ali", overs: 4, maidens: 0, runs: 36, wickets: 0 },
+        { name: "Waleed Anwar", overs: 4, maidens: 0, runs: 38, wickets: 0 },
+      ],
+    },
+    {
+      team: "Sky Blazers",
+      runs: 162,
+      wickets: 10,
+      overs: 19.4,
+      batting: [
+        { name: "Junaid Ali", dismissal: "CAUGHT", runs: 64, balls: 40, fours: 6, sixes: 3, bowler: "Adil Rahman", fielder: "Aaqil Hussain" },
+        { name: "Haris Iqbal", dismissal: "BOWLED", runs: 38, balls: 28, fours: 3, sixes: 1, bowler: "Adil Rahman" },
+        { name: "Nabil Farooq", dismissal: "LBW", runs: 25, balls: 20, fours: 2, sixes: 1, bowler: "Sameer Khan" },
+        { name: "Rayan Mansoor", dismissal: "CAUGHT", runs: 12, balls: 10, fours: 1, sixes: 0, bowler: "Imran Shah", fielder: "Sameer Khan" },
+        { name: "Daniyal Sattar", dismissal: "RUN_OUT", runs: 11, balls: 8, fours: 1, sixes: 0, fielder: "Aaqil Hussain" },
+        { name: "Sahil Yousuf", dismissal: "STUMPED", runs: 6, balls: 5, fours: 0, sixes: 0, bowler: "Sameer Khan", fielder: "Imran Shah" },
+        { name: "Waleed Anwar", dismissal: "BOWLED", runs: 4, balls: 3, fours: 0, sixes: 0, bowler: "Adil Rahman" },
+        { name: "Nadeem Saqib", dismissal: "CAUGHT", runs: 2, balls: 2, fours: 0, sixes: 0, bowler: "Sameer Khan", fielder: "Aaqil Hussain" },
+        { name: "Kashif Raza", dismissal: "LBW", runs: 0, balls: 1, fours: 0, sixes: 0, bowler: "Adil Rahman" },
+        { name: "Rizwan Bashir", dismissal: "BOWLED", runs: 0, balls: 1, fours: 0, sixes: 0, bowler: "Sameer Khan" },
+        { name: "Fahad Qureshi", dismissal: "NOT_OUT", runs: 0, balls: 0, fours: 0, sixes: 0 },
+      ],
+      bowling: [
+        { name: "Adil Rahman", overs: 4, maidens: 0, runs: 28, wickets: 4 },
+        { name: "Sameer Khan", overs: 4, maidens: 0, runs: 30, wickets: 3 },
+        { name: "Imran Shah", overs: 4, maidens: 0, runs: 32, wickets: 1 },
+        { name: "Aaqil Hussain", overs: 4, maidens: 0, runs: 36, wickets: 1 },
+        { name: "Usman Tariq", overs: 3.4, maidens: 0, runs: 36, wickets: 1 },
+      ],
+    },
+  ],
+};
+
+const liveDraft = {
+  innings: [
+    {
+      team: "Thunder Kings",
+      runs: 148,
+      wickets: 4,
+      overs: "18.3",
+      batting: [
+        { name: "Aaqil Hussain", dismissal: "NOT_OUT", runs: 62, balls: 37, fours: 6, sixes: 3 },
+        { name: "Sameer Khan", dismissal: "CAUGHT", runs: 28, balls: 21, fours: 4, sixes: 1, bowler: "Nabil Farooq", fielder: "Junaid Ali" },
+      ],
+      bowling: [
+        { name: "Junaid Ali", overs: "4.0", maidens: 0, runs: 30, wickets: 1 },
+        { name: "Nabil Farooq", overs: "4.0", maidens: 0, runs: 29, wickets: 2 },
+      ],
+    },
+    {
+      team: "Sky Blazers",
+      runs: 136,
+      wickets: 8,
+      overs: "20.0",
+      batting: [
+        { name: "Junaid Ali", dismissal: "CAUGHT", runs: 41, balls: 25, fours: 5, sixes: 2, bowler: "Adil Rahman", fielder: "Aaqil Hussain" },
+        { name: "Haris Iqbal", dismissal: "BOWLED", runs: 33, balls: 19, fours: 2, sixes: 2, bowler: "Sameer Khan" },
+      ],
+      bowling: [
+        { name: "Adil Rahman", overs: "4.0", maidens: 0, runs: 26, wickets: 2 },
+        { name: "Sameer Khan", overs: "4.0", maidens: 0, runs: 22, wickets: 2 },
+      ],
+    },
+  ],
+};
 
 function toTitleCase(value: string) {
   return value.toLowerCase().replace(/(^|\s)([a-z])/g, (_match, prefix, letter) => `${prefix}${letter.toUpperCase()}`);
@@ -300,12 +396,15 @@ async function ensureMatch(match: {
   draftData?: Record<string, unknown> | null;
   playerOfMatchId?: string | null;
 }) {
+  // Match on the stable fixture identity rather than the relative demo date.
+  // Otherwise every seed run creates a duplicate fixture.
   const existing = await prisma.match.findFirst({
     where: {
       tournamentId: match.tournamentId,
       teamAId: match.teamAId,
       teamBId: match.teamBId,
-      scheduledAt: match.scheduledAt,
+      stage: match.stage ?? "LEAGUE",
+      round: match.round ?? null,
     },
   });
 
@@ -317,6 +416,7 @@ async function ensureMatch(match: {
           status: match.status,
           stage: match.stage ?? existing.stage,
           round: match.round ?? existing.round,
+          scheduledAt: match.scheduledAt,
           venue: match.venue ?? existing.venue,
           oversPerInnings: match.oversPerInnings ?? existing.oversPerInnings,
           playersPerSide: match.playersPerSide ?? existing.playersPerSide,
@@ -389,7 +489,12 @@ async function ensureInnings(matchId: string, inningsNumber: number, battingTeam
 }
 
 async function seedDemoData() {
-  const players = await Promise.all(playerSeeds.map((player) => ensurePlayer(player)));
+  // Keep this sequential: the bundled local PostgreSQL can abort a burst of
+  // simultaneous first connections on Windows, which masks the real error.
+  const players = [];
+  for (const player of playerSeeds) {
+    players.push(await ensurePlayer(player));
+  }
 
   const tournamentOne = await ensureTournament({
     name: "Step Up Premier League",
@@ -460,39 +565,7 @@ async function seedDemoData() {
     venue: "Harbour Grounds",
     oversPerInnings: 20,
     playersPerSide: 11,
-    draftData: {
-      innings: [
-        {
-          team: "Thunder Kings",
-          runs: 148,
-          wickets: 4,
-          overs: "18.3",
-          batting: [
-            { name: "Aaqil Hussain", dismissal: "NOT_OUT", runs: 62, balls: 37, fours: 6, sixes: 3, strikeRate: 167.6 },
-            { name: "Sameer Khan", dismissal: "CAUGHT", runs: 28, balls: 21, fours: 4, sixes: 1, strikeRate: 133.3 },
-          ],
-          bowling: [
-            { name: "Junaid Ali", overs: "4.0", maidens: 0, runs: 30, wickets: 1, economy: 7.5 },
-            { name: "Nabil Farooq", overs: "4.0", maidens: 0, runs: 29, wickets: 2, economy: 7.25 },
-          ],
-        },
-        {
-          team: "Sky Blazers",
-          runs: 136,
-          wickets: 8,
-          overs: "20.0",
-          batting: [
-            { name: "Imran Shah", dismissal: "CAUGHT", runs: 41, balls: 25, fours: 5, sixes: 2, strikeRate: 164.0 },
-            { name: "Rayan Mansoor", dismissal: "BOWLED", runs: 33, balls: 19, fours: 2, sixes: 2, strikeRate: 173.7 },
-          ],
-          bowling: [
-            { name: "Adil Rahman", overs: "4.0", maidens: 0, runs: 26, wickets: 2, economy: 6.5 },
-            { name: "Abbas Qureshi", overs: "4.0", maidens: 0, runs: 22, wickets: 2, economy: 5.5 },
-          ],
-        },
-      ],
-    },
-    playerOfMatchId: players[0]?.id ?? null,
+    draftData: liveDraft,
   });
 
   const completedMatch = await ensureMatch({
@@ -514,13 +587,7 @@ async function seedDemoData() {
     resultNote: "Thunder Kings defended a strong total in a tense chase.",
     tossWonByTeamId: teamOne.id,
     tossDecision: "BAT",
-    draftData: {
-      innings: [
-        { team: "Thunder Kings", runs: 176, wickets: 7, overs: "20.0", batting: [], bowling: [] },
-        { team: "Sky Blazers", runs: 162, wickets: 10, overs: "19.4", batting: [], bowling: [] },
-      ],
-    },
-    playerOfMatchId: players[1]?.id ?? null,
+    draftData: completedDraft,
   });
 
   for (const player of tournamentOnePlayers) {
@@ -537,6 +604,12 @@ async function seedDemoData() {
   await ensureInnings(liveMatch.id, 2, teamTwo.id, teamOne.id, 136, 8, 120);
   await ensureInnings(completedMatch.id, 1, teamOne.id, teamTwo.id, 176, 7, 120);
   await ensureInnings(completedMatch.id, 2, teamTwo.id, teamOne.id, 162, 10, 118);
+
+  // Materialise the same fact rows the scoring wizard writes. This keeps a
+  // fresh seed consistent with the public pages: leaderboards, player careers
+  // and team records all come from these scorecards.
+  await applyLiveScorecard(liveMatch.id, liveDraft);
+  await applyScorecard(completedMatch.id, completedDraft);
 
   const scheduledFixture = await ensureMatch({
     tournamentId: tournamentTwo.id,

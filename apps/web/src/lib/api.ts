@@ -6,21 +6,15 @@
 // means the httpOnly session cookie is sent without cross-site cookie rules.
 // ---------------------------------------------------------------------------
 
+import { ApiError } from "./apiError";
+import { demoFetch } from "./demo";
+import { IS_STATIC_DEMO } from "./env";
+
+export { ApiError } from "./apiError";
+
 const API_BASE = import.meta.env.DEV
   ? "/api/v1"
   : (import.meta.env.VITE_API_BASE_URL || "/api/v1");
-
-export class ApiError extends Error {
-  readonly status: number;
-  readonly code: string;
-
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
-  }
-}
 
 let csrfToken: string | null = null;
 
@@ -59,6 +53,11 @@ export async function apiFetch<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const method = (options.method ?? (options.body ? "POST" : "GET")).toUpperCase();
+
+  if (IS_STATIC_DEMO) {
+    return demoFetch<T>(path, method);
+  }
+
   const headers = new Headers(options.headers);
 
   if (options.body !== undefined && !headers.has("Content-Type")) {

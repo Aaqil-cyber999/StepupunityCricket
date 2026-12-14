@@ -1,0 +1,152 @@
+{
+  "id": "cmxn0hokj000mk4rckse2rtu7",
+  "slug": "sky-blazers",
+  "name": "Sky Blazers",
+  "short": "SB",
+  "color": "#3b82f6",
+  "founded": 2024,
+  "homeGround": "Harbour Grounds",
+  "captain": "TBC",
+  "coach": "Head Coach",
+  "about": "Sky Blazers is a registered team for Step Up Premier League.",
+  "tournaments": 1,
+  "squadSize": 11,
+  "stats": {
+    "position": 2,
+    "played": 2,
+    "won": 0,
+    "lost": 1,
+    "tied": 0,
+    "noResult": 0,
+    "points": 0,
+    "nrr": "-0.97",
+    "titles": 0
+  },
+  "honors": [],
+  "tournamentId": "cmxn0hok9000hk4rcianzo739",
+  "tournamentSlug": "step-up-premier-league",
+  "tournamentName": "Step Up Premier League",
+  "squad": [
+    {
+      "id": "cmxn0hojh0005k4rcg9brqw79",
+      "name": "Junaid Ali",
+      "role": "BATTER",
+      "stats": {
+        "runs": 105,
+        "wickets": 1
+      }
+    },
+    {
+      "id": "cmxn0hojk0006k4rcqmy016sx",
+      "name": "Nabil Farooq",
+      "role": "ALL_ROUNDER",
+      "stats": {
+        "runs": 25,
+        "wickets": 5
+      }
+    },
+    {
+      "id": "cmxn0hojm0007k4rc3d6stuer",
+      "name": "Rayan Mansoor",
+      "role": "BOWLER",
+      "stats": {
+        "runs": 12,
+        "wickets": 3
+      }
+    },
+    {
+      "id": "cmxn0hojp0008k4rc20q2vc2a",
+      "name": "Haris Iqbal",
+      "role": "BATTER",
+      "stats": {
+        "runs": 71,
+        "wickets": 1
+      }
+    },
+    {
+      "id": "cmxn0hri0008ak4rcy2ypddk5",
+      "name": "Waleed Anwar",
+      "role": "ALL_ROUNDER",
+      "stats": {
+        "runs": 4,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hrj3008zk4rcisa3d2p4",
+      "name": "Daniyal Sattar",
+      "role": "BATTER",
+      "stats": {
+        "runs": 11,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hrjd0096k4rc2iaamvik",
+      "name": "Sahil Yousuf",
+      "role": "BATTER",
+      "stats": {
+        "runs": 6,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hrjs009hk4rc7crrxu8m",
+      "name": "Nadeem Saqib",
+      "role": "BATTER",
+      "stats": {
+        "runs": 2,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hrk2009ok4rciz03vf24",
+      "name": "Kashif Raza",
+      "role": "BATTER",
+      "stats": {
+        "runs": 0,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hrkb009vk4rcou6470yb",
+      "name": "Rizwan Bashir",
+      "role": "BATTER",
+      "stats": {
+        "runs": 0,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hrkk00a2k4rcm926l351",
+      "name": "Fahad Qureshi",
+      "role": "BATTER",
+      "stats": {
+        "runs": 0,
+        "wickets": 0
+      }
+    }
+  ],
+  "matches": [
+    {
+      "id": "cmxn0homj002wk4rcjbl2rwli",
+      "date": "2026-12-14",
+      "tournament": "Step Up Premier League",
+      "teamA": "Thunder Kings",
+      "teamB": "Sky Blazers",
+      "status": "LIVE",
+      "result": null,
+      "venue": "Harbour Grounds"
+    },
+    {
+      "id": "cmxn0homx002yk4rcf2mzcqjx",
+      "date": "2026-12-12",
+      "tournament": "Step Up Premier League",
+      "teamA": "Thunder Kings",
+      "teamB": "Sky Blazers",
+      "status": "COMPLETED",
+      "result": "Thunder Kings defended a strong total in a tense chase.",
+      "venue": "Harbour Grounds"
+    }
+  ]
+}

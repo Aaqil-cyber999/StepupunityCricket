@@ -1,0 +1,68 @@
+{
+  "id": "cmxn0hojh0005k4rcg9brqw79",
+  "playerId": "CMXN0HOJ",
+  "slug": "junaid-ali-cmxn0h",
+  "name": "Junaid Ali",
+  "displayName": "Junaid Ali",
+  "team": "Sky Blazers",
+  "teamShort": "SB",
+  "teamColor": "#3b82f6",
+  "role": "BATTER",
+  "battingStyle": "LEFT_HAND",
+  "bowlingStyle": "LEFT_ARM_ORTHODOX",
+  "age": 24,
+  "bio": "Junaid Ali is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 2,
+    "innings": 2,
+    "runs": 105,
+    "highScore": "64",
+    "average": 52.5,
+    "strikeRate": 161.53846153846155,
+    "fifties": 1,
+    "hundreds": 0,
+    "fours": 11,
+    "sixes": 5,
+    "bowlingInnings": 2,
+    "overs": "8.0",
+    "runsConceded": 66,
+    "wickets": 1,
+    "bestFigures": "1/30",
+    "bowlingAverage": 66,
+    "economy": 8.25,
+    "bowlingStrikeRate": 48,
+    "catches": 2,
+    "stumpings": 0,
+    "runOuts": 0,
+    "playerOfMatch": 0
+  },
+  "recent": [
+    {
+      "date": "2026-12-14",
+      "opponent": "Thunder Kings",
+      "batting": "41 (25)",
+      "bowling": "1/30 (4.0)",
+      "result": "LIVE"
+    },
+    {
+      "date": "2026-12-12",
+      "opponent": "Thunder Kings",
+      "batting": "64 (40)",
+      "bowling": "0/36 (4.0)",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Sky Blazers",
+      "matches": 2,
+      "runs": 105,
+      "wickets": 1,
+      "season": "2026"
+    }
+  ]
+}

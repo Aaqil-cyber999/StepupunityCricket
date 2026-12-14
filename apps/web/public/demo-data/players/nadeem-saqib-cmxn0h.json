@@ -1,0 +1,61 @@
+{
+  "id": "cmxn0hrjs009hk4rc7crrxu8m",
+  "playerId": "CMXN0HRJ",
+  "slug": "nadeem-saqib-cmxn0h",
+  "name": "Nadeem Saqib",
+  "displayName": "Nadeem Saqib",
+  "team": "Sky Blazers",
+  "teamShort": "SB",
+  "teamColor": "#3b82f6",
+  "role": "BATTER",
+  "battingStyle": "RIGHT_HAND",
+  "bowlingStyle": "NONE",
+  "age": 24,
+  "bio": "Nadeem Saqib is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 1,
+    "innings": 1,
+    "runs": 2,
+    "highScore": "2",
+    "average": 2,
+    "strikeRate": 100,
+    "fifties": 0,
+    "hundreds": 0,
+    "fours": 0,
+    "sixes": 0,
+    "bowlingInnings": 0,
+    "overs": "0.0",
+    "runsConceded": 0,
+    "wickets": 0,
+    "bestFigures": "-",
+    "bowlingAverage": null,
+    "economy": null,
+    "bowlingStrikeRate": null,
+    "catches": 0,
+    "stumpings": 0,
+    "runOuts": 0,
+    "playerOfMatch": 0
+  },
+  "recent": [
+    {
+      "date": "2026-12-12",
+      "opponent": "Thunder Kings",
+      "batting": "2 (2)",
+      "bowling": "—",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Sky Blazers",
+      "matches": 1,
+      "runs": 2,
+      "wickets": 0,
+      "season": "2026"
+    }
+  ]
+}

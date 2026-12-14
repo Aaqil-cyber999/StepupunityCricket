@@ -25,11 +25,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 const queryClient = new QueryClient()
 
+// GitHub Pages project sites live under /<repo>/. Vite exposes that base as
+// BASE_URL; React Router wants the same value without a trailing slash.
+const basename = import.meta.env.BASE_URL.replace(/\/$/, "") || "/"
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AdminAuthProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={basename}>
           <Routes>
             <Route path="/" element={<PublicLayout />}>
               <Route index element={<HomePage />} />

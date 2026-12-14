@@ -1,0 +1,68 @@
+{
+  "id": "cmxn0hoj70002k4rc24euuc6u",
+  "playerId": "CMXN0HOJ",
+  "slug": "sameer-khan-cmxn0h",
+  "name": "Sameer Khan",
+  "displayName": "Sameer Khan",
+  "team": "Thunder Kings",
+  "teamShort": "TK",
+  "teamColor": "#22c55e",
+  "role": "ALL_ROUNDER",
+  "battingStyle": "RIGHT_HAND",
+  "bowlingStyle": "RIGHT_ARM_OFF_BREAK",
+  "age": 24,
+  "bio": "Sameer Khan is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 2,
+    "innings": 2,
+    "runs": 80,
+    "highScore": "52",
+    "average": 40,
+    "strikeRate": 150.9433962264151,
+    "fifties": 1,
+    "hundreds": 0,
+    "fours": 9,
+    "sixes": 3,
+    "bowlingInnings": 2,
+    "overs": "8.0",
+    "runsConceded": 52,
+    "wickets": 5,
+    "bestFigures": "3/30",
+    "bowlingAverage": 10.4,
+    "economy": 6.5,
+    "bowlingStrikeRate": 9.6,
+    "catches": 1,
+    "stumpings": 0,
+    "runOuts": 0,
+    "playerOfMatch": 0
+  },
+  "recent": [
+    {
+      "date": "2026-12-14",
+      "opponent": "Sky Blazers",
+      "batting": "28 (21)",
+      "bowling": "2/22 (4.0)",
+      "result": "LIVE"
+    },
+    {
+      "date": "2026-12-12",
+      "opponent": "Sky Blazers",
+      "batting": "52 (32)",
+      "bowling": "3/30 (4.0)",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Thunder Kings",
+      "matches": 2,
+      "runs": 80,
+      "wickets": 5,
+      "season": "2026"
+    }
+  ]
+}

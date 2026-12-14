@@ -1,0 +1,68 @@
+{
+  "id": "cmxn0hoj20001k4rcctn9hg3y",
+  "playerId": "CMXN0HOJ",
+  "slug": "aaqil-hussain-cmxn0h",
+  "name": "Aaqil Hussain",
+  "displayName": "Aaqil Hussain",
+  "team": "Thunder Kings",
+  "teamShort": "TK",
+  "teamColor": "#22c55e",
+  "role": "BATTER",
+  "battingStyle": "RIGHT_HAND",
+  "bowlingStyle": "RIGHT_ARM_MEDIUM",
+  "age": 24,
+  "bio": "Aaqil Hussain is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 2,
+    "innings": 2,
+    "runs": 140,
+    "highScore": "78",
+    "average": 70,
+    "strikeRate": 170.73170731707316,
+    "fifties": 2,
+    "hundreds": 0,
+    "fours": 14,
+    "sixes": 7,
+    "bowlingInnings": 1,
+    "overs": "4.0",
+    "runsConceded": 36,
+    "wickets": 1,
+    "bestFigures": "1/36",
+    "bowlingAverage": 36,
+    "economy": 9,
+    "bowlingStrikeRate": 24,
+    "catches": 3,
+    "stumpings": 0,
+    "runOuts": 1,
+    "playerOfMatch": 1
+  },
+  "recent": [
+    {
+      "date": "2026-12-14",
+      "opponent": "Sky Blazers",
+      "batting": "62* (37)",
+      "bowling": "—",
+      "result": "LIVE"
+    },
+    {
+      "date": "2026-12-12",
+      "opponent": "Sky Blazers",
+      "batting": "78 (45)",
+      "bowling": "1/36 (4.0)",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Thunder Kings",
+      "matches": 2,
+      "runs": 140,
+      "wickets": 1,
+      "season": "2026"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "cmxn0hrp100auk4rczy99s0ia",
+  "tournament": "City Cup 2026",
+  "tournamentSlug": "city-cup-2026",
+  "teamA": {
+    "name": "Valley Strikers",
+    "short": "VS",
+    "overs": "0.0"
+  },
+  "teamB": {
+    "name": "River Hawks",
+    "short": "RH",
+    "overs": "0.0"
+  },
+  "status": "SCHEDULED",
+  "venue": "Central Oval",
+  "scheduledAt": "2026-12-17T08:29:52.689Z",
+  "result": null,
+  "winner": null,
+  "playerOfMatch": null,
+  "innings": []
+}

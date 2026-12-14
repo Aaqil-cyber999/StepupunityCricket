@@ -1,0 +1,61 @@
+{
+  "id": "cmxn0hojm0007k4rc3d6stuer",
+  "playerId": "CMXN0HOJ",
+  "slug": "rayan-mansoor-cmxn0h",
+  "name": "Rayan Mansoor",
+  "displayName": "Rayan Mansoor",
+  "team": "Sky Blazers",
+  "teamShort": "SB",
+  "teamColor": "#3b82f6",
+  "role": "BOWLER",
+  "battingStyle": "LEFT_HAND",
+  "bowlingStyle": "LEFT_ARM_FAST",
+  "age": 24,
+  "bio": "Rayan Mansoor is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 1,
+    "innings": 1,
+    "runs": 12,
+    "highScore": "12",
+    "average": 12,
+    "strikeRate": 120,
+    "fifties": 0,
+    "hundreds": 0,
+    "fours": 1,
+    "sixes": 0,
+    "bowlingInnings": 1,
+    "overs": "4.0",
+    "runsConceded": 30,
+    "wickets": 3,
+    "bestFigures": "3/30",
+    "bowlingAverage": 10,
+    "economy": 7.5,
+    "bowlingStrikeRate": 8,
+    "catches": 0,
+    "stumpings": 0,
+    "runOuts": 0,
+    "playerOfMatch": 0
+  },
+  "recent": [
+    {
+      "date": "2026-12-12",
+      "opponent": "Thunder Kings",
+      "batting": "12 (10)",
+      "bowling": "3/30 (4.0)",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Sky Blazers",
+      "matches": 1,
+      "runs": 12,
+      "wickets": 3,
+      "season": "2026"
+    }
+  ]
+}

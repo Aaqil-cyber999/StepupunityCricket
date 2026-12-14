@@ -1,0 +1,61 @@
+{
+  "id": "cmxn0hrey006hk4rcxh5160z3",
+  "playerId": "CMXN0HRE",
+  "slug": "usman-tariq-cmxn0h",
+  "name": "Usman Tariq",
+  "displayName": "Usman Tariq",
+  "team": "Thunder Kings",
+  "teamShort": "TK",
+  "teamColor": "#22c55e",
+  "role": "ALL_ROUNDER",
+  "battingStyle": "RIGHT_HAND",
+  "bowlingStyle": "RIGHT_ARM_MEDIUM",
+  "age": 24,
+  "bio": "Usman Tariq is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 1,
+    "innings": 1,
+    "runs": 8,
+    "highScore": "8*",
+    "average": 8,
+    "strikeRate": 100,
+    "fifties": 0,
+    "hundreds": 0,
+    "fours": 1,
+    "sixes": 0,
+    "bowlingInnings": 1,
+    "overs": "3.7",
+    "runsConceded": 36,
+    "wickets": 1,
+    "bestFigures": "1/36",
+    "bowlingAverage": 36,
+    "economy": 9.818181818181818,
+    "bowlingStrikeRate": 22,
+    "catches": 0,
+    "stumpings": 0,
+    "runOuts": 0,
+    "playerOfMatch": 0
+  },
+  "recent": [
+    {
+      "date": "2026-12-12",
+      "opponent": "Sky Blazers",
+      "batting": "8* (8)",
+      "bowling": "1/36 (3.4)",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Thunder Kings",
+      "matches": 1,
+      "runs": 8,
+      "wickets": 1,
+      "season": "2026"
+    }
+  ]
+}

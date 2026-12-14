@@ -1,0 +1,61 @@
+{
+  "id": "cmxn0hrkk00a2k4rcm926l351",
+  "playerId": "CMXN0HRK",
+  "slug": "fahad-qureshi-cmxn0h",
+  "name": "Fahad Qureshi",
+  "displayName": "Fahad Qureshi",
+  "team": "Sky Blazers",
+  "teamShort": "SB",
+  "teamColor": "#3b82f6",
+  "role": "BATTER",
+  "battingStyle": "RIGHT_HAND",
+  "bowlingStyle": "NONE",
+  "age": 24,
+  "bio": "Fahad Qureshi is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 1,
+    "innings": 1,
+    "runs": 0,
+    "highScore": "0*",
+    "average": 0,
+    "strikeRate": null,
+    "fifties": 0,
+    "hundreds": 0,
+    "fours": 0,
+    "sixes": 0,
+    "bowlingInnings": 0,
+    "overs": "0.0",
+    "runsConceded": 0,
+    "wickets": 0,
+    "bestFigures": "-",
+    "bowlingAverage": null,
+    "economy": null,
+    "bowlingStrikeRate": null,
+    "catches": 0,
+    "stumpings": 0,
+    "runOuts": 0,
+    "playerOfMatch": 0
+  },
+  "recent": [
+    {
+      "date": "2026-12-12",
+      "opponent": "Thunder Kings",
+      "batting": "0* (0)",
+      "bowling": "—",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Sky Blazers",
+      "matches": 1,
+      "runs": 0,
+      "wickets": 0,
+      "season": "2026"
+    }
+  ]
+}

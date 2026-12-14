@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Trophy, UserPlus } from "lucide-react"
 import { BackButton } from "./BackButton"
 import { RegisterPlayerDialog } from "@/components/RegisterPlayerDialog"
+import { IS_STATIC_DEMO } from "@/lib/env"
 
 export function SiteHeader() {
   const [registerOpen, setRegisterOpen] = useState(false)
@@ -79,18 +80,26 @@ export function SiteHeader() {
             </nav>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setRegisterOpen(true)}
-              className="gap-1.5 text-xs font-semibold border-primary/40 hover:border-primary"
-            >
-              <UserPlus className="h-3.5 w-3.5 text-primary" />
-              <span>Register as Player</span>
-            </Button>
-            <Button variant="ghost" size="sm" asChild className="hidden sm:flex text-xs">
-              <Link to="/admin/login">Admin Login</Link>
-            </Button>
+            {IS_STATIC_DEMO ? (
+              <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                Static demo
+              </span>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setRegisterOpen(true)}
+                  className="gap-1.5 text-xs font-semibold border-primary/40 hover:border-primary"
+                >
+                  <UserPlus className="h-3.5 w-3.5 text-primary" />
+                  <span>Register as Player</span>
+                </Button>
+                <Button variant="ghost" size="sm" asChild className="hidden sm:flex text-xs">
+                  <Link to="/admin/login">Admin Login</Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </header>

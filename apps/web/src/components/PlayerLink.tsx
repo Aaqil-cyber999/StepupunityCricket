@@ -21,7 +21,18 @@ function slugify(value: string): string {
  * the older local demo roster has not been kept in sync with live Supabase data.
  */
 export function PlayerLink({ name, className }: PlayerLinkProps) {
-  const slug = slugify(name)
+  const trimmed = name.trim()
+  const isPlaceholder = !trimmed || /^(tbc|to be confirmed|n\/a|-)$/i.test(trimmed)
+
+  if (isPlaceholder) {
+    return (
+      <span className={cn("font-medium text-muted-foreground", className)}>
+        {trimmed || "TBC"}
+      </span>
+    )
+  }
+
+  const slug = slugify(trimmed)
 
   return (
     <Link

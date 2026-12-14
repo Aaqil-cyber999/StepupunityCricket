@@ -1,0 +1,68 @@
+{
+  "id": "cmxn0hojk0006k4rcqmy016sx",
+  "playerId": "CMXN0HOJ",
+  "slug": "nabil-farooq-cmxn0h",
+  "name": "Nabil Farooq",
+  "displayName": "Nabil Farooq",
+  "team": "Sky Blazers",
+  "teamShort": "SB",
+  "teamColor": "#3b82f6",
+  "role": "ALL_ROUNDER",
+  "battingStyle": "RIGHT_HAND",
+  "bowlingStyle": "RIGHT_ARM_MEDIUM",
+  "age": 24,
+  "bio": "Nabil Farooq is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 2,
+    "innings": 1,
+    "runs": 25,
+    "highScore": "25",
+    "average": 25,
+    "strikeRate": 125,
+    "fifties": 0,
+    "hundreds": 0,
+    "fours": 2,
+    "sixes": 1,
+    "bowlingInnings": 2,
+    "overs": "8.0",
+    "runsConceded": 63,
+    "wickets": 5,
+    "bestFigures": "3/34",
+    "bowlingAverage": 12.6,
+    "economy": 7.875,
+    "bowlingStrikeRate": 9.6,
+    "catches": 0,
+    "stumpings": 0,
+    "runOuts": 1,
+    "playerOfMatch": 0
+  },
+  "recent": [
+    {
+      "date": "2026-12-14",
+      "opponent": "Thunder Kings",
+      "batting": "—",
+      "bowling": "2/29 (4.0)",
+      "result": "LIVE"
+    },
+    {
+      "date": "2026-12-12",
+      "opponent": "Thunder Kings",
+      "batting": "25 (20)",
+      "bowling": "3/34 (4.0)",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Sky Blazers",
+      "matches": 2,
+      "runs": 25,
+      "wickets": 5,
+      "season": "2026"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "id": "cmxn0hokn000qk4rco6m59qui",
+  "slug": "river-hawks",
+  "name": "River Hawks",
+  "short": "RH",
+  "color": "#ef4444",
+  "founded": 2024,
+  "homeGround": "Central Oval",
+  "captain": "TBC",
+  "coach": "Head Coach",
+  "about": "River Hawks is a registered team for City Cup 2026.",
+  "tournaments": 1,
+  "squadSize": 4,
+  "stats": {
+    "position": 1,
+    "played": 0,
+    "won": 0,
+    "lost": 0,
+    "tied": 0,
+    "noResult": 0,
+    "points": 0,
+    "nrr": "—",
+    "titles": 0
+  },
+  "honors": [],
+  "tournamentId": "cmxn0hokd000ik4rczkww9mcj",
+  "tournamentSlug": "city-cup-2026",
+  "tournamentName": "City Cup 2026",
+  "squad": [
+    {
+      "id": "cmxn0hojy000dk4rct1duvkpu",
+      "name": "Omar Malik",
+      "role": "BATTER",
+      "stats": {
+        "runs": 0,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hok0000ek4rc1sbi8761",
+      "name": "Abbas Qureshi",
+      "role": "BOWLER",
+      "stats": {
+        "runs": 0,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hok2000fk4rcmwkpwy5z",
+      "name": "Tariq Wali",
+      "role": "BATTER",
+      "stats": {
+        "runs": 0,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hok4000gk4rcry280h0c",
+      "name": "Bilal Aziz",
+      "role": "ALL_ROUNDER",
+      "stats": {
+        "runs": 0,
+        "wickets": 0
+      }
+    }
+  ],
+  "matches": [
+    {
+      "id": "cmxn0hrp100auk4rczy99s0ia",
+      "date": "2026-12-17",
+      "tournament": "City Cup 2026",
+      "teamA": "Valley Strikers",
+      "teamB": "River Hawks",
+      "status": "SCHEDULED",
+      "result": null,
+      "venue": "Central Oval"
+    }
+  ]
+}

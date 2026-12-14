@@ -1,0 +1,152 @@
+{
+  "id": "cmxn0hokg000kk4rc5ul0sksi",
+  "slug": "thunder-kings",
+  "name": "Thunder Kings",
+  "short": "TK",
+  "color": "#22c55e",
+  "founded": 2024,
+  "homeGround": "Harbour Grounds",
+  "captain": "TBC",
+  "coach": "Head Coach",
+  "about": "Thunder Kings is a registered team for Step Up Premier League.",
+  "tournaments": 1,
+  "squadSize": 11,
+  "stats": {
+    "position": 1,
+    "played": 2,
+    "won": 1,
+    "lost": 0,
+    "tied": 0,
+    "noResult": 0,
+    "points": 2,
+    "nrr": "+0.97",
+    "titles": 0
+  },
+  "honors": [],
+  "tournamentId": "cmxn0hok9000hk4rcianzo739",
+  "tournamentSlug": "step-up-premier-league",
+  "tournamentName": "Step Up Premier League",
+  "squad": [
+    {
+      "id": "cmxn0hoj20001k4rcctn9hg3y",
+      "name": "Aaqil Hussain",
+      "role": "BATTER",
+      "stats": {
+        "runs": 140,
+        "wickets": 1
+      }
+    },
+    {
+      "id": "cmxn0hoj70002k4rc24euuc6u",
+      "name": "Sameer Khan",
+      "role": "ALL_ROUNDER",
+      "stats": {
+        "runs": 80,
+        "wickets": 5
+      }
+    },
+    {
+      "id": "cmxn0hojb0003k4rczp947qym",
+      "name": "Adil Rahman",
+      "role": "BOWLER",
+      "stats": {
+        "runs": 12,
+        "wickets": 6
+      }
+    },
+    {
+      "id": "cmxn0hoje0004k4rcf0m7ct9j",
+      "name": "Imran Shah",
+      "role": "WICKET_KEEPER",
+      "stats": {
+        "runs": 21,
+        "wickets": 1
+      }
+    },
+    {
+      "id": "cmxn0hrey006hk4rcxh5160z3",
+      "name": "Usman Tariq",
+      "role": "ALL_ROUNDER",
+      "stats": {
+        "runs": 8,
+        "wickets": 1
+      }
+    },
+    {
+      "id": "cmxn0hrfc006ok4rc978uzbpl",
+      "name": "Hamza Sheikh",
+      "role": "BATTER",
+      "stats": {
+        "runs": 3,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hrfq006vk4rctgiewdij",
+      "name": "Faisal Mahmood",
+      "role": "BATTER",
+      "stats": {
+        "runs": 2,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hrg10072k4rcn2avkq3m",
+      "name": "Bilal Aslam",
+      "role": "BATTER",
+      "stats": {
+        "runs": 0,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hrgc0079k4rc83baa8bb",
+      "name": "Zeeshan Akram",
+      "role": "BATTER",
+      "stats": {
+        "runs": 0,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hrgm007gk4rcebmq9kvl",
+      "name": "Danish Latif",
+      "role": "BATTER",
+      "stats": {
+        "runs": 0,
+        "wickets": 0
+      }
+    },
+    {
+      "id": "cmxn0hrgx007nk4rctf1twa2v",
+      "name": "Tariq Jameel",
+      "role": "BATTER",
+      "stats": {
+        "runs": 0,
+        "wickets": 0
+      }
+    }
+  ],
+  "matches": [
+    {
+      "id": "cmxn0homj002wk4rcjbl2rwli",
+      "date": "2026-12-14",
+      "tournament": "Step Up Premier League",
+      "teamA": "Thunder Kings",
+      "teamB": "Sky Blazers",
+      "status": "LIVE",
+      "result": null,
+      "venue": "Harbour Grounds"
+    },
+    {
+      "id": "cmxn0homx002yk4rcf2mzcqjx",
+      "date": "2026-12-12",
+      "tournament": "Step Up Premier League",
+      "teamA": "Thunder Kings",
+      "teamB": "Sky Blazers",
+      "status": "COMPLETED",
+      "result": "Thunder Kings defended a strong total in a tense chase.",
+      "venue": "Harbour Grounds"
+    }
+  ]
+}

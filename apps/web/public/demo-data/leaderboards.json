@@ -1,0 +1,128 @@
+{
+  "batting": [
+    {
+      "name": "Aaqil Hussain",
+      "team": "Thunder Kings",
+      "runs": 140,
+      "matches": 2,
+      "average": 140,
+      "strikeRate": 170.73170731707316,
+      "slug": "aaqil-hussain-cmxn0h"
+    },
+    {
+      "name": "Junaid Ali",
+      "team": "Sky Blazers",
+      "runs": 105,
+      "matches": 2,
+      "average": 52.5,
+      "strikeRate": 161.53846153846155,
+      "slug": "junaid-ali-cmxn0h"
+    },
+    {
+      "name": "Sameer Khan",
+      "team": "Thunder Kings",
+      "runs": 80,
+      "matches": 2,
+      "average": 40,
+      "strikeRate": 150.9433962264151,
+      "slug": "sameer-khan-cmxn0h"
+    },
+    {
+      "name": "Haris Iqbal",
+      "team": "Sky Blazers",
+      "runs": 71,
+      "matches": 2,
+      "average": 35.5,
+      "strikeRate": 151.06382978723406,
+      "slug": "haris-iqbal-cmxn0h"
+    },
+    {
+      "name": "Nabil Farooq",
+      "team": "Sky Blazers",
+      "runs": 25,
+      "matches": 2,
+      "average": 25,
+      "strikeRate": 125,
+      "slug": "nabil-farooq-cmxn0h"
+    }
+  ],
+  "bowling": [
+    {
+      "name": "Adil Rahman",
+      "team": "Thunder Kings",
+      "wickets": 6,
+      "matches": 2,
+      "average": 9,
+      "economy": 6.75,
+      "slug": "adil-rahman-cmxn0h"
+    },
+    {
+      "name": "Nabil Farooq",
+      "team": "Sky Blazers",
+      "wickets": 5,
+      "matches": 2,
+      "average": 12.6,
+      "economy": 7.875,
+      "slug": "nabil-farooq-cmxn0h"
+    },
+    {
+      "name": "Sameer Khan",
+      "team": "Thunder Kings",
+      "wickets": 5,
+      "matches": 2,
+      "average": 10.4,
+      "economy": 6.5,
+      "slug": "sameer-khan-cmxn0h"
+    },
+    {
+      "name": "Rayan Mansoor",
+      "team": "Sky Blazers",
+      "wickets": 3,
+      "matches": 1,
+      "average": 10,
+      "economy": 7.5,
+      "slug": "rayan-mansoor-cmxn0h"
+    },
+    {
+      "name": "Junaid Ali",
+      "team": "Sky Blazers",
+      "wickets": 1,
+      "matches": 2,
+      "average": 66,
+      "economy": 8.25,
+      "slug": "junaid-ali-cmxn0h"
+    }
+  ],
+  "fielding": [
+    {
+      "name": "Aaqil Hussain",
+      "team": "Thunder Kings",
+      "dismissals": 4,
+      "slug": "aaqil-hussain-cmxn0h"
+    },
+    {
+      "name": "Junaid Ali",
+      "team": "Sky Blazers",
+      "dismissals": 2,
+      "slug": "junaid-ali-cmxn0h"
+    },
+    {
+      "name": "Haris Iqbal",
+      "team": "Sky Blazers",
+      "dismissals": 2,
+      "slug": "haris-iqbal-cmxn0h"
+    },
+    {
+      "name": "Nabil Farooq",
+      "team": "Sky Blazers",
+      "dismissals": 1,
+      "slug": "nabil-farooq-cmxn0h"
+    },
+    {
+      "name": "Sameer Khan",
+      "team": "Thunder Kings",
+      "dismissals": 1,
+      "slug": "sameer-khan-cmxn0h"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "id": "cmxn0hojp0008k4rc20q2vc2a",
+  "playerId": "CMXN0HOJ",
+  "slug": "haris-iqbal-cmxn0h",
+  "name": "Haris Iqbal",
+  "displayName": "Haris Iqbal",
+  "team": "Sky Blazers",
+  "teamShort": "SB",
+  "teamColor": "#3b82f6",
+  "role": "BATTER",
+  "battingStyle": "RIGHT_HAND",
+  "bowlingStyle": "NONE",
+  "age": 24,
+  "bio": "Haris Iqbal is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 2,
+    "innings": 2,
+    "runs": 71,
+    "highScore": "38",
+    "average": 35.5,
+    "strikeRate": 151.06382978723406,
+    "fifties": 0,
+    "hundreds": 0,
+    "fours": 5,
+    "sixes": 3,
+    "bowlingInnings": 1,
+    "overs": "4.0",
+    "runsConceded": 38,
+    "wickets": 1,
+    "bestFigures": "1/38",
+    "bowlingAverage": 38,
+    "economy": 9.5,
+    "bowlingStrikeRate": 24,
+    "catches": 1,
+    "stumpings": 1,
+    "runOuts": 0,
+    "playerOfMatch": 0
+  },
+  "recent": [
+    {
+      "date": "2026-12-14",
+      "opponent": "Thunder Kings",
+      "batting": "33 (19)",
+      "bowling": "—",
+      "result": "LIVE"
+    },
+    {
+      "date": "2026-12-12",
+      "opponent": "Thunder Kings",
+      "batting": "38 (28)",
+      "bowling": "1/38 (4.0)",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Sky Blazers",
+      "matches": 2,
+      "runs": 71,
+      "wickets": 1,
+      "season": "2026"
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "id": "cmxn0homj002wk4rcjbl2rwli",
+  "tournament": "Step Up Premier League",
+  "tournamentSlug": "step-up-premier-league",
+  "teamA": {
+    "name": "Thunder Kings",
+    "short": "TK",
+    "score": "148/4",
+    "overs": "18.3"
+  },
+  "teamB": {
+    "name": "Sky Blazers",
+    "short": "SB",
+    "score": "136/8",
+    "overs": "20.0"
+  },
+  "status": "LIVE",
+  "venue": "Harbour Grounds",
+  "scheduledAt": "2026-12-14T07:44:52.689Z",
+  "result": null,
+  "winner": null,
+  "playerOfMatch": null,
+  "innings": [
+    {
+      "team": "Thunder Kings",
+      "teamId": "cmxn0hokg000kk4rc5ul0sksi",
+      "battingTeamId": "cmxn0hokg000kk4rc5ul0sksi",
+      "bowlingTeamId": "cmxn0hokj000mk4rckse2rtu7",
+      "runs": 148,
+      "wickets": 4,
+      "overs": "18.3",
+      "batting": [
+        {
+          "name": "Aaqil Hussain",
+          "playerId": "cmxn0hoj20001k4rcctn9hg3y",
+          "dismissal": "not out",
+          "runs": 62,
+          "balls": 37,
+          "fours": 6,
+          "sixes": 3,
+          "strikeRate": 167.56756756756758
+        },
+        {
+          "name": "Sameer Khan",
+          "playerId": "cmxn0hoj70002k4rc24euuc6u",
+          "dismissal": "c Junaid Ali b Nabil Farooq",
+          "runs": 28,
+          "balls": 21,
+          "fours": 4,
+          "sixes": 1,
+          "strikeRate": 133.33333333333331
+        }
+      ],
+      "bowling": [
+        {
+          "name": "Junaid Ali",
+          "playerId": "cmxn0hojh0005k4rcg9brqw79",
+          "overs": "4.0",
+          "maidens": 0,
+          "runs": 30,
+          "wickets": 1,
+          "economy": 7.5
+        },
+        {
+          "name": "Nabil Farooq",
+          "playerId": "cmxn0hojk0006k4rcqmy016sx",
+          "overs": "4.0",
+          "maidens": 0,
+          "runs": 29,
+          "wickets": 2,
+          "economy": 7.25
+        }
+      ]
+    },
+    {
+      "team": "Sky Blazers",
+      "teamId": "cmxn0hokj000mk4rckse2rtu7",
+      "battingTeamId": "cmxn0hokj000mk4rckse2rtu7",
+      "bowlingTeamId": "cmxn0hokg000kk4rc5ul0sksi",
+      "runs": 136,
+      "wickets": 8,
+      "overs": "20.0",
+      "batting": [
+        {
+          "name": "Junaid Ali",
+          "playerId": "cmxn0hojh0005k4rcg9brqw79",
+          "dismissal": "c Aaqil Hussain b Adil Rahman",
+          "runs": 41,
+          "balls": 25,
+          "fours": 5,
+          "sixes": 2,
+          "strikeRate": 164
+        },
+        {
+          "name": "Haris Iqbal",
+          "playerId": "cmxn0hojp0008k4rc20q2vc2a",
+          "dismissal": "b Sameer Khan",
+          "runs": 33,
+          "balls": 19,
+          "fours": 2,
+          "sixes": 2,
+          "strikeRate": 173.6842105263158
+        }
+      ],
+      "bowling": [
+        {
+          "name": "Adil Rahman",
+          "playerId": "cmxn0hojb0003k4rczp947qym",
+          "overs": "4.0",
+          "maidens": 0,
+          "runs": 26,
+          "wickets": 2,
+          "economy": 6.5
+        },
+        {
+          "name": "Sameer Khan",
+          "playerId": "cmxn0hoj70002k4rc24euuc6u",
+          "overs": "4.0",
+          "maidens": 0,
+          "runs": 22,
+          "wickets": 2,
+          "economy": 5.5
+        }
+      ]
+    }
+  ]
+}

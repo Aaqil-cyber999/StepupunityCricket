@@ -1,0 +1,84 @@
+{
+  "items": [
+    {
+      "id": "cmxn0homj002wk4rcjbl2rwli",
+      "tournament": "Step Up Premier League",
+      "tournamentSlug": "step-up-premier-league",
+      "teamA": {
+        "name": "Thunder Kings",
+        "short": "TK",
+        "score": "148/4",
+        "overs": "18.3"
+      },
+      "teamB": {
+        "name": "Sky Blazers",
+        "short": "SB",
+        "score": "136/8",
+        "overs": "20.0"
+      },
+      "status": "LIVE",
+      "venue": "Harbour Grounds",
+      "scheduledAt": "2026-12-14T07:44:52.689Z",
+      "result": null,
+      "winner": null,
+      "scoreA": "148/4",
+      "scoreB": "136/8",
+      "overs": "20.0",
+      "chase": null
+    },
+    {
+      "id": "cmxn0hrp100auk4rczy99s0ia",
+      "tournament": "City Cup 2026",
+      "tournamentSlug": "city-cup-2026",
+      "teamA": {
+        "name": "Valley Strikers",
+        "short": "VS",
+        "overs": "0.0"
+      },
+      "teamB": {
+        "name": "River Hawks",
+        "short": "RH",
+        "overs": "0.0"
+      },
+      "status": "SCHEDULED",
+      "venue": "Central Oval",
+      "scheduledAt": "2026-12-17T08:29:52.689Z",
+      "result": null,
+      "winner": null,
+      "overs": "0.0",
+      "chase": null
+    },
+    {
+      "id": "cmxn0homx002yk4rcf2mzcqjx",
+      "tournament": "Step Up Premier League",
+      "tournamentSlug": "step-up-premier-league",
+      "teamA": {
+        "name": "Thunder Kings",
+        "short": "TK",
+        "score": "176/7",
+        "overs": "0.0"
+      },
+      "teamB": {
+        "name": "Sky Blazers",
+        "short": "SB",
+        "score": "162/10",
+        "overs": "0.0"
+      },
+      "status": "COMPLETED",
+      "venue": "Harbour Grounds",
+      "scheduledAt": "2026-12-12T08:29:52.689Z",
+      "result": "Thunder Kings defended a strong total in a tense chase.",
+      "winner": "Thunder Kings",
+      "scoreA": "176/7",
+      "scoreB": "162/10",
+      "overs": "0.0",
+      "chase": {
+        "battingTeam": "Sky Blazers",
+        "target": 177,
+        "runsNeeded": 15,
+        "ballsLeft": 120
+      }
+    }
+  ],
+  "total": 3
+}

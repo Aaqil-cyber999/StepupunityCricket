@@ -1,0 +1,633 @@
+{
+  "id": "cmxn0hok9000hk4rcianzo739",
+  "name": "Step Up Premier League",
+  "slug": "step-up-premier-league",
+  "status": "IN_PROGRESS",
+  "startDate": "2026-12-04T08:29:34.229Z",
+  "endDate": "2027-01-08T08:29:34.229Z",
+  "venue": "Harbour Grounds",
+  "oversPerInnings": 20,
+  "playersPerSide": 11,
+  "maxSquadSize": 15,
+  "pointsForWin": 2,
+  "pointsForTie": 1,
+  "pointsForNoResult": 0,
+  "knockoutTeams": 0,
+  "notes": null,
+  "statusReason": null,
+  "createdById": null,
+  "createdAt": "2026-12-14T08:29:34.234Z",
+  "updatedAt": "2026-12-14T08:29:34.234Z",
+  "_count": {
+    "teams": 2,
+    "matches": 2,
+    "registrations": 8
+  },
+  "teams": [
+    {
+      "id": "cmxn0hokj000mk4rckse2rtu7",
+      "name": "Sky Blazers",
+      "shortName": "SB",
+      "colorHex": "#3b82f6"
+    },
+    {
+      "id": "cmxn0hokg000kk4rc5ul0sksi",
+      "name": "Thunder Kings",
+      "shortName": "TK",
+      "colorHex": "#22c55e"
+    }
+  ],
+  "groups": [
+    {
+      "id": "cmxn0holy002kk4rcttulm837",
+      "tournamentId": "cmxn0hok9000hk4rcianzo739",
+      "name": "Group A",
+      "sortOrder": 1,
+      "createdAt": "2026-12-14T08:29:34.294Z",
+      "updatedAt": "2026-12-14T08:29:34.294Z",
+      "teams": [
+        {
+          "id": "cmxn0hom3002ok4rc5sheutd2",
+          "groupId": "cmxn0holy002kk4rcttulm837",
+          "teamId": "cmxn0hokg000kk4rc5ul0sksi",
+          "createdAt": "2026-12-14T08:29:34.299Z",
+          "team": {
+            "id": "cmxn0hokg000kk4rc5ul0sksi",
+            "name": "Thunder Kings",
+            "shortName": "TK",
+            "colorHex": "#22c55e"
+          }
+        },
+        {
+          "id": "cmxn0hom7002qk4rc1ltmr33w",
+          "groupId": "cmxn0holy002kk4rcttulm837",
+          "teamId": "cmxn0hokj000mk4rckse2rtu7",
+          "createdAt": "2026-12-14T08:29:34.304Z",
+          "team": {
+            "id": "cmxn0hokj000mk4rckse2rtu7",
+            "name": "Sky Blazers",
+            "shortName": "SB",
+            "colorHex": "#3b82f6"
+          }
+        }
+      ],
+      "standings": [
+        {
+          "teamId": "cmxn0hokg000kk4rc5ul0sksi",
+          "teamName": "Thunder Kings",
+          "played": 2,
+          "wins": 1,
+          "losses": 0,
+          "tied": 0,
+          "points": 2,
+          "nrr": 0.9655844155844155
+        },
+        {
+          "teamId": "cmxn0hokj000mk4rckse2rtu7",
+          "teamName": "Sky Blazers",
+          "played": 2,
+          "wins": 0,
+          "losses": 1,
+          "tied": 0,
+          "points": 0,
+          "nrr": -0.9655844155844155
+        }
+      ]
+    }
+  ],
+  "matches": [
+    {
+      "id": "cmxn0homx002yk4rcf2mzcqjx",
+      "groupId": "cmxn0holy002kk4rcttulm837",
+      "stage": "LEAGUE",
+      "round": 2,
+      "scheduledAt": "2026-12-12T08:29:52.689Z",
+      "venue": "Harbour Grounds",
+      "status": "COMPLETED",
+      "resultType": "WIN",
+      "winnerTeamId": "cmxn0hokg000kk4rc5ul0sksi",
+      "teamAId": "cmxn0hokg000kk4rc5ul0sksi",
+      "teamBId": "cmxn0hokj000mk4rckse2rtu7",
+      "resultNote": "Thunder Kings defended a strong total in a tense chase.",
+      "draftData": {
+        "innings": [
+          {
+            "runs": 176,
+            "team": "Thunder Kings",
+            "overs": 20,
+            "batting": [
+              {
+                "name": "Aaqil Hussain",
+                "runs": 78,
+                "balls": 45,
+                "fours": 8,
+                "sixes": 4,
+                "bowler": "Rayan Mansoor",
+                "fielder": "Junaid Ali",
+                "dismissal": "CAUGHT"
+              },
+              {
+                "name": "Sameer Khan",
+                "runs": 52,
+                "balls": 32,
+                "fours": 5,
+                "sixes": 2,
+                "bowler": "Nabil Farooq",
+                "dismissal": "BOWLED"
+              },
+              {
+                "name": "Imran Shah",
+                "runs": 21,
+                "balls": 16,
+                "fours": 2,
+                "sixes": 0,
+                "bowler": "Rayan Mansoor",
+                "fielder": "Haris Iqbal",
+                "dismissal": "STUMPED"
+              },
+              {
+                "name": "Adil Rahman",
+                "runs": 12,
+                "balls": 9,
+                "fours": 1,
+                "sixes": 0,
+                "fielder": "Nabil Farooq",
+                "dismissal": "RUN_OUT"
+              },
+              {
+                "name": "Usman Tariq",
+                "runs": 8,
+                "balls": 8,
+                "fours": 1,
+                "sixes": 0,
+                "dismissal": "NOT_OUT"
+              },
+              {
+                "name": "Hamza Sheikh",
+                "runs": 3,
+                "balls": 5,
+                "fours": 0,
+                "sixes": 0,
+                "bowler": "Rayan Mansoor",
+                "dismissal": "LBW"
+              },
+              {
+                "name": "Faisal Mahmood",
+                "runs": 2,
+                "balls": 3,
+                "fours": 0,
+                "sixes": 0,
+                "bowler": "Nabil Farooq",
+                "fielder": "Haris Iqbal",
+                "dismissal": "CAUGHT"
+              },
+              {
+                "name": "Bilal Aslam",
+                "runs": 0,
+                "balls": 1,
+                "fours": 0,
+                "sixes": 0,
+                "bowler": "Nabil Farooq",
+                "dismissal": "BOWLED"
+              },
+              {
+                "name": "Zeeshan Akram",
+                "runs": 0,
+                "balls": 1,
+                "fours": 0,
+                "sixes": 0,
+                "dismissal": "NOT_OUT"
+              },
+              {
+                "name": "Danish Latif",
+                "runs": 0,
+                "balls": 0,
+                "fours": 0,
+                "sixes": 0,
+                "dismissal": "DID_NOT_BAT"
+              },
+              {
+                "name": "Tariq Jameel",
+                "runs": 0,
+                "balls": 0,
+                "fours": 0,
+                "sixes": 0,
+                "dismissal": "DID_NOT_BAT"
+              }
+            ],
+            "bowling": [
+              {
+                "name": "Rayan Mansoor",
+                "runs": 30,
+                "overs": 4,
+                "maidens": 0,
+                "wickets": 3
+              },
+              {
+                "name": "Nabil Farooq",
+                "runs": 34,
+                "overs": 4,
+                "maidens": 0,
+                "wickets": 3
+              },
+              {
+                "name": "Haris Iqbal",
+                "runs": 38,
+                "overs": 4,
+                "maidens": 0,
+                "wickets": 1
+              },
+              {
+                "name": "Junaid Ali",
+                "runs": 36,
+                "overs": 4,
+                "maidens": 0,
+                "wickets": 0
+              },
+              {
+                "name": "Waleed Anwar",
+                "runs": 38,
+                "overs": 4,
+                "maidens": 0,
+                "wickets": 0
+              }
+            ],
+            "wickets": 7
+          },
+          {
+            "runs": 162,
+            "team": "Sky Blazers",
+            "overs": 19.4,
+            "batting": [
+              {
+                "name": "Junaid Ali",
+                "runs": 64,
+                "balls": 40,
+                "fours": 6,
+                "sixes": 3,
+                "bowler": "Adil Rahman",
+                "fielder": "Aaqil Hussain",
+                "dismissal": "CAUGHT"
+              },
+              {
+                "name": "Haris Iqbal",
+                "runs": 38,
+                "balls": 28,
+                "fours": 3,
+                "sixes": 1,
+                "bowler": "Adil Rahman",
+                "dismissal": "BOWLED"
+              },
+              {
+                "name": "Nabil Farooq",
+                "runs": 25,
+                "balls": 20,
+                "fours": 2,
+                "sixes": 1,
+                "bowler": "Sameer Khan",
+                "dismissal": "LBW"
+              },
+              {
+                "name": "Rayan Mansoor",
+                "runs": 12,
+                "balls": 10,
+                "fours": 1,
+                "sixes": 0,
+                "bowler": "Imran Shah",
+                "fielder": "Sameer Khan",
+                "dismissal": "CAUGHT"
+              },
+              {
+                "name": "Daniyal Sattar",
+                "runs": 11,
+                "balls": 8,
+                "fours": 1,
+                "sixes": 0,
+                "fielder": "Aaqil Hussain",
+                "dismissal": "RUN_OUT"
+              },
+              {
+                "name": "Sahil Yousuf",
+                "runs": 6,
+                "balls": 5,
+                "fours": 0,
+                "sixes": 0,
+                "bowler": "Sameer Khan",
+                "fielder": "Imran Shah",
+                "dismissal": "STUMPED"
+              },
+              {
+                "name": "Waleed Anwar",
+                "runs": 4,
+                "balls": 3,
+                "fours": 0,
+                "sixes": 0,
+                "bowler": "Adil Rahman",
+                "dismissal": "BOWLED"
+              },
+              {
+                "name": "Nadeem Saqib",
+                "runs": 2,
+                "balls": 2,
+                "fours": 0,
+                "sixes": 0,
+                "bowler": "Sameer Khan",
+                "fielder": "Aaqil Hussain",
+                "dismissal": "CAUGHT"
+              },
+              {
+                "name": "Kashif Raza",
+                "runs": 0,
+                "balls": 1,
+                "fours": 0,
+                "sixes": 0,
+                "bowler": "Adil Rahman",
+                "dismissal": "LBW"
+              },
+              {
+                "name": "Rizwan Bashir",
+                "runs": 0,
+                "balls": 1,
+                "fours": 0,
+                "sixes": 0,
+                "bowler": "Sameer Khan",
+                "dismissal": "BOWLED"
+              },
+              {
+                "name": "Fahad Qureshi",
+                "runs": 0,
+                "balls": 0,
+                "fours": 0,
+                "sixes": 0,
+                "dismissal": "NOT_OUT"
+              }
+            ],
+            "bowling": [
+              {
+                "name": "Adil Rahman",
+                "runs": 28,
+                "overs": 4,
+                "maidens": 0,
+                "wickets": 4
+              },
+              {
+                "name": "Sameer Khan",
+                "runs": 30,
+                "overs": 4,
+                "maidens": 0,
+                "wickets": 3
+              },
+              {
+                "name": "Imran Shah",
+                "runs": 32,
+                "overs": 4,
+                "maidens": 0,
+                "wickets": 1
+              },
+              {
+                "name": "Aaqil Hussain",
+                "runs": 36,
+                "overs": 4,
+                "maidens": 0,
+                "wickets": 1
+              },
+              {
+                "name": "Usman Tariq",
+                "runs": 36,
+                "overs": 3.4,
+                "maidens": 0,
+                "wickets": 1
+              }
+            ],
+            "wickets": 10
+          }
+        ],
+        "tossWinner": "Thunder Kings",
+        "tossDecision": "BAT",
+        "playerOfMatch": "Aaqil Hussain"
+      },
+      "teamA": {
+        "id": "cmxn0hokg000kk4rc5ul0sksi",
+        "name": "Thunder Kings",
+        "shortName": "TK",
+        "colorHex": "#22c55e"
+      },
+      "teamB": {
+        "id": "cmxn0hokj000mk4rckse2rtu7",
+        "name": "Sky Blazers",
+        "shortName": "SB",
+        "colorHex": "#3b82f6"
+      },
+      "winner": {
+        "id": "cmxn0hokg000kk4rc5ul0sksi",
+        "name": "Thunder Kings",
+        "shortName": "TK"
+      },
+      "innings": [
+        {
+          "battingTeamId": "cmxn0hokg000kk4rc5ul0sksi",
+          "runs": 176,
+          "wickets": 7,
+          "legalBalls": 120,
+          "ballsUnknown": false
+        },
+        {
+          "battingTeamId": "cmxn0hokj000mk4rckse2rtu7",
+          "runs": 162,
+          "wickets": 10,
+          "legalBalls": 118,
+          "ballsUnknown": false
+        }
+      ]
+    },
+    {
+      "id": "cmxn0homj002wk4rcjbl2rwli",
+      "groupId": "cmxn0holy002kk4rcttulm837",
+      "stage": "LEAGUE",
+      "round": 1,
+      "scheduledAt": "2026-12-14T07:44:52.689Z",
+      "venue": "Harbour Grounds",
+      "status": "LIVE",
+      "resultType": null,
+      "winnerTeamId": null,
+      "teamAId": "cmxn0hokg000kk4rc5ul0sksi",
+      "teamBId": "cmxn0hokj000mk4rckse2rtu7",
+      "resultNote": null,
+      "draftData": {
+        "innings": [
+          {
+            "runs": 148,
+            "team": "Thunder Kings",
+            "overs": "18.3",
+            "batting": [
+              {
+                "name": "Aaqil Hussain",
+                "runs": 62,
+                "balls": 37,
+                "fours": 6,
+                "sixes": 3,
+                "dismissal": "NOT_OUT"
+              },
+              {
+                "name": "Sameer Khan",
+                "runs": 28,
+                "balls": 21,
+                "fours": 4,
+                "sixes": 1,
+                "bowler": "Nabil Farooq",
+                "fielder": "Junaid Ali",
+                "dismissal": "CAUGHT"
+              }
+            ],
+            "bowling": [
+              {
+                "name": "Junaid Ali",
+                "runs": 30,
+                "overs": "4.0",
+                "maidens": 0,
+                "wickets": 1
+              },
+              {
+                "name": "Nabil Farooq",
+                "runs": 29,
+                "overs": "4.0",
+                "maidens": 0,
+                "wickets": 2
+              }
+            ],
+            "wickets": 4
+          },
+          {
+            "runs": 136,
+            "team": "Sky Blazers",
+            "overs": "20.0",
+            "batting": [
+              {
+                "name": "Junaid Ali",
+                "runs": 41,
+                "balls": 25,
+                "fours": 5,
+                "sixes": 2,
+                "bowler": "Adil Rahman",
+                "fielder": "Aaqil Hussain",
+                "dismissal": "CAUGHT"
+              },
+              {
+                "name": "Haris Iqbal",
+                "runs": 33,
+                "balls": 19,
+                "fours": 2,
+                "sixes": 2,
+                "bowler": "Sameer Khan",
+                "dismissal": "BOWLED"
+              }
+            ],
+            "bowling": [
+              {
+                "name": "Adil Rahman",
+                "runs": 26,
+                "overs": "4.0",
+                "maidens": 0,
+                "wickets": 2
+              },
+              {
+                "name": "Sameer Khan",
+                "runs": 22,
+                "overs": "4.0",
+                "maidens": 0,
+                "wickets": 2
+              }
+            ],
+            "wickets": 8
+          }
+        ]
+      },
+      "teamA": {
+        "id": "cmxn0hokg000kk4rc5ul0sksi",
+        "name": "Thunder Kings",
+        "shortName": "TK",
+        "colorHex": "#22c55e"
+      },
+      "teamB": {
+        "id": "cmxn0hokj000mk4rckse2rtu7",
+        "name": "Sky Blazers",
+        "shortName": "SB",
+        "colorHex": "#3b82f6"
+      },
+      "winner": null,
+      "innings": [
+        {
+          "battingTeamId": "cmxn0hokg000kk4rc5ul0sksi",
+          "runs": 148,
+          "wickets": 4,
+          "legalBalls": 111,
+          "ballsUnknown": false
+        },
+        {
+          "battingTeamId": "cmxn0hokj000mk4rckse2rtu7",
+          "runs": 136,
+          "wickets": 8,
+          "legalBalls": 120,
+          "ballsUnknown": false
+        }
+      ]
+    }
+  ],
+  "standings": [],
+  "stats": {
+    "topRunScorers": [
+      {
+        "playerId": "cmxn0hoj20001k4rcctn9hg3y",
+        "name": "Aaqil Hussain",
+        "runs": 140
+      },
+      {
+        "playerId": "cmxn0hojh0005k4rcg9brqw79",
+        "name": "Junaid Ali",
+        "runs": 105
+      },
+      {
+        "playerId": "cmxn0hoj70002k4rc24euuc6u",
+        "name": "Sameer Khan",
+        "runs": 80
+      },
+      {
+        "playerId": "cmxn0hojp0008k4rc20q2vc2a",
+        "name": "Haris Iqbal",
+        "runs": 71
+      },
+      {
+        "playerId": "cmxn0hojk0006k4rcqmy016sx",
+        "name": "Nabil Farooq",
+        "runs": 25
+      }
+    ],
+    "topWicketTakers": [
+      {
+        "playerId": "cmxn0hojb0003k4rczp947qym",
+        "name": "Adil Rahman",
+        "wickets": 6
+      },
+      {
+        "playerId": "cmxn0hoj70002k4rc24euuc6u",
+        "name": "Sameer Khan",
+        "wickets": 5
+      },
+      {
+        "playerId": "cmxn0hojk0006k4rcqmy016sx",
+        "name": "Nabil Farooq",
+        "wickets": 5
+      },
+      {
+        "playerId": "cmxn0hojm0007k4rc3d6stuer",
+        "name": "Rayan Mansoor",
+        "wickets": 3
+      },
+      {
+        "playerId": "cmxn0hoj20001k4rcctn9hg3y",
+        "name": "Aaqil Hussain",
+        "wickets": 1
+      }
+    ]
+  }
+}

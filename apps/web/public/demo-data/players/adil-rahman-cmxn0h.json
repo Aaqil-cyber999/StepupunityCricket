@@ -1,0 +1,68 @@
+{
+  "id": "cmxn0hojb0003k4rczp947qym",
+  "playerId": "CMXN0HOJ",
+  "slug": "adil-rahman-cmxn0h",
+  "name": "Adil Rahman",
+  "displayName": "Adil Rahman",
+  "team": "Thunder Kings",
+  "teamShort": "TK",
+  "teamColor": "#22c55e",
+  "role": "BOWLER",
+  "battingStyle": "RIGHT_HAND",
+  "bowlingStyle": "RIGHT_ARM_FAST",
+  "age": 24,
+  "bio": "Adil Rahman is a registered player on the Step Up Unity X Power Warriors platform.",
+  "isActive": true,
+  "stats": {
+    "tournamentsCount": 1,
+    "matches": 2,
+    "innings": 1,
+    "runs": 12,
+    "highScore": "12",
+    "average": 12,
+    "strikeRate": 133.33333333333331,
+    "fifties": 0,
+    "hundreds": 0,
+    "fours": 1,
+    "sixes": 0,
+    "bowlingInnings": 2,
+    "overs": "8.0",
+    "runsConceded": 54,
+    "wickets": 6,
+    "bestFigures": "4/28",
+    "bowlingAverage": 9,
+    "economy": 6.75,
+    "bowlingStrikeRate": 8,
+    "catches": 0,
+    "stumpings": 0,
+    "runOuts": 0,
+    "playerOfMatch": 0
+  },
+  "recent": [
+    {
+      "date": "2026-12-14",
+      "opponent": "Sky Blazers",
+      "batting": "—",
+      "bowling": "2/26 (4.0)",
+      "result": "LIVE"
+    },
+    {
+      "date": "2026-12-12",
+      "opponent": "Sky Blazers",
+      "batting": "12 (9)",
+      "bowling": "4/28 (4.0)",
+      "result": "Thunder Kings defended a strong total in a tense chase."
+    }
+  ],
+  "tournamentHistory": [
+    {
+      "tournamentSlug": "step-up-premier-league",
+      "tournamentName": "Step Up Premier League",
+      "team": "Thunder Kings",
+      "matches": 2,
+      "runs": 12,
+      "wickets": 6,
+      "season": "2026"
+    }
+  ]
+}
