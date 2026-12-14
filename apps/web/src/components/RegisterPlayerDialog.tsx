@@ -114,7 +114,7 @@ export function RegisterPlayerDialog({ open, onClose }: RegisterPlayerDialogProp
         {submittedName ? (
           /* Confirmation State */
           <div className="py-4 text-center space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-500/10 text-amber-500 ring-8 ring-amber-500/5">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-warning/10 text-warning ring-8 ring-warning/5">
               <Clock className="h-8 w-8 animate-pulse" />
             </div>
 

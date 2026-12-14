@@ -96,8 +96,8 @@ export function AdminAlert({
 }) {
   const tones = {
     error: "border-destructive/30 bg-destructive/10 text-destructive",
-    success: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-    warning: "border-amber-500/30 bg-amber-500/10 text-amber-200",
+    success: "border-success/30 bg-success/10 text-success-foreground",
+    warning: "border-warning/30 bg-warning/10 text-warning-foreground",
   } as const
 
   return (

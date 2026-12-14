@@ -3,6 +3,7 @@ import { Link, NavLink } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Trophy, UserPlus } from "lucide-react"
 import { BackButton } from "./BackButton"
+import { ThemeToggle } from "./ThemeToggle"
 import { RegisterPlayerDialog } from "@/components/RegisterPlayerDialog"
 import { IS_STATIC_DEMO } from "@/lib/env"
 
@@ -13,7 +14,7 @@ export function SiteHeader() {
     <>
       <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 md:gap-6">
+          <div className="flex items-center gap-3 lg:gap-6">
             <BackButton hideOnHome className="-ml-2 shrink-0" />
             <Link to="/" className="flex items-center gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
@@ -26,11 +27,11 @@ export function SiteHeader() {
                 </span>
               </div>
             </Link>
-            <nav className="hidden items-center gap-6 md:flex">
+            <nav className="hidden items-center gap-5 lg:flex">
               <NavLink
                 to="/tournaments"
                 className={({ isActive }) =>
-                  `text-sm transition-colors hover:text-primary ${
+                  `pressable text-sm transition-colors hover:text-primary ${
                     isActive ? "text-primary" : "text-muted-foreground"
                   }`
                 }
@@ -40,7 +41,7 @@ export function SiteHeader() {
               <NavLink
                 to="/matches"
                 className={({ isActive }) =>
-                  `text-sm transition-colors hover:text-primary ${
+                  `pressable text-sm transition-colors hover:text-primary ${
                     isActive ? "text-primary" : "text-muted-foreground"
                   }`
                 }
@@ -50,7 +51,7 @@ export function SiteHeader() {
               <NavLink
                 to="/leaderboards"
                 className={({ isActive }) =>
-                  `text-sm transition-colors hover:text-primary ${
+                  `pressable text-sm transition-colors hover:text-primary ${
                     isActive ? "text-primary" : "text-muted-foreground"
                   }`
                 }
@@ -60,7 +61,7 @@ export function SiteHeader() {
               <NavLink
                 to="/teams"
                 className={({ isActive }) =>
-                  `text-sm transition-colors hover:text-primary ${
+                  `pressable text-sm transition-colors hover:text-primary ${
                     isActive ? "text-primary" : "text-muted-foreground"
                   }`
                 }
@@ -70,7 +71,7 @@ export function SiteHeader() {
               <NavLink
                 to="/players"
                 className={({ isActive }) =>
-                  `text-sm transition-colors hover:text-primary ${
+                  `pressable text-sm transition-colors hover:text-primary ${
                     isActive ? "text-primary" : "text-muted-foreground"
                   }`
                 }
@@ -80,6 +81,7 @@ export function SiteHeader() {
             </nav>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggle />
             {IS_STATIC_DEMO ? (
               <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
                 Static demo
@@ -90,10 +92,11 @@ export function SiteHeader() {
                   variant="outline"
                   size="sm"
                   onClick={() => setRegisterOpen(true)}
-                  className="gap-1.5 text-xs font-semibold border-primary/40 hover:border-primary"
+                  aria-label="Register as Player"
+                  className="gap-1.5 border-primary/40 text-xs font-semibold hover:border-primary"
                 >
                   <UserPlus className="h-3.5 w-3.5 text-primary" />
-                  <span>Register as Player</span>
+                  <span className="hidden sm:inline">Register as Player</span>
                 </Button>
                 <Button variant="ghost" size="sm" asChild className="hidden sm:flex text-xs">
                   <Link to="/admin/login">Admin Login</Link>

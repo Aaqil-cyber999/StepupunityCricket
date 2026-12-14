@@ -464,7 +464,7 @@ export function LiveScoringPanel({
       </datalist>
 
       {/* Scoreboard */}
-      <div className="overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-emerald-950 via-emerald-900/80 to-card p-4">
+      <div className="overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 p-4">
         <div className="flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-wide text-emerald-100/70">
           <span className="truncate">{battingTeam}</span>
           <span className="shrink-0">{inningsLabel}</span>
@@ -601,7 +601,7 @@ export function LiveScoringPanel({
           <button
             type="button"
             onClick={openBatterSheet}
-            className="flex w-full items-center justify-between border-t border-border/60 bg-amber-500/10 px-3 py-2.5 text-left text-sm font-medium text-amber-300"
+            className="flex w-full items-center justify-between border-t border-border/60 bg-warning/10 px-3 py-2.5 text-left text-sm font-medium text-warning-foreground"
           >
             <span className="flex items-center gap-2">
               <UserPlus className="h-4 w-4" />
@@ -707,8 +707,8 @@ export function LiveScoringPanel({
 
       {/* Scoring pad */}
       {complete ? (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center">
-          <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-400" />
+        <div className="rounded-xl border border-success/30 bg-success/10 p-4 text-center">
+          <CheckCircle2 className="mx-auto h-8 w-8 text-success" />
           <div className="mt-1 text-base font-semibold">
             {target !== undefined && totals.runs >= target
               ? "Target reached"
@@ -740,7 +740,7 @@ export function LiveScoringPanel({
               Score this ball
             </span>
             {!ready ? (
-              <span className="text-[10px] text-amber-400">
+              <span className="text-[10px] text-warning-foreground">
                 {slot
                   ? "Select next batter"
                   : live?.needsBowler
@@ -767,7 +767,7 @@ export function LiveScoringPanel({
               type="button"
               disabled={!ready}
               onClick={() => openExtra("WIDE")}
-              className="h-12 rounded-xl border border-amber-500/30 bg-amber-500/10 text-sm font-semibold text-amber-300 transition-colors hover:bg-amber-500/20 disabled:opacity-40"
+              className="h-12 rounded-xl border border-warning/30 bg-warning/10 text-sm font-semibold text-warning-foreground transition-colors hover:bg-warning/20 disabled:opacity-40"
             >
               Wide
             </button>
@@ -775,7 +775,7 @@ export function LiveScoringPanel({
               type="button"
               disabled={!ready}
               onClick={() => openExtra("NO_BALL")}
-              className="h-12 rounded-xl border border-amber-500/30 bg-amber-500/10 text-sm font-semibold text-amber-300 transition-colors hover:bg-amber-500/20 disabled:opacity-40"
+              className="h-12 rounded-xl border border-warning/30 bg-warning/10 text-sm font-semibold text-warning-foreground transition-colors hover:bg-warning/20 disabled:opacity-40"
             >
               No-ball
             </button>
@@ -783,7 +783,7 @@ export function LiveScoringPanel({
               type="button"
               disabled={!ready}
               onClick={() => openExtra("BYE")}
-              className="h-12 rounded-xl border border-sky-500/30 bg-sky-500/10 text-sm font-semibold text-sky-300 transition-colors hover:bg-sky-500/20 disabled:opacity-40"
+              className="h-12 rounded-xl border border-info/30 bg-info/10 text-sm font-semibold text-info-foreground transition-colors hover:bg-info/20 disabled:opacity-40"
             >
               Bye
             </button>
@@ -791,7 +791,7 @@ export function LiveScoringPanel({
               type="button"
               disabled={!ready}
               onClick={() => openExtra("LEG_BYE")}
-              className="h-12 rounded-xl border border-sky-500/30 bg-sky-500/10 text-sm font-semibold text-sky-300 transition-colors hover:bg-sky-500/20 disabled:opacity-40"
+              className="h-12 rounded-xl border border-info/30 bg-info/10 text-sm font-semibold text-info-foreground transition-colors hover:bg-info/20 disabled:opacity-40"
             >
               Leg-bye
             </button>
@@ -1139,7 +1139,7 @@ export function LiveScoringPanel({
           (deleteEntry.runs > 0 ||
             deleteEntry.balls > 0 ||
             deleteEntry.dismissal !== "NOT_OUT") ? (
-            <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-300">
+            <p className="mt-2 rounded-lg border border-warning/30 bg-warning/10 p-2 text-xs text-warning-foreground">
               This batter already has figures recorded. Check the bowler and
               extras after deleting.
             </p>
@@ -1224,7 +1224,7 @@ export function LiveScoringPanel({
       ) : null}
 
       {!complete && !ready && !slot && !live?.needsBowler ? (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+        <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning-foreground">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           Set the striker and bowler before scoring the next ball.
         </div>

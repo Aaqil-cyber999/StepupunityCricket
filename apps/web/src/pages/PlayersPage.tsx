@@ -208,13 +208,13 @@ export function PlayersPage() {
           {filteredPlayers.map((player) => (
             <Card key={player.playerId || player.slug} className="group h-full transition-all hover:border-primary/40 hover:shadow-primary/10 hover:shadow-xl">
               <CardContent className="flex items-center gap-4 p-5 sm:p-6">
-                <Link to={`/players/${player.slug}`} className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background" aria-label={`View ${player.name}'s profile`}>
+                <Link to={`/players/${player.slug}`} className="pressable shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background" aria-label={`View ${player.name}'s profile`}>
                   <PlayerAvatar name={player.name} photoUrl={player.photoUrl} className="h-14 w-14 rounded-2xl text-lg shadow-sm" style={{ backgroundColor: player.teamColor || '#3b82f6' }} />
                 </Link>
 
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex items-center justify-between gap-1">
-                    <Link to={`/players/${player.slug}`} className="truncate text-base font-bold underline-offset-4 transition-colors hover:text-primary hover:underline group-hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Link to={`/players/${player.slug}`} className="pressable truncate text-base font-bold underline-offset-4 transition-colors hover:text-primary hover:underline group-hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       {player.name}
                     </Link>
                     <Badge variant="outline" className="font-mono text-[11px] font-semibold text-primary shrink-0">

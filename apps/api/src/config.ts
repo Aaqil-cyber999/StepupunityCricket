@@ -31,8 +31,28 @@ function positiveInt(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
 }
 
+type CookieSameSite = "lax" | "strict" | "none";
+
+function cookieSameSite(value: string | undefined): CookieSameSite {
+  const normalized = (value ?? "").trim().toLowerCase();
+  return normalized === "none" || normalized === "strict" ? normalized : "lax";
+}
+
 const supabaseUrl = (process.env.SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
 const supabaseServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+
+const corsOrigins = list(
+  process.env.CORS_ORIGINS,
+  isProduction
+    ? []
+    : ["http://localhost:5173", "http://localhost:4173"],
+);
+
+if (isProduction && corsOrigins.length === 0) {
+  throw new Error(
+    "CORS_ORIGINS must list the public web origin(s), for example https://aaqil-cyber999.github.io.",
+  );
+}
 
 export const config = {
   nodeEnv: process.env.NODE_ENV ?? "development",
@@ -42,10 +62,16 @@ export const config = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "12h",
   cookieName: process.env.COOKIE_NAME ?? "su_session",
   csrfCookieName: process.env.CSRF_COOKIE_NAME ?? "su_csrf",
-  corsOrigins: list(process.env.CORS_ORIGINS, [
-    "http://localhost:5173",
-    "http://localhost:4173",
-  ]),
+  /**
+   * GitHub Pages serves the web app from a different site than the API host.
+   * Set COOKIE_SAME_SITE=none (with HTTPS) for that cross-site admin session.
+   * Keep lax when the web app and API share a site (for example a custom
+   * domain with the API on /api or api.example.com).
+   */
+  cookieSameSite: cookieSameSite(process.env.COOKIE_SAME_SITE),
+  /** Optional cookie domain, e.g. .example.com, for a custom-domain setup. */
+  cookieDomain: process.env.COOKIE_DOMAIN?.trim() || undefined,
+  corsOrigins,
   /** Absolute directory used when Supabase Storage is not configured. */
   uploadDir: path.resolve(apiRoot, process.env.UPLOAD_DIR?.trim() || "uploads"),
   /** Hard limit for a single uploaded photo (5 MB by default). */

@@ -47,7 +47,7 @@ export function StaleDataNotice({
     <div
       role="status"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200",
+        "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-foreground",
         className,
       )}
     >
@@ -60,7 +60,7 @@ export function StaleDataNotice({
           variant="ghost"
           size="sm"
           onClick={onRetry}
-          className="h-7 text-amber-200 hover:bg-amber-500/10 hover:text-amber-100"
+          className="h-7 text-warning-foreground hover:bg-warning/10 hover:text-warning-foreground"
         >
           Retry
         </Button>

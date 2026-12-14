@@ -21,8 +21,8 @@ export default defineConfig({
         short_name: 'Step Up Unity',
         description:
           'Live cricket scores, scorecards, standings, leaderboards and player statistics for Step Up Unity X Power Warriors.',
-        theme_color: '#052e16',
-        background_color: '#0f172a',
+        theme_color: '#071011',
+        background_color: '#071011',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '.',

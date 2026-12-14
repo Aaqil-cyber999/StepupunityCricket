@@ -328,7 +328,7 @@ export function AdminTournamentsPage() {
                   <span>Knockout: {knockoutTeamLabel(tournament.knockoutTeams)}</span>
                 </div>
                 {tournament.statusReason ? (
-                  <p className="text-xs text-amber-300/90">
+                  <p className="text-xs text-warning-foreground/90">
                     Status note: {tournament.statusReason}
                   </p>
                 ) : null}

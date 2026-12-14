@@ -66,8 +66,10 @@ export async function verifySessionToken(
 function baseCookie(maxAge: number) {
   return {
     path: "/",
-    sameSite: "lax" as const,
-    secure: config.isProduction,
+    sameSite: config.cookieSameSite,
+    // SameSite=None is only accepted by browsers on secure origins.
+    secure: config.isProduction || config.cookieSameSite === "none",
+    ...(config.cookieDomain ? { domain: config.cookieDomain } : {}),
     maxAge,
   };
 }
@@ -118,8 +120,13 @@ export function clearCsrfCookie(res: Response) {
 
 /**
  * Double-submit CSRF check: the value in the readable cookie must match the
- * X-CSRF-Token header on every mutating request. Combined with SameSite=Lax
- * this blocks cross-site form/fetch submissions.
+ * X-CSRF-Token header on every mutating request. Combined with the SameSite
+ * setting this blocks cross-site form/fetch submissions.
+ *
+ * When the API is served from a different site than the web app (GitHub Pages),
+ * the browser will not expose the API-domain cookie to document.cookie. The
+ * session/login response returns the token in JSON, so the client still has it
+ * in memory for the X-CSRF-Token header.
  */
 export function hasValidCsrf(req: Request): boolean {
   const cookieToken = readCookie(req, config.csrfCookieName);

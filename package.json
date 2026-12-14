@@ -34,6 +34,8 @@
     "@eslint/js": "^9.17.0",
     "@playwright/test": "^1.49.1",
     "concurrently": "^9.1.0",
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.4",
     "embedded-postgres": "^17.10.0-beta.17",
     "eslint": "^9.17.0",
     "prisma": "^6.1.0",

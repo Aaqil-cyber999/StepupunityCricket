@@ -386,7 +386,7 @@ export function PlayerPhotoUpload({
           </p>
         ) : null}
         {success ? (
-          <p className="flex items-start gap-1.5 text-xs font-medium text-emerald-500">
+          <p className="flex items-start gap-1.5 text-xs font-medium text-success">
             <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{success}</span>
           </p>

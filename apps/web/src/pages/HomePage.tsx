@@ -98,16 +98,34 @@ export function HomePage() {
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-transparent" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/5 via-transparent to-transparent" />
-        <div className="container relative mx-auto px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
+        <div className="container relative mx-auto px-4 pt-12 pb-20 sm:px-6 sm:pt-16 sm:pb-24 lg:px-8 lg:pt-20 lg:pb-28">
           <div className="mx-auto max-w-4xl text-center">
             <Badge variant="success" className="mb-6">
               <Activity className="mr-1 h-3 w-3" />
               Live Cricket Tournament Platform
             </Badge>
             <h1 className="mb-6 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
-              Step Up Unity
-              <br />
-              <span className="text-primary">X Power Warriors</span>
+              <span className="relative inline-flex flex-col items-center py-2">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-0 flex select-none items-center justify-center font-black leading-none text-primary/25 dark:text-primary/30 text-[7.5rem] sm:text-[9.5rem] md:text-[11.5rem] lg:text-[13.5rem]"
+                  style={{
+                    transform: "perspective(600px) rotateX(12deg) rotateY(-10deg)",
+                    textShadow:
+                      "1px 1px 0 rgba(21,128,61,0.35), 2px 2px 0 rgba(21,128,61,0.3), 3px 3px 0 rgba(20,83,45,0.28), 4px 4px 0 rgba(20,83,45,0.24), 5px 5px 0 rgba(20,83,45,0.2), 6px 6px 0 rgba(5,46,22,0.18), 10px 14px 24px rgba(0,0,0,0.22)",
+                  }}
+                >
+                  X
+                </span>
+                <span className="relative z-10">
+                  <span className="text-green-800 dark:text-green-600">Step Up</span>{" "}
+                  <span className="text-black dark:text-white">Unity</span>
+                </span>
+                <span className="relative z-10 mt-1">
+                  <span className="text-black dark:text-white">Power</span>{" "}
+                  <span className="text-primary">Warriors</span>
+                </span>
+              </span>
               <br />
               <span className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl">
                 Cricket Tournament Platform
@@ -302,7 +320,7 @@ export function HomePage() {
             <div className="absolute top-0 right-0 h-32 w-32 bg-gradient-to-br from-blue-500/10 to-transparent blur-2xl" />
             <CardHeader className="relative">
               <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-blue-500/10">
-                <Calendar className="h-6 w-6 text-blue-400" />
+                <Calendar className="h-6 w-6 text-blue-600 dark:text-blue-400" />
               </div>
               <CardTitle>Live Scorecards</CardTitle>
               <CardDescription>Ball-by-ball scorecards that update live on match day</CardDescription>
@@ -312,7 +330,7 @@ export function HomePage() {
             <div className="absolute top-0 right-0 h-32 w-32 bg-gradient-to-br from-purple-500/10 to-transparent blur-2xl" />
             <CardHeader className="relative">
               <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-purple-500/10">
-                <BarChart3 className="h-6 w-6 text-purple-400" />
+                <BarChart3 className="h-6 w-6 text-purple-600 dark:text-purple-400" />
               </div>
               <CardTitle>Player Statistics</CardTitle>
               <CardDescription>Batting and bowling numbers built from every completed scorecard</CardDescription>
@@ -322,7 +340,7 @@ export function HomePage() {
             <div className="absolute top-0 right-0 h-32 w-32 bg-gradient-to-br from-amber-500/10 to-transparent blur-2xl" />
             <CardHeader className="relative">
               <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-amber-500/10">
-                <Users className="h-6 w-6 text-amber-400" />
+                <Users className="h-6 w-6 text-amber-600 dark:text-amber-400" />
               </div>
               <CardTitle>Leaderboards</CardTitle>
               <CardDescription>Top run scorers, wicket takers and team rankings at a glance</CardDescription>

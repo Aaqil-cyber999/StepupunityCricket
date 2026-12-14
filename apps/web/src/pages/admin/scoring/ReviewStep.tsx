@@ -241,8 +241,8 @@ export function CompletedView({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-6 text-center">
-        <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
+      <div className="rounded-2xl border border-success/30 bg-success/10 p-6 text-center">
+        <CheckCircle2 className="mx-auto h-10 w-10 text-success" />
         <h2 className="mt-2 text-xl font-bold sm:text-2xl">Scorecard finalized</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Saved at{" "}
@@ -256,7 +256,7 @@ export function CompletedView({
           <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Result
           </div>
-          <div className="mt-0.5 text-lg font-bold text-emerald-300 sm:text-xl">
+          <div className="mt-0.5 text-lg font-bold text-success-foreground sm:text-xl">
             {match.result}
           </div>
         </div>

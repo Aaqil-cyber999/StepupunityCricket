@@ -11,6 +11,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { useAdminAuth } from "@/lib/adminAuth"
 import { ApiError } from "@/lib/api"
 
@@ -86,7 +87,6 @@ export function AdminLoginPage() {
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-background">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/10 via-transparent to-transparent" />
       <div className="pointer-events-none absolute -top-32 left-1/2 h-80 w-[42rem] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
-
       <header className="relative z-10 flex items-center justify-between px-4 py-5 sm:px-8">
         <Link
           to="/"
@@ -99,12 +99,15 @@ export function AdminLoginPage() {
             Step Up Unity <span className="text-primary">X Power Warriors</span>
           </span>
         </Link>
-        <Button variant="ghost" size="sm" asChild>
-          <Link to="/">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Public website
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/" aria-label="Public website">
+              <ArrowLeft className="h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">Public website</span>
+            </Link>
+          </Button>
+        </div>
       </header>
 
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
@@ -139,7 +142,7 @@ export function AdminLoginPage() {
               {sessionError ? (
                 <div
                   role="alert"
-                  className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200"
+                  className="mb-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning-foreground"
                 >
                   {sessionError}
                 </div>

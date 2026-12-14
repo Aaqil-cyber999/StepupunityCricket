@@ -79,7 +79,7 @@ function StatCard({
 
   if (!to) return card
 
-  return <Link to={to}>{card}</Link>
+  return <Link to={to} className="pressable block">{card}</Link>
 }
 
 export function AdminDashboard() {
@@ -147,12 +147,12 @@ export function AdminDashboard() {
       </div>
 
       {pendingCount > 0 && (
-        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-semibold text-amber-200">
+            <p className="text-sm font-semibold text-warning-foreground">
               {pendingCount} pending player application{pendingCount !== 1 ? "s" : ""} awaiting approval
             </p>
-            <p className="mt-0.5 text-xs text-amber-200/80">
+            <p className="mt-0.5 text-xs text-warning-foreground/80">
               Review and approve or reject new player applications.
             </p>
           </div>
@@ -163,12 +163,12 @@ export function AdminDashboard() {
       )}
 
       {user?.mustChangePassword ? (
-        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-semibold text-amber-200">
+            <p className="text-sm font-semibold text-warning-foreground">
               Your account is using a temporary password
             </p>
-            <p className="mt-0.5 text-xs text-amber-200/80">
+            <p className="mt-0.5 text-xs text-warning-foreground/80">
               Change it before sharing access to the admin portal.
             </p>
           </div>
@@ -294,8 +294,8 @@ export function AdminDashboard() {
                 to={`/admin/matches/${fixture.id}/score`}
                 className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/40 hover:bg-accent/40"
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/10">
-                  <FileText className="h-4 w-4 text-amber-400" />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-warning/10">
+                  <FileText className="h-4 w-4 text-warning" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">
@@ -320,8 +320,8 @@ export function AdminDashboard() {
                 to={`/admin/matches/${match.setup.fixtureId}/score`}
                 className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/40 hover:bg-accent/40"
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10">
-                  <ClipboardCheck className="h-4 w-4 text-emerald-400" />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success/10">
+                  <ClipboardCheck className="h-4 w-4 text-success" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">

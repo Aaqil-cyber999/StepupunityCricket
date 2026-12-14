@@ -164,7 +164,7 @@ export function PlayerProfilePage() {
         <div className="h-2 w-full" style={{ backgroundImage: `linear-gradient(to right, ${player.teamColor || '#3b82f6'}, #34d399)` }} />
         <CardContent className="p-6 sm:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-            <PlayerAvatar name={player.name} photoUrl={player.photoUrl} className="h-24 w-24 rounded-2xl text-3xl shadow-lg ring-2 ring-white/10" style={{ backgroundColor: player.teamColor || '#3b82f6' }} />
+            <PlayerAvatar name={player.name} photoUrl={player.photoUrl} className="h-24 w-24 rounded-2xl text-3xl shadow-lg ring-2 ring-border" style={{ backgroundColor: player.teamColor || '#3b82f6' }} />
 
             <div className="min-w-0 flex-1">
               <div className="mb-3 flex flex-wrap items-center gap-2 sm:gap-3">
@@ -190,7 +190,7 @@ export function PlayerProfilePage() {
                 <span>•</span>
                 <span>Age {player.age}</span>
                 <span>•</span>
-                <span className="flex items-center gap-1 text-emerald-400 font-medium">
+                <span className="flex items-center gap-1 text-success font-medium">
                   <UserCheck className="h-3.5 w-3.5" />
                   Permanent Profile
                 </span>

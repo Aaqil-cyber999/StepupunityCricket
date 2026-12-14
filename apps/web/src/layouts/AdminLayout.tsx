@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { BackButton } from "@/components/layout/BackButton"
+import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { useAdminAuth } from "@/lib/adminAuth"
 import { cn } from "@/lib/utils"
 
@@ -77,7 +78,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  "pressable flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                   isActive
                     ? "bg-primary/10 text-primary"
                     : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -104,7 +105,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Link
           to="/"
           onClick={onNavigate}
-          className="mb-1 flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+          className="pressable mb-1 flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
         >
           <ExternalLink className="h-3.5 w-3.5" />
           View public website
@@ -182,6 +183,7 @@ export function AdminLayout() {
             </span>
           </div>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Button variant="ghost" size="sm" asChild>
               <Link to="/">
                 <ExternalLink className="mr-2 h-4 w-4" />
