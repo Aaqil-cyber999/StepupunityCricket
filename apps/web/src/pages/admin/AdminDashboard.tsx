@@ -1,11 +1,15 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import {
   Activity,
   Calendar,
+  Check,
   ChevronRight,
   ClipboardCheck,
+  Copy,
   FileText,
+  ImagePlus,
+  Loader2,
   Plus,
   Settings,
   ShieldAlert,
@@ -25,6 +29,7 @@ import {
 } from "@/data/scoring"
 import { useAdminAuth } from "@/lib/adminAuth"
 import { apiFetch } from "@/lib/api"
+import { uploadPlayerPhoto } from "@/lib/photoUpload"
 
 interface DraftRow {
   fixture: Fixture
@@ -88,6 +93,33 @@ export function AdminDashboard() {
   const [completed, setCompleted] = useState<CompletedMatch[]>([])
   const [summary, setSummary] = useState<AdminSummary | null>(null)
   const [summaryError, setSummaryError] = useState<string | null>(null)
+  const [showPhotoUploader, setShowPhotoUploader] = useState(false)
+  const [uploadingPhotos, setUploadingPhotos] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([])
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null)
+  const photoInputRef = useRef<HTMLInputElement | null>(null)
+
+  const handlePhotoFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return
+    setUploadingPhotos(true)
+    setPhotoError(null)
+    try {
+      const urls: string[] = []
+      for (const file of Array.from(files)) {
+        const result = await uploadPlayerPhoto(file, {
+          scope: "admin",
+        })
+        urls.push(result.url)
+      }
+      setUploadedPhotos((prev) => [...urls, ...prev])
+    } catch (caught) {
+      setPhotoError(caught instanceof Error ? caught.message : "Photo upload failed.")
+    } finally {
+      setUploadingPhotos(false)
+      if (photoInputRef.current) photoInputRef.current.value = ""
+    }
+  }
   const [liveMatchRoute, setLiveMatchRoute] = useState<string>("/admin/matches")
 
   useEffect(() => {
@@ -267,6 +299,93 @@ export function AdminDashboard() {
                 Tournament settings
               </Link>
             </Button>
+            <Button
+              type="button"
+              className="h-12 justify-start"
+              variant="outline"
+              onClick={() => setShowPhotoUploader((prev) => !prev)}
+            >
+              <ImagePlus className="mr-2 h-4 w-4" />
+              Add photos
+            </Button>
+            {showPhotoUploader ? (
+              <div className="mt-2 rounded-xl border border-border bg-accent/20 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold">Upload photos to storage</div>
+                    <p className="text-xs text-muted-foreground">
+                      JPG, PNG or WebP up to 5 MB each.
+                    </p>
+                  </div>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    className="hidden"
+                    onChange={(event) => void handlePhotoFiles(event.target.files)}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={uploadingPhotos}
+                    onClick={() => photoInputRef.current?.click()}
+                  >
+                    {uploadingPhotos ? (
+                      <>
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        Uploading…
+                      </>
+                    ) : (
+                      <>
+                        <ImagePlus className="mr-1.5 h-3.5 w-3.5" />
+                        Choose photos
+                      </>
+                    )}
+                  </Button>
+                </div>
+                {photoError ? (
+                  <p className="text-xs text-destructive">{photoError}</p>
+                ) : null}
+                {uploadedPhotos.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {uploadedPhotos.map((url) => (
+                      <div
+                        key={url}
+                        className="group relative overflow-hidden rounded-lg border border-border bg-card"
+                      >
+                        <img
+                          src={url}
+                          alt="Uploaded"
+                          className="h-24 w-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(url)
+                            setCopiedUrl(url)
+                            window.setTimeout(() => setCopiedUrl(null), 2000)
+                          }}
+                          className="flex w-full items-center justify-center gap-1 border-t border-border bg-background/90 px-2 py-1 text-[11px] font-medium hover:text-primary"
+                        >
+                          {copiedUrl === url ? (
+                            <>
+                              <Check className="h-3 w-3 text-primary" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              Copy URL
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
 

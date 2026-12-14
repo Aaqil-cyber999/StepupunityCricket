@@ -531,7 +531,7 @@ publicRouter.get("/teams", async (c) => {
     orderBy: [asc(schema.teams.name)],
     with: {
       tournament: true,
-      player: true,
+      player_captainPlayerId: true,
       teamMemberships: {
         where: isNull(schema.teamMemberships.leftAt),
         with: { player: true },
@@ -549,7 +549,9 @@ publicRouter.get("/teams", async (c) => {
     color: team.colorHex,
     founded: 2024,
     homeGround: team.tournament?.venue ?? "Main Stadium",
-    captain: team.player ? playerName(team.player) : "TBC",
+    captain: team.player_captainPlayerId
+      ? playerName(team.player_captainPlayerId)
+      : "TBC",
     coach: "Head Coach",
     about: `${team.name} is a registered team for ${team.tournament?.name ?? "the current season"}.`,
     tournaments: 1,
@@ -569,7 +571,7 @@ publicRouter.get("/teams/:slug", async (c) => {
   const items = await db.query.teams.findMany({
     with: {
       tournament: true,
-      player: true,
+      player_captainPlayerId: true,
       teamMemberships: {
         where: isNull(schema.teamMemberships.leftAt),
         with: {
@@ -619,7 +621,9 @@ publicRouter.get("/teams/:slug", async (c) => {
     color: item.colorHex,
     founded: 2024,
     homeGround: item.tournament?.venue ?? "Main Stadium",
-    captain: item.player ? playerName(item.player) : "TBC",
+    captain: item.player_captainPlayerId
+      ? playerName(item.player_captainPlayerId)
+      : "TBC",
     coach: "Head Coach",
     about: `${item.name} is a registered team for ${item.tournament?.name ?? "the current season"}.`,
     tournaments: 1,

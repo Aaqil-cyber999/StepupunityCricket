@@ -188,10 +188,10 @@ export function HomePage() {
                 </div>
                 <div className="truncate text-xs text-muted-foreground">{topBowler.team}</div>
               </div>
-              <div className="mt-3 flex items-baseline justify-between border-t border-border/60 pt-2.5">
-                <div>
-                  <span className="text-2xl font-extrabold text-primary">{topBowler.wickets}</span>
-                  <span className="ml-1 text-xs font-medium text-muted-foreground">wkts</span>
+              <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2.5">
+                <div className="inline-flex items-baseline gap-1 rounded-lg bg-primary/15 px-2.5 py-1 text-primary ring-1 ring-primary/35">
+                  <span className="text-2xl font-black leading-none">{topBowler.wickets}</span>
+                  <span className="text-xs font-semibold">wkts</span>
                 </div>
                 <div className="text-right text-[11px] text-muted-foreground">
                   {topBowler.economy !== null ? `Econ ${topBowler.economy.toFixed(2)}` : `${topBowler.matches} M`}
@@ -224,10 +224,10 @@ export function HomePage() {
                 </div>
                 <div className="truncate text-xs text-muted-foreground">{topBatter.team}</div>
               </div>
-              <div className="mt-3 flex items-baseline justify-between border-t border-border/60 pt-2.5">
-                <div>
-                  <span className="text-2xl font-extrabold text-primary">{topBatter.runs}</span>
-                  <span className="ml-1 text-xs font-medium text-muted-foreground">runs</span>
+              <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2.5">
+                <div className="inline-flex items-baseline gap-1 rounded-lg bg-primary/15 px-2.5 py-1 text-primary ring-1 ring-primary/35">
+                  <span className="text-2xl font-black leading-none">{topBatter.runs}</span>
+                  <span className="text-xs font-semibold">runs</span>
                 </div>
                 <div className="text-right text-[11px] text-muted-foreground">
                   {topBatter.strikeRate !== null ? `SR ${topBatter.strikeRate.toFixed(1)}` : `${topBatter.matches} M`}
@@ -277,22 +277,102 @@ export function HomePage() {
                 ))}
               </span>
             </h1>
-            <p className="mb-10 text-lg text-muted-foreground sm:text-xl">
+            <p className="mb-6 text-sm text-muted-foreground sm:hidden">
+              Live scores, standings &amp; stats.
+            </p>
+            <p className="mb-10 hidden text-lg text-muted-foreground sm:block sm:text-xl">
               Follow every match ball by ball, with live scores, standings, leaderboards and
               player statistics — all in one place.
             </p>
-            <div className="flex flex-col gap-4 sm:flex-row sm:justify-center">
+
+            {/* Mobile / Tablet All-Time Leaders */}
+            {(topBowler || topBatter) && (
+              <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:hidden text-left">
+                {topBowler && (
+                  <Link
+                    to={`/players/${topBowler.slug}`}
+                    className="hero-float-left group rounded-2xl border border-border/70 bg-card/90 p-3 sm:p-4 shadow-lg backdrop-blur-md transition-colors hover:border-primary/60"
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3 w-3 shrink-0">
+                          <circle cx="12" cy="12" r="10" fill="currentColor" opacity="0.9" />
+                          <path d="M6 7c3.5 3.5 8.5 6.5 12 10" stroke="#ffffff" strokeWidth="1.6" strokeDasharray="2 2" strokeLinecap="round" fill="none" />
+                        </svg>
+                        Wickets
+                      </span>
+                      <span className="hidden sm:inline text-[11px] font-medium text-muted-foreground">All-Time</span>
+                    </div>
+                    <div className="mt-2 truncate text-sm sm:text-base font-bold group-hover:text-primary">
+                      {topBowler.name}
+                    </div>
+                    <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                      {topBowler.team}
+                    </div>
+                    <div className="mt-2.5 inline-flex items-baseline gap-1 rounded-lg bg-primary/15 px-2.5 py-1 text-primary ring-1 ring-primary/35">
+                      <span className="text-lg sm:text-xl font-black leading-none">{topBowler.wickets}</span>
+                      <span className="text-[11px] font-semibold">wkts</span>
+                    </div>
+                  </Link>
+                )}
+                {topBatter && (
+                  <Link
+                    to={`/players/${topBatter.slug}`}
+                    className="hero-float-right group rounded-2xl border border-border/70 bg-card/90 p-3 sm:p-4 shadow-lg backdrop-blur-md transition-colors hover:border-primary/60"
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3 w-3 shrink-0">
+                          <g transform="rotate(35 12 12)">
+                            <rect x="10.8" y="2" width="2.4" height="6" rx="1" fill="currentColor" opacity="0.65" />
+                            <path d="M10 8 L8.5 9.5 L8.5 20 Q8.5 22 12 22 Q15.5 22 15.5 20 L15.5 9.5 L14 8 Z" fill="currentColor" />
+                          </g>
+                        </svg>
+                        Runs
+                      </span>
+                      <span className="hidden sm:inline text-[11px] font-medium text-muted-foreground">All-Time</span>
+                    </div>
+                    <div className="mt-2 truncate text-sm sm:text-base font-bold group-hover:text-primary">
+                      {topBatter.name}
+                    </div>
+                    <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                      {topBatter.team}
+                    </div>
+                    <div className="mt-2.5 inline-flex items-baseline gap-1 rounded-lg bg-primary/15 px-2.5 py-1 text-primary ring-1 ring-primary/35">
+                      <span className="text-lg sm:text-xl font-black leading-none">{topBatter.runs}</span>
+                      <span className="text-[11px] font-semibold">runs</span>
+                    </div>
+                  </Link>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
               <Button size="lg" asChild className="group">
                 <Link to="/tournaments">
                   Browse Tournaments
                   <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Link>
               </Button>
+              {liveMatch ? (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  asChild
+                  className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
+                >
+                  <Link to={`/matches/${liveMatch.id}`}>
+                    <span className="mr-2 h-2 w-2 animate-pulse rounded-full bg-primary" />
+                    Live: {liveMatch.teamA.short} vs {liveMatch.teamB.short}
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-center">
               <Button size="lg" variant="outline" asChild>
                 <Link to="/matches">View Matches</Link>
               </Button>
-            </div>
-            <div className="mt-4 flex justify-center">
               <Button size="lg" variant="secondary" asChild>
                 <Link to="/leaderboards">
                   <BarChart3 className="mr-2 h-4 w-4" />
@@ -300,62 +380,6 @@ export function HomePage() {
                 </Link>
               </Button>
             </div>
-
-            {/* Mobile / Tablet All-Time Leaders */}
-            {(topBowler || topBatter) && (
-              <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:hidden text-left">
-                {topBowler && (
-                  <Link
-                    to={`/players/${topBowler.slug}`}
-                    className="hero-float-left group rounded-2xl border border-border/70 bg-card/90 p-4 shadow-lg backdrop-blur-md transition-colors hover:border-primary/60"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
-                        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 shrink-0">
-                          <circle cx="12" cy="12" r="10" fill="currentColor" opacity="0.9" />
-                          <path d="M6 7c3.5 3.5 8.5 6.5 12 10" stroke="#ffffff" strokeWidth="1.6" strokeDasharray="2 2" strokeLinecap="round" fill="none" />
-                        </svg>
-                        Most Wickets
-                      </span>
-                      <span className="text-[11px] font-medium text-muted-foreground">All-Time</span>
-                    </div>
-                    <div className="mt-2.5 truncate text-base font-bold group-hover:text-primary">
-                      {topBowler.name}
-                    </div>
-                    <div className="mt-0.5 flex items-baseline justify-between text-xs text-muted-foreground">
-                      <span className="truncate">{topBowler.team}</span>
-                      <span className="font-bold text-primary">{topBowler.wickets} wkts</span>
-                    </div>
-                  </Link>
-                )}
-                {topBatter && (
-                  <Link
-                    to={`/players/${topBatter.slug}`}
-                    className="hero-float-right group rounded-2xl border border-border/70 bg-card/90 p-4 shadow-lg backdrop-blur-md transition-colors hover:border-primary/60"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
-                        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 shrink-0">
-                          <g transform="rotate(35 12 12)">
-                            <rect x="10.8" y="2" width="2.4" height="6" rx="1" fill="currentColor" opacity="0.65" />
-                            <path d="M10 8 L8.5 9.5 L8.5 20 Q8.5 22 12 22 Q15.5 22 15.5 20 L15.5 9.5 L14 8 Z" fill="currentColor" />
-                          </g>
-                        </svg>
-                        Top Scorer
-                      </span>
-                      <span className="text-[11px] font-medium text-muted-foreground">All-Time</span>
-                    </div>
-                    <div className="mt-2.5 truncate text-base font-bold group-hover:text-primary">
-                      {topBatter.name}
-                    </div>
-                    <div className="mt-0.5 flex items-baseline justify-between text-xs text-muted-foreground">
-                      <span className="truncate">{topBatter.team}</span>
-                      <span className="font-bold text-primary">{topBatter.runs} runs</span>
-                    </div>
-                  </Link>
-                )}
-              </div>
-            )}
 
             {loading ? (
               <div className="mx-auto mt-10 max-w-3xl text-left">

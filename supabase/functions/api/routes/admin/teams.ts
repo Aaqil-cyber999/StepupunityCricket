@@ -35,7 +35,10 @@ async function loadTeamWithDetails(teamId: string) {
     where: eq(schema.teams.id, teamId),
     with: {
       tournament: { columns: { id: true, name: true, maxSquadSize: true, startDate: true } },
-      player: {
+      player_captainPlayerId: {
+        columns: { id: true, firstName: true, lastName: true, displayName: true },
+      },
+      player_viceCaptainPlayerId: {
         columns: { id: true, firstName: true, lastName: true, displayName: true },
       },
       teamMemberships: {
@@ -60,7 +63,8 @@ async function loadTeamWithDetails(teamId: string) {
   });
   if (!team) return null;
   const {
-    player: captain,
+    player_captainPlayerId: captain,
+    player_viceCaptainPlayerId: viceCaptain,
     teamMemberships: memberships,
     matches_teamAId,
     matches_teamBId,
@@ -69,7 +73,7 @@ async function loadTeamWithDetails(teamId: string) {
   return {
     ...rest,
     captain,
-    viceCaptain: null,
+    viceCaptain,
     memberships,
     _count: {
       matchesAsTeamA: matches_teamAId.length,
@@ -86,7 +90,10 @@ teamsRouter.get("/", async (c) => {
     limit: 200,
     with: {
       tournament: { columns: { id: true, name: true, maxSquadSize: true, startDate: true } },
-      player: {
+      player_captainPlayerId: {
+        columns: { id: true, firstName: true, lastName: true, displayName: true },
+      },
+      player_viceCaptainPlayerId: {
         columns: { id: true, firstName: true, lastName: true, displayName: true },
       },
       teamMemberships: {
@@ -117,10 +124,18 @@ teamsRouter.get("/", async (c) => {
         new Date(a.tournament.startDate).getTime();
       return dateDiff !== 0 ? dateDiff : a.name.localeCompare(b.name);
     })
-    .map(({ player, teamMemberships, matches_teamAId, matches_teamBId, ...rest }) => ({
-      ...rest,
-      captain: player,
-      viceCaptain: null,
+    .map(
+      ({
+        player_captainPlayerId,
+        player_viceCaptainPlayerId,
+        teamMemberships,
+        matches_teamAId,
+        matches_teamBId,
+        ...rest
+      }) => ({
+        ...rest,
+        captain: player_captainPlayerId,
+        viceCaptain: player_viceCaptainPlayerId,
       memberships: teamMemberships,
       _count: {
         matchesAsTeamA: matches_teamAId.length,

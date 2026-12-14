@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Link, useParams } from "react-router-dom"
+import { Link, useNavigate, useParams } from "react-router-dom"
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Check,
   ClipboardList,
+  Pause,
+  Plus,
   Save,
   Trophy,
   Trash2,
@@ -247,6 +249,8 @@ function ScoringPageSkeleton() {
 
 export function AdminScoringWizard() {
   const { id } = useParams()
+  const navigate = useNavigate()
+  const [holdingMatch, setHoldingMatch] = useState(false)
   const [fixture, setFixture] = useState<Fixture>(
     () => getFixture(id) ?? emptyFixture(id ?? ""),
   )
@@ -801,6 +805,39 @@ export function AdminScoringWizard() {
                         ? `Draft ${savedAt}`
                         : "Draft"}
             </span>
+            {!completed ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={holdingMatch}
+                onClick={async () => {
+                  if (!id) return
+                  setHoldingMatch(true)
+                  try {
+                    await flushLiveDraft()
+                    await apiFetch(`/admin/matches/${id}`, {
+                      method: "PATCH",
+                      body: { status: "SCHEDULED", resultNote: "On Hold" },
+                    })
+                    navigate("/admin/matches")
+                  } catch (caught) {
+                    setLiveSaveError(errorMessage(caught))
+                  } finally {
+                    setHoldingMatch(false)
+                  }
+                }}
+              >
+                <Pause className="mr-1.5 h-3.5 w-3.5" />
+                {holdingMatch ? "Holding…" : "Hold match"}
+              </Button>
+            ) : null}
+            <Button variant="secondary" size="sm" asChild>
+              <Link to="/admin/matches#new-fixture-card">
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                New match
+              </Link>
+            </Button>
             <Button variant="ghost" size="sm" asChild>
               <Link to="/admin/dashboard">Exit</Link>
             </Button>

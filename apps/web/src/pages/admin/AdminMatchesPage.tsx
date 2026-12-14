@@ -1,11 +1,13 @@
 import { useMemo, useState, type FormEvent } from "react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import {
   CalendarPlus,
   ClipboardList,
   FolderPlus,
   Loader2,
   MapPin,
+  Pause,
+  Play,
   Plus,
   Trash2,
   Trophy,
@@ -76,6 +78,7 @@ interface MatchRow {
   round: number | null
   scheduledAt: string
   venue: string | null
+  resultNote?: string | null
   group: { id: string; name: string } | null
   tournament: { id: string; name: string; slug: string }
   teamA: TeamOption
@@ -217,10 +220,12 @@ const editableStatuses: MatchStatus[] = [
 function MatchStatusControl({
   match,
   onUpdated,
+  onStartScorecard,
   setError,
 }: {
   match: MatchRow
   onUpdated: () => void
+  onStartScorecard: (match: MatchRow) => void
   setError: (value: string | null) => void
 }) {
   const [busy, setBusy] = useState(false)
@@ -229,14 +234,17 @@ function MatchStatusControl({
     return <span className="text-xs text-muted-foreground">Final</span>
   }
 
-  const change = async (status: string) => {
-    if (!status || status === match.status) return
+  const change = async (status: string, resultNote?: string | null) => {
+    if (!status) return
     setBusy(true)
     setError(null)
     try {
       await apiFetch(`/admin/matches/${match.id}`, {
         method: "PATCH",
-        body: { status },
+        body: {
+          status,
+          ...(resultNote !== undefined ? { resultNote } : {}),
+        },
       })
       onUpdated()
     } catch (caught) {
@@ -246,20 +254,70 @@ function MatchStatusControl({
     }
   }
 
+  const startOrResume = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await apiFetch(`/admin/matches/${match.id}`, {
+        method: "PATCH",
+        body: { status: "LIVE", resultNote: null },
+      })
+      onStartScorecard(match)
+    } catch (caught) {
+      setError(errorMessage(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
-    <AdminSelect
-      value={match.status}
-      onChange={(event) => void change(event.target.value)}
-      disabled={busy}
-      className="h-8 w-32 text-xs"
-      aria-label={`Change status for ${match.teamA.name} versus ${match.teamB.name}`}
-    >
-      {editableStatuses.map((status) => (
-        <option key={status} value={status}>
-          {matchStatusLabels[status]}
-        </option>
-      ))}
-    </AdminSelect>
+    <div className="flex flex-wrap items-center gap-1.5">
+      <AdminSelect
+        value={match.status}
+        onChange={(event) => {
+          if (event.target.value !== match.status) {
+            void change(event.target.value)
+          }
+        }}
+        disabled={busy}
+        className="h-8 w-28 text-xs"
+        aria-label={`Change status for ${match.teamA.name} versus ${match.teamB.name}`}
+      >
+        {editableStatuses.map((status) => (
+          <option key={status} value={status}>
+            {matchStatusLabels[status]}
+          </option>
+        ))}
+      </AdminSelect>
+      {match.status === "LIVE" ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-8 gap-1 px-2 text-xs"
+          disabled={busy}
+          onClick={() => void change("SCHEDULED", "On Hold")}
+          title="Put this live match on hold without losing the scorecard"
+        >
+          <Pause className="h-3 w-3" />
+          Hold
+        </Button>
+      ) : null}
+      {match.status === "SCHEDULED" ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="h-8 gap-1 px-2 text-xs"
+          disabled={busy}
+          onClick={() => void startOrResume()}
+          title={match.resultNote === "On Hold" ? "Resume held match" : "Start match now"}
+        >
+          <Play className="h-3 w-3" />
+          {match.resultNote === "On Hold" ? "Resume" : "Start"}
+        </Button>
+      ) : null}
+    </div>
   )
 }
 
@@ -788,6 +846,7 @@ function KnockoutCard({
 }
 
 export function AdminMatchesPage() {
+  const navigate = useNavigate()
   const [selectedTournamentId, setSelectedTournamentId] = useState("")
   const [statusFilter, setStatusFilter] = useState("")
   const [form, setForm] = useState<MatchForm>(emptyForm)
@@ -1015,8 +1074,7 @@ export function AdminMatchesPage() {
     }
   }
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const createMatch = async (startImmediately: boolean) => {
     setFormError(null)
     setNotice(null)
 
@@ -1040,7 +1098,7 @@ export function AdminMatchesPage() {
 
     setSubmitting(true)
     try {
-      await apiFetch("/admin/matches", {
+      const created = await apiFetch<MatchRow>("/admin/matches", {
         method: "POST",
         body: {
           tournamentId,
@@ -1052,6 +1110,15 @@ export function AdminMatchesPage() {
           venue: form.venue.trim() || undefined,
         },
       })
+      if (startImmediately) {
+        await apiFetch(`/admin/matches/${created.id}`, {
+          method: "PATCH",
+          body: { status: "LIVE", resultNote: null },
+        })
+        openScorecard(created)
+        navigate(`/admin/matches/${created.id}/score`)
+        return
+      }
       setForm((prev) => ({
         ...emptyForm(),
         stage: prev.stage,
@@ -1065,6 +1132,11 @@ export function AdminMatchesPage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    await createMatch(false)
   }
 
   const deleteMatch = async (match: MatchRow) => {
@@ -1108,6 +1180,19 @@ export function AdminMatchesPage() {
         title="Matches & Scoring"
         description="Add teams, split them into groups, create fixtures and open the scorecard entry screen."
       >
+        <Button
+          type="button"
+          size="sm"
+          onClick={() =>
+            document
+              .getElementById("new-fixture-card")
+              ?.scrollIntoView({ behavior: "smooth", block: "center" })
+          }
+          disabled={!tournamentId}
+        >
+          <Play className="mr-1.5 h-3.5 w-3.5" />
+          Start New Match
+        </Button>
         <AdminSelect
           value={tournamentId}
           onChange={(event) => setSelectedTournamentId(event.target.value)}
@@ -1151,7 +1236,7 @@ export function AdminMatchesPage() {
       {tournamentId ? (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="min-w-0 space-y-6">
-            <Card>
+            <Card id="new-fixture-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <ClipboardList className="h-4 w-4 text-primary" />
@@ -1218,12 +1303,21 @@ export function AdminMatchesPage() {
                           </TableCell>
                           <TableCell>
                             <div className="space-y-1.5">
-                              <Badge variant={statusVariant(match.status)}>
-                                {matchStatusLabels[match.status]}
-                              </Badge>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge variant={statusVariant(match.status)}>
+                                  {matchStatusLabels[match.status]}
+                                </Badge>
+                                {match.status === "SCHEDULED" && match.resultNote === "On Hold" ? (
+                                  <Badge variant="warning">On Hold</Badge>
+                                ) : null}
+                              </div>
                               <MatchStatusControl
                                 match={match}
                                 onUpdated={refreshAll}
+                                onStartScorecard={(target) => {
+                                  openScorecard(target)
+                                  navigate(`/admin/matches/${target.id}/score`)
+                                }}
                                 setError={setFormError}
                               />
                             </div>
@@ -1267,7 +1361,7 @@ export function AdminMatchesPage() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card id="new-fixture-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <FolderPlus className="h-4 w-4 text-primary" />
@@ -1441,7 +1535,7 @@ export function AdminMatchesPage() {
           </div>
 
           <div className="space-y-6">
-            <Card>
+            <Card id="new-fixture-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <Plus className="h-4 w-4 text-primary" />
@@ -1520,7 +1614,7 @@ export function AdminMatchesPage() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card id="new-fixture-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <CalendarPlus className="h-4 w-4 text-primary" />
@@ -1618,18 +1712,34 @@ export function AdminMatchesPage() {
                     />
                   </AdminField>
 
-                  <Button
-                    type="submit"
-                    className="w-full"
-                    disabled={submitting || teams.length < 2}
-                  >
-                    {submitting ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <CalendarPlus className="mr-2 h-4 w-4" />
-                    )}
-                    Schedule match
-                  </Button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      className="w-full"
+                      disabled={submitting || teams.length < 2}
+                    >
+                      {submitting ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <CalendarPlus className="mr-2 h-4 w-4" />
+                      )}
+                      Schedule
+                    </Button>
+                    <Button
+                      type="button"
+                      className="w-full"
+                      disabled={submitting || teams.length < 2}
+                      onClick={() => void createMatch(true)}
+                    >
+                      {submitting ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Play className="mr-2 h-4 w-4" />
+                      )}
+                      Start New Match
+                    </Button>
+                  </div>
                 </form>
               </CardContent>
             </Card>
