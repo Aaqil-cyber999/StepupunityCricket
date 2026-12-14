@@ -180,23 +180,130 @@ button:not(:disabled):active,
     animation: none;
   }
 
-  .hero-x-float {
-    animation: none;
+  .brand-name-hover,
+  .brand-name-hover .brand-word,
+  .brand-name-hover .brand-underline,
+  .brand-name-hover .brand-glow,
+  .brand-nav-hover,
+  .brand-nav-hover .brand-nav-icon {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
   }
 }
 
-@keyframes hero-x-float {
-  0%,
+@keyframes brand-word-wave {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(-6px) scale(1.04);
+  }
   100% {
-    transform: perspective(700px) rotateX(6deg) rotateY(-12deg) translateY(0px) scale(1);
-  }
-  50% {
-    transform: perspective(700px) rotateX(-6deg) rotateY(12deg) translateY(-6px) scale(1.03);
+    transform: translateY(-2px) scale(1.02);
   }
 }
 
-.hero-x-float {
-  animation: hero-x-float 6s ease-in-out infinite;
-  transform-style: preserve-3d;
-  will-change: transform;
+.brand-name-hover {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.28em;
+  cursor: pointer;
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 320ms ease;
+}
+
+.brand-name-hover .brand-glow {
+  position: absolute;
+  inset: -0.35em -0.5em;
+  z-index: 0;
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in oklch, var(--color-primary) 26%, transparent) 0%,
+    transparent 70%
+  );
+  opacity: 0;
+  filter: blur(18px);
+  pointer-events: none;
+  transition: opacity 360ms ease, transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: scale(0.92);
+}
+
+.brand-name-hover:hover .brand-glow {
+  opacity: 1;
+  transform: scale(1.08);
+}
+
+.brand-name-hover .brand-word {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    text-shadow 320ms ease,
+    letter-spacing 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brand-name-hover:hover {
+  transform: translateY(-3px) scale(1.025);
+}
+
+.brand-name-hover:hover .brand-word {
+  animation: brand-word-wave 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: var(--word-delay, 0ms);
+  letter-spacing: 0.01em;
+  text-shadow: 0 8px 24px color-mix(in oklch, var(--color-primary) 28%, transparent);
+}
+
+.brand-name-hover .brand-underline {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -0.14em;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-primary) 25%,
+    #4ade80 50%,
+    var(--color-primary) 75%,
+    transparent
+  );
+  transform: scaleX(0);
+  transform-origin: center;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 280ms ease;
+}
+
+.brand-name-hover:hover .brand-underline {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+.brand-nav-hover {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brand-nav-hover .brand-nav-icon {
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms ease;
+}
+
+.brand-nav-hover:hover {
+  transform: translateY(-1px);
+}
+
+.brand-nav-hover:hover .brand-nav-icon {
+  transform: rotate(-8deg) scale(1.08);
+  box-shadow: 0 0 16px color-mix(in oklch, var(--color-primary) 35%, transparent);
 }

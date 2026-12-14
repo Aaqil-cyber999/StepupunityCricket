@@ -13,11 +13,11 @@ export function SiteFooter() {
                 <Trophy className="h-5 w-5 text-primary" />
               </div>
               <span className="text-lg font-semibold">
-                Step Up Unity <span className="text-primary">X Power Warriors</span>
+                Step Up Unity <span className="text-primary">Sports</span>
               </span>
             </div>
             <p className="mt-4 max-w-md text-sm text-muted-foreground">
-              Follow every Step Up Unity X Power Warriors match with live scores, full
+              Follow every Step Up Unity Sports match with live scores, full
               scorecards, standings, leaderboards and team histories.
             </p>
           </div>
@@ -42,7 +42,7 @@ export function SiteFooter() {
         </div>
         <div className="mt-12 border-t border-border/40 pt-8 text-center text-sm text-muted-foreground">
           <p>
-            &copy; {new Date().getFullYear()} Step Up Unity X Power Warriors. All rights
+            &copy; {new Date().getFullYear()} Step Up Unity Sports. All rights
             reserved.
           </p>
         </div>

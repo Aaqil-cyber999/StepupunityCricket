@@ -16,14 +16,14 @@ export function SiteHeader() {
         <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 lg:gap-6">
             <BackButton hideOnHome className="-ml-2 shrink-0" />
-            <Link to="/" className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
+            <Link to="/" className="brand-nav-hover flex items-center gap-2">
+              <div className="brand-nav-icon flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
                 <Trophy className="h-5 w-5 text-primary" />
               </div>
               <div className="hidden flex-col sm:flex">
                 <span className="text-sm font-semibold leading-none">Step Up Unity</span>
                 <span className="mt-1 text-xs font-semibold leading-none text-primary">
-                  X Power Warriors
+                  Sports
                 </span>
               </div>
             </Link>

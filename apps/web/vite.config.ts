@@ -17,10 +17,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png'],
       manifest: {
-        name: 'Step Up Unity X Power Warriors',
-        short_name: 'Step Up Unity',
+        name: 'Step Up Unity Sports',
+        short_name: 'Step Up Unity Sports',
         description:
-          'Live cricket scores, scorecards, standings, leaderboards and player statistics for Step Up Unity X Power Warriors.',
+          'Live cricket scores, scorecards, standings, leaderboards and player statistics for Step Up Unity Sports.',
         theme_color: '#071011',
         background_color: '#071011',
         display: 'standalone',
