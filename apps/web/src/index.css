@@ -179,4 +179,24 @@ button:not(:disabled):active,
   .skeleton::after {
     animation: none;
   }
+
+  .hero-x-float {
+    animation: none;
+  }
+}
+
+@keyframes hero-x-float {
+  0%,
+  100% {
+    transform: perspective(700px) rotateX(6deg) rotateY(-12deg) translateY(0px) scale(1);
+  }
+  50% {
+    transform: perspective(700px) rotateX(-6deg) rotateY(12deg) translateY(-6px) scale(1.03);
+  }
+}
+
+.hero-x-float {
+  animation: hero-x-float 6s ease-in-out infinite;
+  transform-style: preserve-3d;
+  will-change: transform;
 }

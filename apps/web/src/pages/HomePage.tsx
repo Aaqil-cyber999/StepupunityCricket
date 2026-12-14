@@ -105,25 +105,63 @@ export function HomePage() {
               Live Cricket Tournament Platform
             </Badge>
             <h1 className="mb-6 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
-              <span className="relative inline-flex flex-col items-center py-2">
+              <span className="relative inline-flex flex-col items-center px-6 py-3">
+                {/* Base colored text (visible outside the X) */}
+                <span
+                  className="relative z-0 flex flex-col items-center font-extrabold"
+                  style={{ WebkitTextStroke: "1.2px currentColor" }}
+                >
+                  <span>
+                    <span className="text-green-800 dark:text-green-600">Step Up</span>{" "}
+                    <span className="text-black dark:text-white">Unity</span>
+                  </span>
+                  <span className="mt-1">
+                    <span className="text-black dark:text-white">Power</span>{" "}
+                    <span className="text-primary">Warriors</span>
+                  </span>
+                </span>
+
+                {/* Animated 3D X */}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 220 200"
+                  className="hero-x-float pointer-events-none absolute inset-0 z-10 m-auto h-[105%] w-auto select-none opacity-85"
+                >
+                  <defs>
+                    <linearGradient id="x-front-grad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#4ade80" />
+                      <stop offset="55%" stopColor="#22c55e" />
+                      <stop offset="100%" stopColor="#15803d" />
+                    </linearGradient>
+                  </defs>
+                  {/* 3D extruded depth & side bevels */}
+                  <g fill="#14532d">
+                    <polygon points="42,32 80,32 192,182 154,182" />
+                    <polygon points="154,32 192,32 80,182 42,182" />
+                    <polygon points="68,20 80,32 192,182 180,170" fill="#166534" />
+                    <polygon points="180,20 192,32 80,182 68,170" fill="#166534" />
+                    <polygon points="142,170 180,170 192,182 154,182" fill="#052e16" />
+                    <polygon points="30,170 68,170 80,182 42,182" fill="#052e16" />
+                  </g>
+                  {/* Crisp front face */}
+                  <g fill="url(#x-front-grad)" stroke="#bbf7d0" strokeOpacity="0.45" strokeWidth="1.2">
+                    <polygon points="30,20 68,20 180,170 142,170" />
+                    <polygon points="142,20 180,20 68,170 30,170" />
+                  </g>
+                </svg>
+
+                {/* Hollow white-outlined overlay (shows X through overlapping letters) */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-0 flex select-none items-center justify-center font-black leading-none text-primary/25 dark:text-primary/30 text-[7.5rem] sm:text-[9.5rem] md:text-[11.5rem] lg:text-[13.5rem]"
-                  style={{
-                    transform: "perspective(600px) rotateX(12deg) rotateY(-10deg)",
-                    textShadow:
-                      "1px 1px 0 rgba(21,128,61,0.35), 2px 2px 0 rgba(21,128,61,0.3), 3px 3px 0 rgba(20,83,45,0.28), 4px 4px 0 rgba(20,83,45,0.24), 5px 5px 0 rgba(20,83,45,0.2), 6px 6px 0 rgba(5,46,22,0.18), 10px 14px 24px rgba(0,0,0,0.22)",
-                  }}
+                  className="pointer-events-none absolute inset-0 z-20 flex select-none flex-col items-center justify-center px-6 py-3 font-extrabold text-transparent"
+                  style={{ WebkitTextStroke: "1px #ffffff" }}
                 >
-                  X
-                </span>
-                <span className="relative z-10">
-                  <span className="text-green-800 dark:text-green-600">Step Up</span>{" "}
-                  <span className="text-black dark:text-white">Unity</span>
-                </span>
-                <span className="relative z-10 mt-1">
-                  <span className="text-black dark:text-white">Power</span>{" "}
-                  <span className="text-primary">Warriors</span>
+                  <span>
+                    <span>Step Up</span> <span>Unity</span>
+                  </span>
+                  <span className="mt-1">
+                    <span>Power</span> <span>Warriors</span>
+                  </span>
                 </span>
               </span>
               <br />
