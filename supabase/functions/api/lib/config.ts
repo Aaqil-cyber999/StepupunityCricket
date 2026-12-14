@@ -1,0 +1,48 @@
+function env(name: string, fallback = ""): string {
+  return (Deno.env.get(name) ?? fallback).trim();
+}
+
+function list(value: string, fallback: string[]): string[] {
+  const items = value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return items.length > 0 ? items : fallback;
+}
+
+function positiveInt(value: string, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
+type CookieSameSite = "lax" | "strict" | "none";
+
+function cookieSameSite(value: string): CookieSameSite {
+  const normalized = value.toLowerCase();
+  if (normalized === "lax" || normalized === "strict") return normalized;
+  return "none";
+}
+
+const supabaseUrl = env("SUPABASE_URL").replace(/\/+$/, "");
+const supabaseServiceRoleKey = env("SUPABASE_SERVICE_ROLE_KEY");
+
+export const config = {
+  jwtSecret: env("JWT_SECRET") || env("SUPABASE_JWT_SECRET") || "dev-only-insecure-secret-change-me-before-production",
+  jwtExpiresIn: env("JWT_EXPIRES_IN", "12h"),
+  cookieName: env("COOKIE_NAME", "su_session"),
+  csrfCookieName: env("CSRF_COOKIE_NAME", "su_csrf"),
+  cookieSameSite: cookieSameSite(env("COOKIE_SAME_SITE", "none")),
+  cookieDomain: env("COOKIE_DOMAIN") || undefined,
+  corsOrigins: list(env("CORS_ORIGINS"), [
+    "https://aaqil-cyber999.github.io",
+    "http://localhost:5173",
+    "http://localhost:4173",
+  ]),
+  maxUploadBytes: positiveInt(env("MAX_UPLOAD_BYTES"), 5 * 1024 * 1024),
+  supabase: {
+    url: supabaseUrl,
+    serviceRoleKey: supabaseServiceRoleKey,
+    bucket: env("SUPABASE_STORAGE_BUCKET", "player-photos"),
+    configured: Boolean(supabaseUrl && supabaseServiceRoleKey),
+  },
+};

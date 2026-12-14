@@ -1,0 +1,17 @@
+{
+  "imports": {
+    "hono": "npm:hono@^4.7.0",
+    "hono/cors": "npm:hono@^4.7.0/cors",
+    "hono/cookie": "npm:hono@^4.7.0/cookie",
+    "drizzle-orm": "npm:drizzle-orm@^0.45.4",
+    "drizzle-orm/postgres-js": "npm:drizzle-orm@^0.45.4/postgres-js",
+    "drizzle-orm/pg-core": "npm:drizzle-orm@^0.45.4/pg-core",
+    "drizzle-orm/relations": "npm:drizzle-orm@^0.45.4/relations",
+    "postgres": "npm:postgres@^3.4.5",
+    "zod": "npm:zod@^3.24.1",
+    "jose": "npm:jose@^5.9.6",
+    "hash-wasm": "npm:hash-wasm@^4.13.0",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@^2.49.1",
+    "@stepup/shared": "./lib/shared/index.js"
+  }
+}

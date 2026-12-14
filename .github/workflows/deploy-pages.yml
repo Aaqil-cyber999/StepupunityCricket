@@ -37,8 +37,8 @@ jobs:
         run: npm run build -w @stepup/web
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
-          VITE_STATIC_DEMO: ${{ vars.VITE_API_BASE_URL == '' && 'true' || 'false' }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://jjdxrulwmktdrkkxufgb.supabase.co/functions/v1/api/v1' }}
+          VITE_STATIC_DEMO: "false"
 
       # GitHub Pages has no SPA rewrite. 404.html boots the app for deep links.
       - name: Add SPA fallback
