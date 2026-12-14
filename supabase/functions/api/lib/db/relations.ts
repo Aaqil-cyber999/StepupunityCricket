@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm/relations";
-import { users, systemSettings, tournaments, matches, matchRevisions, auditLogs, teams, players, playerRegistrations, teamMemberships, matchPlayers, playerApplications, tournamentGroups, groupTeams, innings, battingEntries, bowlingEntries, awards, playerStatCache } from "./schema.ts";
+import { users, systemSettings, tournaments, matches, matchRevisions, auditLogs, teams, players, playerRegistrations, teamMemberships, matchPlayers, playerApplications, teamApplications, tournamentGroups, groupTeams, innings, battingEntries, bowlingEntries, awards, playerStatCache } from "./schema.ts";
 
 export const systemSettingsRelations = relations(systemSettings, ({one}) => ({
 	user: one(users, {
@@ -31,6 +31,7 @@ export const tournamentsRelations = relations(tournaments, ({one, many}) => ({
 		references: [users.id]
 	}),
 	teams: many(teams),
+	teamApplications: many(teamApplications),
 	playerRegistrations: many(playerRegistrations),
 	teamMemberships: many(teamMemberships),
 	tournamentGroups: many(tournamentGroups),
@@ -234,6 +235,17 @@ export const playerApplicationsRelations = relations(playerApplications, ({one})
 	player: one(players, {
 		fields: [playerApplications.playerId],
 		references: [players.id]
+	}),
+}));
+
+export const teamApplicationsRelations = relations(teamApplications, ({one}) => ({
+	tournament: one(tournaments, {
+		fields: [teamApplications.tournamentId],
+		references: [tournaments.id]
+	}),
+	team: one(teams, {
+		fields: [teamApplications.teamId],
+		references: [teams.id]
 	}),
 }));
 

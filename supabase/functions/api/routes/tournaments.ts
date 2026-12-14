@@ -1,8 +1,45 @@
 import { Hono } from "hono";
-import { asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { computeStandings } from "@stepup/shared";
 import { db, schema } from "../lib/db/client.ts";
 import { loadSystemSettings, toStandingsMatchFact } from "../lib/standings.ts";
+
+const playerRegistrationEntrySchema = z.object({
+  fullName: z.string().trim().min(2).max(100),
+  displayName: z.string().trim().max(80).optional().or(z.literal("")),
+  contactNumber: z.string().trim().max(30).optional().or(z.literal("")),
+  playingRole: z
+    .enum(["BATTER", "BOWLER", "ALL_ROUNDER", "WICKET_KEEPER"])
+    .default("ALL_ROUNDER"),
+  photoUrl: z.string().trim().max(500).optional().or(z.literal("")),
+});
+
+const registerTeamInputSchema = z.object({
+  teamName: z.string().trim().min(2).max(60),
+  shortName: z.string().trim().min(2).max(6).optional().or(z.literal("")),
+  captainName: z.string().trim().min(2).max(100),
+  captainDisplayName: z.string().trim().max(80).optional().or(z.literal("")),
+  contactNumber: z.string().trim().min(5).max(30),
+  captainRole: z
+    .enum(["BATTER", "BOWLER", "ALL_ROUNDER", "WICKET_KEEPER"])
+    .default("ALL_ROUNDER"),
+  captainPhotoUrl: z.string().trim().max(500).optional().or(z.literal("")),
+  playerCount: z.coerce.number().int().min(1).max(30),
+  players: z.array(playerRegistrationEntrySchema).max(30).optional(),
+  playerNames: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
+});
+
+function splitPlayerName(fullName: string): { firstName: string; lastName: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return { firstName: (parts[0] ?? "Player").slice(0, 60), lastName: "-" };
+  }
+  return {
+    firstName: parts[0].slice(0, 60),
+    lastName: parts.slice(1).join(" ").slice(0, 60),
+  };
+}
 
 export const publicTournamentsRouter = new Hono();
 
@@ -266,4 +303,148 @@ publicTournamentsRouter.get("/:slug", async (c) => {
     standings: leagueRows,
     stats: { topRunScorers, topWicketTakers },
   });
+});
+
+publicTournamentsRouter.post("/:slug/register-team", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = registerTeamInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json(
+      {
+        error: "INVALID_INPUT",
+        message: "Please fill in all required team registration fields.",
+        details: parsed.error.flatten(),
+      },
+      400,
+    );
+  }
+
+  const slug = c.req.param("slug");
+  const tournament = await db.query.tournaments.findFirst({
+    where: or(eq(schema.tournaments.slug, slug), eq(schema.tournaments.id, slug)),
+    columns: { id: true, name: true, status: true, maxSquadSize: true },
+  });
+
+  if (!tournament) {
+    return c.json({ error: "NOT_FOUND", message: "Tournament not found." }, 404);
+  }
+
+  if (tournament.status !== "REGISTRATION_OPEN") {
+    return c.json(
+      {
+        error: "REGISTRATION_CLOSED",
+        message: "Registration is closed for this tournament.",
+      },
+      409,
+    );
+  }
+
+  const input = parsed.data;
+  if (input.playerCount > tournament.maxSquadSize) {
+    return c.json(
+      {
+        error: "INVALID_INPUT",
+        message: `Number of players cannot exceed max squad size (${tournament.maxSquadSize}).`,
+      },
+      400,
+    );
+  }
+
+  const existingTeam = await db.query.teams.findFirst({
+    where: and(
+      eq(schema.teams.tournamentId, tournament.id),
+      ilike(schema.teams.name, input.teamName),
+    ),
+    columns: { id: true },
+  });
+  if (existingTeam) {
+    return c.json(
+      {
+        error: "DUPLICATE_TEAM",
+        message: "A team with this name is already registered in this tournament.",
+      },
+      409,
+    );
+  }
+
+  const existingApp = await db.query.teamApplications.findFirst({
+    where: and(
+      eq(schema.teamApplications.tournamentId, tournament.id),
+      ilike(schema.teamApplications.teamName, input.teamName),
+      inArray(schema.teamApplications.status, ["PENDING", "APPROVED"]),
+    ),
+    columns: { id: true },
+  });
+  if (existingApp) {
+    return c.json(
+      {
+        error: "DUPLICATE_TEAM",
+        message: "An application for this team name already exists in this tournament.",
+      },
+      409,
+    );
+  }
+
+  const normalizedShortName = input.shortName?.trim()
+    ? input.shortName.trim().toUpperCase().slice(0, 6)
+    : null;
+
+  const structuredPlayers =
+    input.players && input.players.length > 0
+      ? input.players
+      : (input.playerNames ?? []).map((name) => ({
+          fullName: name,
+          displayName: "",
+          contactNumber: "",
+          playingRole: "ALL_ROUNDER" as const,
+          photoUrl: "",
+        }));
+
+  const sanitizedPlayers = structuredPlayers
+    .filter(
+      (p) =>
+        p.fullName.trim().length >= 2 &&
+        p.fullName.trim().toLowerCase() !== input.captainName.toLowerCase(),
+    )
+    .slice(0, Math.max(0, tournament.maxSquadSize - 1))
+    .map((p) => ({
+      fullName: p.fullName.trim(),
+      displayName: p.displayName?.trim() || null,
+      contactNumber: p.contactNumber?.trim() || null,
+      playingRole: p.playingRole,
+      photoUrl: p.photoUrl?.trim() || null,
+    }));
+
+  const appId = crypto.randomUUID();
+  const now = new Date();
+  await db.insert(schema.teamApplications).values({
+    id: appId,
+    tournamentId: tournament.id,
+    teamName: input.teamName,
+    shortName: normalizedShortName,
+    captainName: input.captainName,
+    captainDisplayName: input.captainDisplayName?.trim() || null,
+    contactNumber: input.contactNumber,
+    captainRole: input.captainRole,
+    captainPhotoUrl: input.captainPhotoUrl?.trim() || null,
+    playerCount: input.playerCount,
+    playersJson: sanitizedPlayers,
+    status: "PENDING",
+    updatedAt: now,
+  });
+
+  return c.json(
+    {
+      ok: true,
+      application: {
+        id: appId,
+        teamName: input.teamName,
+        shortName: normalizedShortName,
+        tournamentId: tournament.id,
+        playerCount: input.playerCount,
+        status: "PENDING",
+      },
+    },
+    201,
+  );
 });

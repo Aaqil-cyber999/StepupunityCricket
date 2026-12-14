@@ -126,6 +126,21 @@ export function readSessionCookie(c: Context): string | undefined {
   return getCookie(c, config.cookieName);
 }
 
+export function readBearerToken(c: Context): string | undefined {
+  const authHeader = c.req.header("authorization");
+  if (!authHeader) return undefined;
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  return match?.[1]?.trim() || undefined;
+}
+
+export function readAuthToken(c: Context): { token: string; viaBearer: boolean } | null {
+  const bearer = readBearerToken(c);
+  if (bearer) return { token: bearer, viaBearer: true };
+  const cookie = readSessionCookie(c);
+  if (cookie) return { token: cookie, viaBearer: false };
+  return null;
+}
+
 export function readCsrfCookie(c: Context): string | undefined {
   return getCookie(c, config.csrfCookieName);
 }

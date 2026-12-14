@@ -1356,6 +1356,7 @@ var registrationActionSchema = z6.object({
 import { z as z7 } from "zod";
 var createTournamentInputSchema = z7.object({
   name: z7.string().trim().min(1).max(120),
+  status: tournamentStatusSchema.default("DRAFT"),
   startDate: z7.coerce.date(),
   endDate: z7.coerce.date().optional().nullable(),
   venue: z7.string().trim().min(1).max(160),

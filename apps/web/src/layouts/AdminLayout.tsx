@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { BrandLockup } from "@/components/brand/BrandCrest"
 import { BackButton } from "@/components/layout/BackButton"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { useAdminAuth } from "@/lib/adminAuth"
@@ -50,21 +51,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Link
           to="/"
           onClick={onNavigate}
-          className="flex min-w-0 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 flex-col items-start gap-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title="Return to the public website"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-            <Trophy className="h-5 w-5 text-primary" />
-          </div>
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold leading-none">
-              Step Up Unity <span className="text-primary">Sports</span>
-            </div>
-            <div className="mt-1 flex items-center gap-1.5 text-[11px] leading-none text-muted-foreground">
-              <ShieldCheck className="h-3 w-3 text-primary" />
-              Admin Portal
-            </div>
-          </div>
+          <BrandLockup size="sm" />
+          <span className="flex items-center gap-1.5 text-[10px] font-medium uppercase leading-none tracking-wide text-muted-foreground">
+            <ShieldCheck className="h-3 w-3 text-primary" />
+            Admin Portal
+          </span>
         </Link>
       </div>
 

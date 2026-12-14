@@ -11,6 +11,7 @@ import { reasonSchema } from "./common";
 
 export const createTournamentInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
+  status: tournamentStatusSchema.default("DRAFT"),
   startDate: z.coerce.date(),
   endDate: z.coerce.date().optional().nullable(),
   venue: z.string().trim().min(1).max(160),

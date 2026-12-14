@@ -1,5 +1,5 @@
-import { Trophy } from "lucide-react"
 import { Link } from "react-router-dom"
+import { BrandLockup } from "@/components/brand/BrandCrest"
 import { IS_STATIC_DEMO } from "@/lib/env"
 
 export function SiteFooter() {
@@ -8,16 +8,15 @@ export function SiteFooter() {
       <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-8 md:grid-cols-4">
           <div className="md:col-span-2">
-            <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-                <Trophy className="h-5 w-5 text-primary" />
-              </div>
-              <span className="text-lg font-semibold">
-                Step Up Unity <span className="text-primary">Sports</span>
-              </span>
-            </div>
+            <Link
+              to="/"
+              className="pressable inline-flex rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Step Up Unity X Power Warriors home"
+            >
+              <BrandLockup size="md" />
+            </Link>
             <p className="mt-4 max-w-md text-sm text-muted-foreground">
-              Follow every Step Up Unity Sports match with live scores, full
+              Follow every Step Up Unity X Power Warriors match with live scores, full
               scorecards, standings, leaderboards and team histories.
             </p>
           </div>

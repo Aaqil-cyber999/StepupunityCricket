@@ -25,7 +25,6 @@ import {
   useAdminQuery,
 } from "@/lib/adminApi"
 import {
-  knockoutTeamChoices,
   knockoutTeamLabel,
   statusVariant,
   tournamentStatusLabels,
@@ -67,7 +66,7 @@ interface TournamentForm {
   pointsForWin: string
   pointsForTie: string
   pointsForNoResult: string
-  knockoutTeams: string
+  status: "REGISTRATION_OPEN" | "DRAFT"
   notes: string
 }
 
@@ -83,7 +82,7 @@ function emptyForm(): TournamentForm {
     pointsForWin: "2",
     pointsForTie: "1",
     pointsForNoResult: "0",
-    knockoutTeams: "0",
+    status: "REGISTRATION_OPEN",
     notes: "",
   }
 }
@@ -107,16 +106,19 @@ function StatusControl({
 
   const needsReason = next === "POSTPONED" || next === "CANCELLED"
 
-  const submit = async () => {
-    if (!next) return
+  const submit = async (targetStatus = next) => {
+    if (!targetStatus) return
     setBusy(true)
     setError(null)
     try {
       await apiFetch(`/admin/tournaments/${tournament.id}/status`, {
         method: "PATCH",
         body: {
-          status: next,
-          reason: needsReason ? reason.trim() : undefined,
+          status: targetStatus,
+          reason:
+            targetStatus === "POSTPONED" || targetStatus === "CANCELLED"
+              ? reason.trim()
+              : undefined,
         },
       })
       setNext("")
@@ -132,6 +134,17 @@ function StatusControl({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
+        {tournament.status === "REGISTRATION_OPEN" ? (
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={() => submit("TEAMS_PENDING")}
+            disabled={busy}
+          >
+            {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
+            Close Registration
+          </Button>
+        ) : null}
         <AdminSelect
           value={next}
           onChange={(event) => setNext(event.target.value)}
@@ -145,7 +158,7 @@ function StatusControl({
             </option>
           ))}
         </AdminSelect>
-        <Button size="sm" variant="outline" onClick={submit} disabled={!next || busy}>
+        <Button size="sm" variant="outline" onClick={() => submit()} disabled={!next || busy}>
           {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
           Apply
         </Button>
@@ -209,7 +222,7 @@ export function AdminTournamentsPage() {
           pointsForWin: Number(form.pointsForWin),
           pointsForTie: Number(form.pointsForTie),
           pointsForNoResult: Number(form.pointsForNoResult),
-          knockoutTeams: Number(form.knockoutTeams),
+          status: form.status,
           notes: form.notes.trim() || undefined,
         },
       })
@@ -471,6 +484,19 @@ export function AdminTournamentsPage() {
                 </AdminField>
               </div>
 
+              <AdminField label="Initial status" htmlFor="t-status">
+                <AdminSelect
+                  id="t-status"
+                  value={form.status}
+                  onChange={(event) =>
+                    set("status", event.target.value as "REGISTRATION_OPEN" | "DRAFT")
+                  }
+                >
+                  <option value="REGISTRATION_OPEN">Registration open</option>
+                  <option value="DRAFT">Draft</option>
+                </AdminSelect>
+              </AdminField>
+
               <AdminField label="Notes" htmlFor="t-notes" hint="Optional, max 4000 chars">
                 <AdminTextarea
                   id="t-notes"
@@ -480,30 +506,6 @@ export function AdminTournamentsPage() {
                   rows={3}
                 />
               </AdminField>
-
-              <AdminField
-                label="Knockout stage"
-                htmlFor="t-knockout"
-                hint="Optional play-off bracket"
-              >
-                <AdminSelect
-                  id="t-knockout"
-                  value={form.knockoutTeams}
-                  onChange={(event) => set("knockoutTeams", event.target.value)}
-                >
-                  {knockoutTeamChoices.map((choice) => (
-                    <option key={choice} value={choice}>
-                      {knockoutTeamLabel(choice)}
-                    </option>
-                  ))}
-                </AdminSelect>
-              </AdminField>
-
-              <p className="rounded-lg bg-secondary/40 p-2.5 text-xs text-muted-foreground">
-                The top two teams from each group qualify. Group winners play
-                runners-up from other groups, and the bracket opens once every
-                group match is finished.
-              </p>
 
               <Button type="submit" className="w-full" disabled={submitting}>
                 {submitting ? (

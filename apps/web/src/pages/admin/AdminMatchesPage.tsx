@@ -1,14 +1,19 @@
-import { useMemo, useState, type FormEvent } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import {
+  ArrowRight,
   CalendarPlus,
   ClipboardList,
+  FileDown,
   FolderPlus,
   Loader2,
   MapPin,
   Pause,
+  Pencil,
   Play,
   Plus,
+  RotateCcw,
+  Shuffle,
   Trash2,
   Trophy,
 } from "lucide-react"
@@ -48,16 +53,22 @@ import {
 } from "@/lib/adminApi"
 import {
   knockoutStageAction,
+  knockoutTeamChoices,
   knockoutTeamLabel,
   matchStageLabels,
   matchStatusLabels,
   statusVariant,
 } from "@/lib/adminLabels"
+import {
+  downloadTournamentReport,
+  type CustomKnockoutPair,
+} from "@/lib/tournamentReport"
 import { rememberFixture } from "@/data/scoring"
 
 interface TournamentOption {
   id: string
   name: string
+  slug: string
   status: string
   oversPerInnings: number
   playersPerSide: number
@@ -323,6 +334,7 @@ function MatchStatusControl({
 
 function GroupCard({
   group,
+  allGroups,
   tournamentId,
   onChanged,
   onDelete,
@@ -330,6 +342,7 @@ function GroupCard({
   setNotice,
 }: {
   group: GroupRow
+  allGroups: GroupRow[]
   tournamentId: string
   onChanged: () => void
   onDelete: () => void
@@ -338,6 +351,49 @@ function GroupCard({
 }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const [nameDraft, setNameDraft] = useState(group.name)
+  const editable = allGroups.every((item) => item.matchCount === 0)
+
+  const saveName = async () => {
+    const name = nameDraft.trim()
+    if (!name || name === group.name) {
+      setRenaming(false)
+      setNameDraft(group.name)
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      await apiFetch(`/admin/groups/${group.id}`, { method: "PATCH", body: { name } })
+      setNotice(`${group.name} renamed to ${name}.`)
+      setRenaming(false)
+      onChanged()
+    } catch (caught) {
+      setError(errorMessage(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const moveTeam = async (team: TeamOption, targetGroupId: string) => {
+    if (!targetGroupId || targetGroupId === group.id) return
+    const target = allGroups.find((item) => item.id === targetGroupId)
+    setBusy(true)
+    setError(null)
+    try {
+      await apiFetch("/admin/groups/move-team", {
+        method: "POST",
+        body: { teamId: team.id, groupId: targetGroupId },
+      })
+      setNotice(`${team.name} moved to ${target?.name ?? "another group"}.`)
+      onChanged()
+    } catch (caught) {
+      setError(errorMessage(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
   const [form, setForm] = useState({
     teamAId: "",
     teamBId: "",
@@ -398,7 +454,41 @@ function GroupCard({
     <div className="rounded-lg border border-border/60 p-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="text-sm font-medium">{group.name}</span>
+          {renaming ? (
+            <Input
+              value={nameDraft}
+              autoFocus
+              maxLength={60}
+              disabled={busy}
+              onChange={(event) => setNameDraft(event.target.value)}
+              onBlur={() => void saveName()}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault()
+                  void saveName()
+                }
+                if (event.key === "Escape") {
+                  setRenaming(false)
+                  setNameDraft(group.name)
+                }
+              }}
+              className="h-7 w-36 text-sm"
+              aria-label={`Rename ${group.name}`}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setNameDraft(group.name)
+                setRenaming(true)
+              }}
+              className="inline-flex items-center gap-1 rounded text-sm font-medium hover:text-primary"
+              title="Rename group"
+            >
+              {group.name}
+              <Pencil className="h-3 w-3 text-muted-foreground" />
+            </button>
+          )}
           <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
             {group.teams.length} teams
           </Badge>
@@ -428,13 +518,32 @@ function GroupCard({
         {group.teams.map((team) => (
           <span
             key={team.id}
-            className="inline-flex items-center gap-1 rounded-full border border-border/60 px-2 py-0.5 text-[11px]"
+            className="inline-flex items-center gap-1 rounded-full border border-border/60 py-0.5 pl-2 pr-1 text-[11px]"
           >
             <span
               className="h-1.5 w-1.5 rounded-full"
               style={{ backgroundColor: team.colorHex }}
             />
             {team.name}
+            {editable && allGroups.length > 1 ? (
+              <select
+                value=""
+                disabled={busy}
+                onChange={(event) => void moveTeam(team, event.target.value)}
+                className="ml-0.5 h-5 max-w-[5.5rem] cursor-pointer rounded-full border border-border/60 bg-background px-1 text-[10px] text-muted-foreground"
+                aria-label={`Move ${team.name} to another group`}
+                title="Move to another group"
+              >
+                <option value="">Move…</option>
+                {allGroups
+                  .filter((item) => item.id !== group.id)
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+              </select>
+            ) : null}
           </span>
         ))}
       </div>
@@ -582,8 +691,90 @@ function positionLabel(position: number): string {
   return `${position}${suffix}`
 }
 
+const KNOCKOUT_FLOW_OPTIONS: Array<{
+  size: number
+  title: string
+  flow: string[]
+}> = [
+  { size: 0, title: "Group Stage Only", flow: ["Groups"] },
+  { size: 2, title: "Final Only", flow: ["Final"] },
+  { size: 4, title: "Semi-Finals & Final", flow: ["Semi-Final", "Final"] },
+  { size: 8, title: "Quarter-Finals +", flow: ["QF", "SF", "Final"] },
+  { size: 16, title: "Round of 16 +", flow: ["R16", "QF", "SF", "Final"] },
+]
+
+function buildDefaultKnockoutPairs(
+  groupNames: string[],
+  size: number,
+): CustomKnockoutPair[] {
+  const matchCount = Math.floor(size / 2)
+  if (matchCount <= 0) return []
+  if (groupNames.length === 0) {
+    return Array.from({ length: matchCount }, (_, i) => ({
+      labelA: `Seed #${i + 1}`,
+      labelB: `Seed #${size - i}`,
+    }))
+  }
+  if (groupNames.length === 1) {
+    const g = groupNames[0]!
+    return Array.from({ length: matchCount }, (_, i) => ({
+      labelA: `${g} ${positionLabel(i + 1)}`,
+      labelB: `${g} ${positionLabel(size - i)}`,
+    }))
+  }
+  if (size === 2 && groupNames.length >= 2) {
+    return [
+      { labelA: `${groupNames[0]} Winner`, labelB: `${groupNames[1]} Winner` },
+    ]
+  }
+  const perGroup = Math.max(1, Math.ceil(size / groupNames.length))
+  if (perGroup === 2 && groupNames.length === matchCount) {
+    return groupNames.map((name, i) => ({
+      labelA: `${name} Winner`,
+      labelB: `${groupNames[(i + 1) % groupNames.length]} Runner-up`,
+    }))
+  }
+  const slots: string[] = []
+  for (let pos = 1; pos <= perGroup; pos += 1) {
+    for (const g of groupNames) {
+      if (slots.length < size) slots.push(`${g} ${positionLabel(pos)}`)
+    }
+  }
+  while (slots.length < size) slots.push(`Qualifier #${slots.length + 1}`)
+  return Array.from({ length: matchCount }, (_, i) => ({
+    labelA: slots[i]!,
+    labelB: slots[size - 1 - i]!,
+  }))
+}
+
+function buildQualifierSlotOptions(
+  groupNames: string[],
+  teamNames: string[],
+  size: number,
+): string[] {
+  const options: string[] = []
+  const maxRank = Math.max(2, Math.min(4, Math.ceil(size / Math.max(1, groupNames.length)) + 1))
+  for (const g of groupNames) {
+    for (let pos = 1; pos <= maxRank; pos += 1) {
+      options.push(`${g} ${positionLabel(pos)}`)
+    }
+  }
+  if (groupNames.length === 0) {
+    for (let i = 1; i <= size; i += 1) options.push(`Seed #${i}`)
+  }
+  for (const name of teamNames) {
+    if (!options.includes(name)) options.push(name)
+  }
+  return options
+}
+
 function KnockoutCard({
   tournamentId,
+  knockoutTeams,
+  groups,
+  teams,
+  customPairs,
+  onCustomPairsChange,
   knockout,
   loading,
   error,
@@ -592,6 +783,11 @@ function KnockoutCard({
   setNotice,
 }: {
   tournamentId: string
+  knockoutTeams: number
+  groups: GroupRow[]
+  teams: TeamOption[]
+  customPairs: CustomKnockoutPair[]
+  onCustomPairsChange: (pairs: CustomKnockoutPair[]) => void
   knockout: KnockoutResponse | null
   loading: boolean
   error: string | null
@@ -600,11 +796,66 @@ function KnockoutCard({
   setNotice: (value: string | null) => void
 }) {
   const [busy, setBusy] = useState(false)
+  const [savingFormat, setSavingFormat] = useState(false)
   const [startAt, setStartAt] = useState(
     toDateTimeInput(new Date().toISOString()),
   )
   const [intervalMinutes, setIntervalMinutes] = useState("60")
   const [venue, setVenue] = useState("")
+
+  const hasKnockoutRounds = (knockout?.rounds.length ?? 0) > 0
+  const currentSize = knockout?.size ?? knockoutTeams
+  const groupNames = useMemo(() => groups.map((g) => g.name), [groups])
+  const teamNames = useMemo(() => teams.map((t) => t.name), [teams])
+  const defaultPairs = useMemo(
+    () => buildDefaultKnockoutPairs(groupNames, currentSize),
+    [groupNames, currentSize],
+  )
+  const effectivePairs =
+    customPairs.length === defaultPairs.length ? customPairs : defaultPairs
+  const slotOptions = useMemo(
+    () => buildQualifierSlotOptions(groupNames, teamNames, currentSize),
+    [groupNames, teamNames, currentSize],
+  )
+  const firstStageShort =
+    currentSize === 2
+      ? "Final"
+      : currentSize === 4
+        ? "SF"
+        : currentSize === 8
+          ? "QF"
+          : "R16"
+
+  const updatePair = (
+    index: number,
+    side: "labelA" | "labelB",
+    value: string,
+  ) => {
+    const next = effectivePairs.map((pair, idx) =>
+      idx === index ? { ...pair, [side]: value } : pair,
+    )
+    onCustomPairsChange(next)
+  }
+
+  const handleFormatChange = async (nextValue: string) => {
+    const nextSize = Number(nextValue)
+    if (!Number.isFinite(nextSize) || nextSize === currentSize) return
+    setSavingFormat(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await apiFetch(`/admin/tournaments/${tournamentId}`, {
+        method: "PATCH",
+        body: { knockoutTeams: nextSize },
+      })
+      setNotice(`Knockout stage updated to: ${knockoutTeamLabel(nextSize)}.`)
+      onChanged()
+    } catch (caught) {
+      setError(errorMessage(caught))
+    } finally {
+      setSavingFormat(false)
+    }
+  }
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -658,12 +909,157 @@ function KnockoutCard({
       </CardHeader>
       <CardContent className="space-y-4">
         {error ? <AdminAlert>{error}</AdminAlert> : null}
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Choose Knockout Flow
+            </label>
+            {hasKnockoutRounds ? (
+              <span className="text-[11px] text-muted-foreground">
+                Delete knockout fixtures first to change format
+              </span>
+            ) : null}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {KNOCKOUT_FLOW_OPTIONS.map((opt) => {
+              const active = currentSize === opt.size
+              return (
+                <button
+                  key={opt.size}
+                  type="button"
+                  disabled={savingFormat || hasKnockoutRounds}
+                  onClick={() => void handleFormatChange(String(opt.size))}
+                  className={`flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-all ${
+                    active
+                      ? "border-primary bg-primary/10 ring-1 ring-primary"
+                      : "border-border/70 bg-background hover:border-primary/40 hover:bg-accent/40"
+                  } disabled:opacity-50`}
+                >
+                  <span className="text-xs font-semibold text-foreground">
+                    {opt.title}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                    {opt.flow.map((step, idx) => (
+                      <span key={step} className="inline-flex items-center gap-1">
+                        {idx > 0 ? <ArrowRight className="h-3 w-3 text-primary" /> : null}
+                        <span>{step}</span>
+                      </span>
+                    ))}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {currentSize > 0 && !hasKnockoutRounds ? (
+          <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                  Edit Knockout Chart &amp; Matchups
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Customize who plays whom in each knockout slot. Your selections appear in the downloaded chart report.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs"
+                onClick={() => onCustomPairsChange(defaultPairs)}
+              >
+                <RotateCcw className="mr-1 h-3 w-3" />
+                Reset
+              </Button>
+            </div>
+
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+              <div className="flex-1 space-y-2">
+                {effectivePairs.map((pair, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-lg border border-border bg-card p-2.5 space-y-1.5"
+                  >
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                      {effectivePairs.length === 1
+                        ? "Final"
+                        : `${firstStageShort} ${idx + 1}`}
+                    </div>
+                    <div className="grid items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                      <AdminSelect
+                        value={pair.labelA}
+                        onChange={(e) => updatePair(idx, "labelA", e.target.value)}
+                        className="h-8 text-xs"
+                        aria-label={`${firstStageShort} ${idx + 1} Team A`}
+                      >
+                        {!slotOptions.includes(pair.labelA) ? (
+                          <option value={pair.labelA}>{pair.labelA}</option>
+                        ) : null}
+                        {slotOptions.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </AdminSelect>
+                      <span className="text-center text-[10px] font-bold uppercase text-muted-foreground">
+                        vs
+                      </span>
+                      <AdminSelect
+                        value={pair.labelB}
+                        onChange={(e) => updatePair(idx, "labelB", e.target.value)}
+                        className="h-8 text-xs"
+                        aria-label={`${firstStageShort} ${idx + 1} Team B`}
+                      >
+                        {!slotOptions.includes(pair.labelB) ? (
+                          <option value={pair.labelB}>{pair.labelB}</option>
+                        ) : null}
+                        {slotOptions.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </AdminSelect>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {currentSize >= 4 ? (
+                <>
+                  <div className="flex justify-center text-primary">
+                    <ArrowRight className="h-5 w-5 rotate-90 lg:rotate-0" />
+                  </div>
+                  <div className="rounded-lg border border-dashed border-primary/40 bg-card/80 p-3 text-xs space-y-1 lg:w-44">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                      {currentSize === 4 ? "Final" : "Next Rounds"}
+                    </div>
+                    <div className="font-medium text-foreground">
+                      {currentSize === 4
+                        ? "Winner of SF 1 vs Winner of SF 2"
+                        : currentSize === 8
+                          ? "QF Winners → Semi-Finals → Final"
+                          : "R16 → QF → SF → Final"}
+                    </div>
+                    <div className="flex items-center gap-1 pt-1 text-[11px] font-semibold text-primary">
+                      <ArrowRight className="h-3 w-3" />
+                      Champion
+                    </div>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
         {loading ? <AdminLoading label="Loading knockout stage…" /> : null}
 
         {!loading && !knockout?.enabled ? (
           <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
-            This tournament is group-stage only. Choose a knockout stage when
-            creating a tournament to add play-offs.
+            Group-stage only. Pick a knockout format above to enable semi-finals,
+            quarter-finals, or a final.
           </p>
         ) : null}
 
@@ -845,10 +1241,43 @@ function KnockoutCard({
   )
 }
 
+const MATCHES_PREFS_KEY = "stepup:admin:matches:prefs"
+const CUSTOM_KNOCKOUT_KEY = "stepup:admin:matches:customKnockout"
+
+interface MatchesPrefs {
+  tournamentId?: string
+  statusFilter?: string
+  groupCount?: string
+  shuffleGroups?: boolean
+  autoFixtures?: boolean
+  intervalMinutes?: string
+  groupVenue?: string
+}
+
+function loadJsonStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return fallback
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
+}
+
 export function AdminMatchesPage() {
   const navigate = useNavigate()
-  const [selectedTournamentId, setSelectedTournamentId] = useState("")
-  const [statusFilter, setStatusFilter] = useState("")
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialPrefs = useMemo(
+    () => loadJsonStorage<MatchesPrefs>(MATCHES_PREFS_KEY, {}),
+    [],
+  )
+
+  const [selectedTournamentId, setSelectedTournamentId] = useState(
+    () => searchParams.get("tournamentId") ?? initialPrefs.tournamentId ?? "",
+  )
+  const [statusFilter, setStatusFilter] = useState(
+    () => searchParams.get("status") ?? initialPrefs.statusFilter ?? "",
+  )
   const [form, setForm] = useState<MatchForm>(emptyForm)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -864,14 +1293,79 @@ export function AdminMatchesPage() {
   const [teamSubmitting, setTeamSubmitting] = useState(false)
 
   // Group generation
-  const [groupCount, setGroupCount] = useState("2")
-  const [autoFixtures, setAutoFixtures] = useState(false)
+  const [groupCount, setGroupCount] = useState(
+    () => initialPrefs.groupCount ?? "2",
+  )
+  const [shuffleGroups, setShuffleGroups] = useState(
+    () => initialPrefs.shuffleGroups ?? true,
+  )
+  const [autoFixtures, setAutoFixtures] = useState(
+    () => initialPrefs.autoFixtures ?? false,
+  )
   const [groupStartAt, setGroupStartAt] = useState(
     toDateTimeInput(new Date().toISOString()),
   )
-  const [intervalMinutes, setIntervalMinutes] = useState("60")
-  const [groupVenue, setGroupVenue] = useState("")
+  const [intervalMinutes, setIntervalMinutes] = useState(
+    () => initialPrefs.intervalMinutes ?? "60",
+  )
+  const [groupVenue, setGroupVenue] = useState(
+    () => initialPrefs.groupVenue ?? "",
+  )
   const [groupBusy, setGroupBusy] = useState(false)
+  const [reportBusy, setReportBusy] = useState(false)
+  const [customKnockoutMap, setCustomKnockoutMap] = useState<
+    Record<string, CustomKnockoutPair[]>
+  >(() =>
+    loadJsonStorage<Record<string, CustomKnockoutPair[]>>(
+      CUSTOM_KNOCKOUT_KEY,
+      {},
+    ),
+  )
+
+  useEffect(() => {
+    try {
+      const prefs: MatchesPrefs = {
+        tournamentId: selectedTournamentId,
+        statusFilter,
+        groupCount,
+        shuffleGroups,
+        autoFixtures,
+        intervalMinutes,
+        groupVenue,
+      }
+      window.localStorage.setItem(MATCHES_PREFS_KEY, JSON.stringify(prefs))
+    } catch {
+      // ignore storage quota / private mode errors
+    }
+  }, [
+    selectedTournamentId,
+    statusFilter,
+    groupCount,
+    shuffleGroups,
+    autoFixtures,
+    intervalMinutes,
+    groupVenue,
+  ])
+
+  useEffect(() => {
+    const nextParams = new URLSearchParams()
+    if (selectedTournamentId) nextParams.set("tournamentId", selectedTournamentId)
+    if (statusFilter) nextParams.set("status", statusFilter)
+    if (nextParams.toString() !== searchParams.toString()) {
+      setSearchParams(nextParams, { replace: true })
+    }
+  }, [selectedTournamentId, statusFilter, searchParams, setSearchParams])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        CUSTOM_KNOCKOUT_KEY,
+        JSON.stringify(customKnockoutMap),
+      )
+    } catch {
+      // ignore storage errors
+    }
+  }, [customKnockoutMap])
 
   const tournamentsQuery = useAdminQuery<TournamentsResponse>(
     "/admin/tournaments?pageSize=100",
@@ -909,9 +1403,37 @@ export function AdminMatchesPage() {
   const matches = matchesQuery.data?.items ?? []
 
   const refreshAll = () => {
+    tournamentsQuery.reload()
     matchesQuery.reload()
     groupsQuery.reload()
     knockoutQuery.reload()
+  }
+
+  const knockoutSize =
+    selectedTournament?.knockoutTeams ?? knockoutQuery.data?.size ?? 0
+  const knockoutMapKey = `${tournamentId}:${knockoutSize}`
+  const customKnockoutPairs = customKnockoutMap[knockoutMapKey] ?? []
+  const setCustomKnockoutPairs = (pairs: CustomKnockoutPair[]) => {
+    setCustomKnockoutMap((prev) => ({ ...prev, [knockoutMapKey]: pairs }))
+  }
+
+  const handleDownloadReport = async () => {
+    if (!selectedTournament) return
+    setFormError(null)
+    setNotice(null)
+    setReportBusy(true)
+    try {
+      await downloadTournamentReport(
+        selectedTournament.slug,
+        knockoutQuery.data,
+        customKnockoutPairs.length > 0 ? customKnockoutPairs : undefined,
+      )
+      setNotice(`Downloaded full tournament report for ${selectedTournament.name}.`)
+    } catch (caught) {
+      setFormError(errorMessage(caught))
+    } finally {
+      setReportBusy(false)
+    }
   }
 
   const set = <K extends keyof MatchForm>(key: K, value: MatchForm[K]) =>
@@ -1004,6 +1526,7 @@ export function AdminMatchesPage() {
             tournamentId,
             groupCount: count,
             createFixtures: autoFixtures,
+            shuffle: shuffleGroups,
             ...(fixtureSchedule ?? {}),
           },
         },
@@ -1180,6 +1703,20 @@ export function AdminMatchesPage() {
         title="Matches & Scoring"
         description="Add teams, split them into groups, create fixtures and open the scorecard entry screen."
       >
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => void handleDownloadReport()}
+          disabled={!selectedTournament || reportBusy}
+        >
+          {reportBusy ? (
+            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <FileDown className="mr-1.5 h-3.5 w-3.5" />
+          )}
+          Download Report
+        </Button>
         <Button
           type="button"
           size="sm"
@@ -1399,6 +1936,28 @@ export function AdminMatchesPage() {
                   </AdminField>
 
                   <label
+                    htmlFor="group-auto-shuffle"
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/60 p-3"
+                  >
+                    <input
+                      id="group-auto-shuffle"
+                      type="checkbox"
+                      checked={shuffleGroups}
+                      onChange={(event) => setShuffleGroups(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-input accent-[var(--primary)]"
+                    />
+                    <span>
+                      <span className="flex items-center gap-1.5 text-sm font-medium">
+                        <Shuffle className="h-3.5 w-3.5 text-primary" />
+                        Auto-shuffle teams into groups
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        Randomly shuffles teams before splitting them evenly across groups.
+                      </span>
+                    </span>
+                  </label>
+
+                  <label
                     htmlFor="group-auto-fixtures"
                     className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/60 p-3"
                   >
@@ -1488,6 +2047,7 @@ export function AdminMatchesPage() {
                       <GroupCard
                         key={group.id}
                         group={group}
+                        allGroups={groups}
                         tournamentId={tournamentId}
                         onChanged={() => {
                           refreshAll()
@@ -1525,6 +2085,11 @@ export function AdminMatchesPage() {
 
             <KnockoutCard
               tournamentId={tournamentId}
+              knockoutTeams={knockoutSize}
+              groups={groups}
+              teams={teams}
+              customPairs={customKnockoutPairs}
+              onCustomPairsChange={setCustomKnockoutPairs}
               knockout={knockoutQuery.data}
               loading={knockoutQuery.loading}
               error={knockoutQuery.error}

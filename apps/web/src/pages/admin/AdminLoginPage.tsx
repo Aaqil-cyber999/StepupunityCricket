@@ -7,8 +7,8 @@ import {
   Loader2,
   LockKeyhole,
   ShieldCheck,
-  Trophy,
 } from "lucide-react"
+import { BrandLockup } from "@/components/brand/BrandCrest"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
@@ -90,13 +90,14 @@ export function AdminLoginPage() {
       <header className="relative z-10 flex items-center justify-between px-4 py-5 sm:px-8">
         <Link
           to="/"
-          className="flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="pressable flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-            <Trophy className="h-5 w-5 text-primary" />
-          </div>
-          <span className="text-sm font-semibold">
-            Step Up Unity <span className="text-primary">Sports</span>
+          <BrandLockup size="sm" />
+          <span className="hidden min-w-0 flex-col sm:flex">
+            <span className="text-sm font-semibold leading-tight">Admin Portal</span>
+            <span className="text-[11px] leading-tight text-muted-foreground">
+              Management console
+            </span>
           </span>
         </Link>
         <div className="flex items-center gap-2">

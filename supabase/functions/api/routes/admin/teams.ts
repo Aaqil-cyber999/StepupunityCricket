@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../../lib/db/client.ts";
 import type { AppVariables } from "../../lib/requireAdmin.ts";
@@ -29,6 +29,27 @@ const updateTeamSchema = z.object({
 });
 
 const memberSchema = z.object({ playerId: z.string().min(1) });
+
+const squadPlayerJsonSchema = z.object({
+  fullName: z.string().trim().min(2).max(100),
+  displayName: z.string().trim().max(80).nullable().optional(),
+  contactNumber: z.string().trim().max(30).nullable().optional(),
+  playingRole: z
+    .enum(["BATTER", "BOWLER", "ALL_ROUNDER", "WICKET_KEEPER"])
+    .default("ALL_ROUNDER"),
+  photoUrl: z.string().trim().max(500).nullable().optional(),
+});
+
+function splitPlayerName(fullName: string): { firstName: string; lastName: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return { firstName: (parts[0] ?? "Player").slice(0, 60), lastName: "-" };
+  }
+  return {
+    firstName: parts[0]!.slice(0, 60),
+    lastName: parts.slice(1).join(" ").slice(0, 60),
+  };
+}
 
 async function loadTeamWithDetails(teamId: string) {
   const team = await db.query.teams.findFirst({
@@ -81,6 +102,199 @@ async function loadTeamWithDetails(teamId: string) {
     },
   };
 }
+
+teamsRouter.get("/applications", async (c) => {
+  const statusQuery = c.req.query("status");
+  const statusFilter =
+    statusQuery && ["PENDING", "APPROVED", "REJECTED"].includes(statusQuery)
+      ? (statusQuery as "PENDING" | "APPROVED" | "REJECTED")
+      : undefined;
+
+  const items = await db.query.teamApplications.findMany({
+    where: statusFilter ? eq(schema.teamApplications.status, statusFilter) : undefined,
+    orderBy: [desc(schema.teamApplications.submittedAt)],
+    limit: 100,
+    with: {
+      tournament: { columns: { id: true, name: true, slug: true, maxSquadSize: true } },
+      team: { columns: { id: true, name: true } },
+    },
+  });
+
+  c.header("Cache-Control", "no-store");
+  return c.json({ items });
+});
+
+teamsRouter.post("/applications/:id/accept", async (c) => {
+  const id = c.req.param("id");
+  const application = await db.query.teamApplications.findFirst({
+    where: eq(schema.teamApplications.id, id),
+    with: {
+      tournament: { columns: { id: true, name: true, maxSquadSize: true } },
+    },
+  });
+  if (!application) return fail(c, 404, "NOT_FOUND", "Team application not found.");
+  if (application.status === "APPROVED") {
+    return fail(c, 409, "ALREADY_APPROVED", "Team application was already accepted.");
+  }
+
+  const existingTeam = await db.query.teams.findFirst({
+    where: and(
+      eq(schema.teams.tournamentId, application.tournamentId),
+      ilike(schema.teams.name, application.teamName),
+    ),
+    columns: { id: true },
+  });
+  if (existingTeam) {
+    return fail(
+      c,
+      409,
+      "DUPLICATE_TEAM",
+      "A team with this name already exists in this tournament.",
+    );
+  }
+
+  const parsedPlayers = z
+    .array(squadPlayerJsonSchema)
+    .safeParse(application.playersJson ?? []);
+  const squadList = parsedPlayers.success ? parsedPlayers.data : [];
+
+  const createdTeam = await db.transaction(async (tx) => {
+    const now = new Date();
+    const captainId = crypto.randomUUID();
+    const captainSplit = splitPlayerName(application.captainName);
+
+    await tx.insert(schema.players).values({
+      id: captainId,
+      firstName: captainSplit.firstName,
+      lastName: captainSplit.lastName,
+      displayName: application.captainDisplayName || application.captainName,
+      playingRole: application.captainRole,
+      battingStyle: "RIGHT_HAND",
+      bowlingStyle: "NONE",
+      photoUrl: application.captainPhotoUrl,
+      bio: `Team registration contact: ${application.contactNumber} | Team: ${application.teamName} (${application.playerCount} players)`,
+      updatedAt: now,
+    });
+
+    const teamId = crypto.randomUUID();
+    await tx.insert(schema.teams).values({
+      id: teamId,
+      tournamentId: application.tournamentId,
+      name: application.teamName,
+      shortName: application.shortName,
+      captainPlayerId: captainId,
+      updatedAt: now,
+    });
+
+    await tx.insert(schema.playerRegistrations).values({
+      id: crypto.randomUUID(),
+      tournamentId: application.tournamentId,
+      playerId: captainId,
+      status: "REGISTERED",
+    });
+    await tx.insert(schema.teamMemberships).values({
+      id: crypto.randomUUID(),
+      teamId,
+      tournamentId: application.tournamentId,
+      playerId: captainId,
+    });
+
+    const extraPlayers = squadList.slice(
+      0,
+      Math.max(0, application.tournament.maxSquadSize - 1),
+    );
+    for (const entry of extraPlayers) {
+      const playerId = crypto.randomUUID();
+      const split = splitPlayerName(entry.fullName);
+      await tx.insert(schema.players).values({
+        id: playerId,
+        firstName: split.firstName,
+        lastName: split.lastName,
+        displayName: entry.displayName || entry.fullName,
+        playingRole: entry.playingRole,
+        battingStyle: "RIGHT_HAND",
+        bowlingStyle: "NONE",
+        photoUrl: entry.photoUrl ?? null,
+        bio: entry.contactNumber
+          ? `Contact: ${entry.contactNumber} | Team: ${application.teamName}`
+          : `Team: ${application.teamName}`,
+        updatedAt: now,
+      });
+      await tx.insert(schema.playerRegistrations).values({
+        id: crypto.randomUUID(),
+        tournamentId: application.tournamentId,
+        playerId,
+        status: "REGISTERED",
+      });
+      await tx.insert(schema.teamMemberships).values({
+        id: crypto.randomUUID(),
+        teamId,
+        tournamentId: application.tournamentId,
+        playerId,
+      });
+    }
+
+    await tx
+      .update(schema.teamApplications)
+      .set({
+        status: "APPROVED",
+        reviewedAt: now,
+        reviewedBy: c.get("adminUser")?.username ?? "admin",
+        teamId,
+        updatedAt: now,
+      })
+      .where(eq(schema.teamApplications.id, application.id));
+
+    await recordAudit(tx, c, {
+      action: "TEAM_APPLICATION_ACCEPTED",
+      entityType: "TeamApplication",
+      entityId: application.id,
+      after: { teamId, teamName: application.teamName },
+    });
+
+    return { id: teamId, name: application.teamName };
+  });
+
+  return c.json({ ok: true, team: createdTeam });
+});
+
+teamsRouter.post("/applications/:id/reject", async (c) => {
+  const id = c.req.param("id");
+  const application = await db.query.teamApplications.findFirst({
+    where: eq(schema.teamApplications.id, id),
+    columns: { id: true },
+  });
+  if (!application) return fail(c, 404, "NOT_FOUND", "Team application not found.");
+
+  const body = await c.req.json().catch(() => null);
+  const reviewNotes =
+    typeof body?.reviewNotes === "string"
+      ? body.reviewNotes.trim().slice(0, 500) || null
+      : null;
+
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await tx
+      .update(schema.teamApplications)
+      .set({
+        status: "REJECTED",
+        reviewedAt: now,
+        reviewedBy: c.get("adminUser")?.username ?? "admin",
+        reviewNotes,
+        updatedAt: now,
+      })
+      .where(eq(schema.teamApplications.id, id));
+
+    await recordAudit(tx, c, {
+      action: "TEAM_APPLICATION_REJECTED",
+      entityType: "TeamApplication",
+      entityId: id,
+      after: { status: "REJECTED", reviewNotes },
+    });
+  });
+
+  return c.json({ ok: true });
+});
 
 teamsRouter.get("/", async (c) => {
   const tournamentId = c.req.query("tournamentId") || undefined;

@@ -266,9 +266,10 @@ model Tournament {
   updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   createdBy     User?                @relation("TournamentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  registrations PlayerRegistration[]
-  teams         Team[]
-  memberships   TeamMembership[]
+  registrations    PlayerRegistration[]
+  teams            Team[]
+  teamApplications TeamApplication[]
+  memberships      TeamMembership[]
   groups        TournamentGroup[]
   matches       Match[]
   awards        Award[]
@@ -354,11 +355,12 @@ model Team {
   matchesAsTeamA  Match[]          @relation("MatchTeamA")
   matchesAsTeamB  Match[]          @relation("MatchTeamB")
   inningsBatting  Innings[]        @relation("InningsBattingTeam")
-  inningsBowling  Innings[]        @relation("InningsBowlingTeam")
+  inningsBowling  Innings[]         @relation("InningsBowlingTeam")
   battingEntries  BattingEntry[]
   bowlingEntries  BowlingEntry[]
-  tossWins        Match[]          @relation("MatchTossWinner")
-  matchWins       Match[]          @relation("MatchWinner")
+  tossWins        Match[]           @relation("MatchTossWinner")
+  matchWins       Match[]           @relation("MatchWinner")
+  applications    TeamApplication[]
 
   /// Composite key target for TeamMembership's (teamId, tournamentId) FK.
   @@unique([id, tournamentId])
@@ -366,6 +368,36 @@ model Team {
   @@index([tournamentId])
   @@index([captainPlayerId])
   @@map("teams")
+}
+
+model TeamApplication {
+  id                 String            @id @default(cuid())
+  tournamentId       String            @map("tournament_id")
+  teamName           String            @map("team_name") @db.VarChar(60)
+  shortName          String?           @map("short_name") @db.VarChar(6)
+  captainName        String            @map("captain_name") @db.VarChar(100)
+  captainDisplayName String?           @map("captain_display_name") @db.VarChar(80)
+  contactNumber      String            @map("contact_number") @db.VarChar(30)
+  captainRole        PlayingRole       @default(ALL_ROUNDER) @map("captain_role")
+  captainPhotoUrl    String?           @map("captain_photo_url") @db.VarChar(500)
+  playerCount        Int               @map("player_count")
+  playersJson        Json?             @map("players_json")
+  status             ApplicationStatus @default(PENDING)
+  submittedAt        DateTime          @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  reviewedAt         DateTime?         @map("reviewed_at") @db.Timestamptz(3)
+  reviewedBy         String?           @map("reviewed_by") @db.VarChar(120)
+  reviewNotes        String?           @map("review_notes") @db.VarChar(500)
+  teamId             String?           @map("team_id")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  team       Team?      @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
+  @@index([tournamentId])
+  @@index([status])
+  @@index([teamId])
+  @@map("team_applications")
 }
 
 model TeamMembership {

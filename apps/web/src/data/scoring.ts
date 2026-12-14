@@ -160,6 +160,7 @@ export interface LiveState {
 export interface MatchSetup {
   fixtureId: string
   oversLimit: number
+  ballsPerOver?: number
   playersPerSide: number
   tossWinner: string
   tossDecision: "BAT" | "BOWL"
@@ -272,6 +273,7 @@ export function createDraft(fixture: Fixture, overrides: Partial<MatchSetup> = {
   const setup: MatchSetup = {
     fixtureId: fixture.id,
     oversLimit: 20,
+    ballsPerOver: 6,
     playersPerSide: 11,
     tossWinner: fixture.teamA,
     tossDecision: "BAT",
@@ -299,6 +301,7 @@ type ServerScorecard = {
   playerOfMatch?: unknown
   tossWinner?: unknown
   tossDecision?: unknown
+  ballsPerOver?: unknown
 }
 
 function normalizeDismissal(value: unknown): DismissalKind {
@@ -337,6 +340,10 @@ export function draftFromScorecard(
   const setup: MatchSetup = {
     fixtureId: fixture.id,
     oversLimit: overrides.oversLimit ?? 20,
+    ballsPerOver:
+      typeof data.ballsPerOver === "number" && Number.isInteger(data.ballsPerOver)
+        ? data.ballsPerOver
+        : 6,
     playersPerSide: overrides.playersPerSide ?? 11,
     tossWinner: serverTossWinner ?? overrides.tossWinner ?? fixture.teamA,
     tossDecision:
@@ -519,6 +526,10 @@ export function validateSetup(fixture: Fixture, setup: MatchSetup): Issue[] {
   const issues: Issue[] = []
   if (!Number.isInteger(setup.oversLimit) || setup.oversLimit < 1 || setup.oversLimit > 50) {
     issues.push({ id: "setup", message: "Overs per innings must be between 1 and 50." })
+  }
+  const ballsPerOver = setup.ballsPerOver ?? 6
+  if (!Number.isInteger(ballsPerOver) || ballsPerOver < 0 || ballsPerOver > 6) {
+    issues.push({ id: "setup", message: "Balls per over must be between 0 and 6." })
   }
   if (
     !Number.isInteger(setup.playersPerSide) ||

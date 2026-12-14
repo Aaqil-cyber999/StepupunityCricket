@@ -110,6 +110,7 @@ function buildScorecardPayload(
     playerOfMatch,
     tossWinner: draft.setup.tossWinner,
     tossDecision: draft.setup.tossDecision,
+    ballsPerOver: draft.setup.ballsPerOver ?? 6,
   }
 }
 
@@ -344,19 +345,42 @@ export function AdminScoringWizard() {
           if (!active || !squads) return
           setLiveRosters([squads.teamA, squads.teamB])
           setRostersReady(true)
-          if (!loadDraft(response.id) && !loadCompleted(response.id)) {
-            // localStorage is per-device, so fall back to the scorecard the
-            // server already stored for this match before starting a blank one.
-            const serverDraft = draftFromScorecard(nextFixture, response.draftData, {
+          const localDraft = loadDraft(response.id)
+          if (!localDraft && !loadCompleted(response.id)) {
+            const matchDefaults = {
               oversLimit: response.oversPerInnings,
               playersPerSide: response.playersPerSide,
               tossWinner:
                 response.tossWonByTeamId === response.teamB.id
                   ? nextFixture.teamB
                   : nextFixture.teamA,
-              tossDecision: response.tossDecision === "BOWL" ? "BOWL" : "BAT",
-            })
-            setDraft(serverDraft ?? createDraft(nextFixture))
+              tossDecision: (response.tossDecision === "BOWL" ? "BOWL" : "BAT") as
+                | "BAT"
+                | "BOWL",
+            }
+            // localStorage is per-device, so fall back to the scorecard the
+            // server already stored for this match before starting a blank one.
+            const serverDraft = draftFromScorecard(
+              nextFixture,
+              response.draftData,
+              matchDefaults,
+            )
+            setDraft(serverDraft ?? createDraft(nextFixture, matchDefaults))
+          } else if (
+            localDraft &&
+            !isInningsStarted(localDraft.innings[0]) &&
+            !isInningsStarted(localDraft.innings[1])
+          ) {
+            const synced: Draft = {
+              ...localDraft,
+              setup: {
+                ...localDraft.setup,
+                oversLimit: response.oversPerInnings,
+                playersPerSide: response.playersPerSide,
+              },
+            }
+            saveDraft(synced)
+            setDraft(synced)
           }
         } catch (error) {
           console.warn("Failed to load match squads.", error)
@@ -946,6 +970,34 @@ export function AdminScoringWizard() {
                         min={1}
                         max={50}
                         hint="1–50"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="mb-2 flex flex-wrap gap-2">
+                        {[4, 5, 6].map((balls) => (
+                          <button
+                            key={balls}
+                            type="button"
+                            onClick={() => updateSetup({ ballsPerOver: balls })}
+                            className={cn(
+                              "h-9 rounded-full border px-3 text-sm font-medium transition-colors",
+                              (draft.setup.ballsPerOver ?? 6) === balls
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                            )}
+                          >
+                            {balls} balls
+                          </button>
+                        ))}
+                      </div>
+                      <NumberField
+                        label="Balls per over"
+                        value={draft.setup.ballsPerOver ?? 6}
+                        onChange={(ballsPerOver) => updateSetup({ ballsPerOver })}
+                        min={0}
+                        max={6}
+                        hint="0–6"
                       />
                     </div>
 

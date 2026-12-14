@@ -1,4 +1,4 @@
-import { apiFetch, apiUrl, getCsrfToken } from "@/lib/api"
+import { apiFetch, apiUrl, getAuthToken, getCsrfToken } from "@/lib/api"
 
 // ---------------------------------------------------------------------------
 // Player photo validation + upload (browser side).
@@ -253,6 +253,8 @@ export function uploadPlayerPhoto(
     xhr.responseType = "text"
 
     if (scope === "admin") {
+      const bearer = getAuthToken()
+      if (bearer) xhr.setRequestHeader("Authorization", `Bearer ${bearer}`)
       const token = getCsrfToken()
       if (token) xhr.setRequestHeader("X-CSRF-Token", token)
     }

@@ -314,6 +314,42 @@ export const playerApplications = pgTable("player_applications", {
 		}).onUpdate("cascade").onDelete("set null"),
 ]);
 
+export const teamApplications = pgTable("team_applications", {
+	id: text().primaryKey().notNull(),
+	tournamentId: text("tournament_id").notNull(),
+	teamName: varchar("team_name", { length: 60 }).notNull(),
+	shortName: varchar("short_name", { length: 6 }),
+	captainName: varchar("captain_name", { length: 100 }).notNull(),
+	captainDisplayName: varchar("captain_display_name", { length: 80 }),
+	contactNumber: varchar("contact_number", { length: 30 }).notNull(),
+	captainRole: playingRole("captain_role").default('ALL_ROUNDER').notNull(),
+	captainPhotoUrl: varchar("captain_photo_url", { length: 500 }),
+	playerCount: integer("player_count").notNull(),
+	playersJson: jsonb("players_json"),
+	status: applicationStatus().default('PENDING').notNull(),
+	submittedAt: timestamp("submitted_at", { precision: 3, withTimezone: true, mode: 'date' }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+	reviewedAt: timestamp("reviewed_at", { precision: 3, withTimezone: true, mode: 'date' }),
+	reviewedBy: varchar("reviewed_by", { length: 120 }),
+	reviewNotes: varchar("review_notes", { length: 500 }),
+	teamId: text("team_id"),
+	createdAt: timestamp("created_at", { precision: 3, withTimezone: true, mode: 'date' }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+	updatedAt: timestamp("updated_at", { precision: 3, withTimezone: true, mode: 'date' }).notNull(),
+}, (table) => [
+	index("team_applications_tournament_id_idx").using("btree", table.tournamentId.asc().nullsLast().op("text_ops")),
+	index("team_applications_status_idx").using("btree", table.status.asc().nullsLast().op("enum_ops")),
+	index("team_applications_team_id_idx").using("btree", table.teamId.asc().nullsLast().op("text_ops")),
+	foreignKey({
+			columns: [table.tournamentId],
+			foreignColumns: [tournaments.id],
+			name: "team_applications_tournament_id_fkey"
+		}).onUpdate("cascade").onDelete("cascade"),
+	foreignKey({
+			columns: [table.teamId],
+			foreignColumns: [teams.id],
+			name: "team_applications_team_id_fkey"
+		}).onUpdate("cascade").onDelete("set null"),
+]);
+
 export const tournamentGroups = pgTable("tournament_groups", {
 	id: text().primaryKey().notNull(),
 	tournamentId: text("tournament_id").notNull(),

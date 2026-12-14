@@ -2,13 +2,19 @@ import { useMemo, useState, type FormEvent } from "react"
 import { useSearchParams } from "react-router-dom"
 import {
   ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   Loader2,
+  Phone,
   Plus,
   Shield,
   Trash2,
   Trophy,
   UserPlus,
   Users,
+  X,
 } from "lucide-react"
 import type { PlayingRole } from "@stepup/shared"
 import { Badge } from "@/components/ui/badge"
@@ -73,6 +79,35 @@ interface PlayersResponse {
 
 interface TournamentsResponse {
   items: TournamentOption[]
+}
+
+interface TeamApplicationPlayer {
+  fullName: string
+  displayName?: string | null
+  contactNumber?: string | null
+  playingRole: PlayingRole
+  photoUrl?: string | null
+}
+
+interface TeamApplicationRow {
+  id: string
+  tournamentId: string
+  teamName: string
+  shortName: string | null
+  captainName: string
+  captainDisplayName: string | null
+  contactNumber: string
+  captainRole: PlayingRole
+  captainPhotoUrl: string | null
+  playerCount: number
+  playersJson: TeamApplicationPlayer[] | null
+  status: "PENDING" | "APPROVED" | "REJECTED"
+  submittedAt: string
+  tournament: { id: string; name: string; slug: string }
+}
+
+interface TeamApplicationsResponse {
+  items: TeamApplicationRow[]
 }
 
 const COLORS = ["#22c55e", "#3b82f6", "#f59e0b", "#ef4444", "#a855f7", "#14b8a6"]
@@ -358,9 +393,41 @@ export function AdminTeamsPage() {
   const playersQuery = useAdminQuery<PlayersResponse>(
     "/admin/players?pageSize=100&active=true",
   )
+  const applicationsQuery = useAdminQuery<TeamApplicationsResponse>(
+    "/admin/teams/applications?status=PENDING",
+  )
 
   const teams = teamsQuery.data?.items ?? []
   const players = playersQuery.data?.items ?? []
+  const pendingApplications = applicationsQuery.data?.items ?? []
+  const [appBusyId, setAppBusyId] = useState<string | null>(null)
+  const [expandedAppId, setExpandedAppId] = useState<string | null>(null)
+
+  const handleApplicationAction = async (
+    application: TeamApplicationRow,
+    action: "accept" | "reject",
+  ) => {
+    setFormError(null)
+    setNotice(null)
+    setAppBusyId(application.id)
+    try {
+      await apiFetch(`/admin/teams/applications/${application.id}/${action}`, {
+        method: "POST",
+      })
+      setNotice(
+        action === "accept"
+          ? `Accepted "${application.teamName}" into ${application.tournament.name}.`
+          : `Rejected application for "${application.teamName}".`,
+      )
+      applicationsQuery.reload()
+      teamsQuery.reload()
+      playersQuery.reload()
+    } catch (caught) {
+      setFormError(errorMessage(caught))
+    } finally {
+      setAppBusyId(null)
+    }
+  }
 
   const set = (key: keyof typeof form, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -429,6 +496,142 @@ export function AdminTeamsPage() {
 
       {tournamentsQuery.error ? (
         <AdminAlert>{tournamentsQuery.error}</AdminAlert>
+      ) : null}
+
+      {pendingApplications.length > 0 ? (
+        <Card className="mb-6 border-primary/40 bg-primary/5">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <Clock className="h-5 w-5 text-primary" />
+                Pending Team Applications ({pendingApplications.length})
+              </CardTitle>
+              <Badge variant="warning">Needs Review</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {pendingApplications.map((app) => {
+              const squad = Array.isArray(app.playersJson) ? app.playersJson : []
+              const isExpanded = expandedAppId === app.id
+              const busy = appBusyId === app.id
+              return (
+                <div
+                  key={app.id}
+                  className="rounded-xl border border-border bg-card p-4 shadow-sm space-y-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      {app.captainPhotoUrl ? (
+                        <img
+                          src={app.captainPhotoUrl}
+                          alt={app.captainName}
+                          className="h-12 w-12 rounded-full object-cover border border-border shrink-0"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                          {app.shortName || app.teamName.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-bold text-base text-foreground">
+                            {app.teamName}
+                          </h3>
+                          {app.shortName ? (
+                            <Badge variant="outline" className="text-[10px]">
+                              {app.shortName}
+                            </Badge>
+                          ) : null}
+                          <Badge variant="secondary" className="text-[10px]">
+                            {app.tournament.name}
+                          </Badge>
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          Captain: <strong>{app.captainName}</strong> (
+                          {playingRoleLabels[app.captainRole]}) &middot;{" "}
+                          <Phone className="inline h-3 w-3 mr-0.5" />
+                          {app.contactNumber} &middot; {app.playerCount} players
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {squad.length > 0 ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setExpandedAppId(isExpanded ? null : app.id)
+                          }
+                        >
+                          {isExpanded ? (
+                            <ChevronUp className="mr-1 h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="mr-1 h-3.5 w-3.5" />
+                          )}
+                          Squad ({squad.length})
+                        </Button>
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => handleApplicationAction(app, "reject")}
+                      >
+                        <X className="mr-1 h-3.5 w-3.5" />
+                        Reject
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => handleApplicationAction(app, "accept")}
+                      >
+                        {busy ? (
+                          <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Check className="mr-1 h-3.5 w-3.5" />
+                        )}
+                        Accept Team
+                      </Button>
+                    </div>
+                  </div>
+
+                  {isExpanded && squad.length > 0 ? (
+                    <div className="grid gap-2 border-t border-border/60 pt-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {squad.map((p, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center gap-2.5 rounded-lg border border-border/60 bg-secondary/20 px-3 py-2 text-xs"
+                        >
+                          {p.photoUrl ? (
+                            <img
+                              src={p.photoUrl}
+                              alt={p.fullName}
+                              className="h-8 w-8 rounded-full object-cover shrink-0"
+                            />
+                          ) : (
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary font-semibold">
+                              {idx + 2}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold text-foreground">
+                              {p.fullName}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {playingRoleLabels[p.playingRole]}
+                              {p.contactNumber ? ` · ${p.contactNumber}` : ""}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              )
+            })}
+          </CardContent>
+        </Card>
       ) : null}
 
       {!tournamentsQuery.loading && tournaments.length === 0 ? (

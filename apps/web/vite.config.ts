@@ -55,7 +55,9 @@ export default defineConfig({
             // The static demo data and a hosted API both benefit from a short
             // network-first window so a phone can reopen the app offline.
             urlPattern: ({ url }) =>
-              url.pathname.includes('/demo-data/') || url.pathname.includes('/api/v1/'),
+              url.pathname.includes('/demo-data/') ||
+              url.pathname.includes('/api/v1/') ||
+              url.pathname.includes('/functions/v1/'),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'stepup-data',
@@ -63,6 +65,21 @@ export default defineConfig({
               expiration: {
                 maxEntries: 80,
                 maxAgeSeconds: 60 * 60 * 24,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: ({ url }) =>
+              url.pathname.includes('/storage/v1/object/public/'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'stepup-media',
+              expiration: {
+                maxEntries: 60,
+                maxAgeSeconds: 60 * 60 * 24 * 7,
               },
               cacheableResponse: {
                 statuses: [0, 200],

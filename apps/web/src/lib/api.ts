@@ -16,7 +16,34 @@ const API_BASE = import.meta.env.DEV
   ? "/api/v1"
   : (import.meta.env.VITE_API_BASE_URL || "/api/v1");
 
+const AUTH_TOKEN_STORAGE_KEY = "stepup-admin-token";
 let csrfToken: string | null = null;
+let authToken: string | null = null;
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors (e.g. private browsing restrictions).
+  }
+}
+
+export function getAuthToken(): string | null {
+  if (authToken) return authToken;
+  if (typeof window === "undefined") return null;
+  try {
+    authToken = window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+    return authToken;
+  } catch {
+    return null;
+  }
+}
 
 export function setCsrfToken(token: string | null) {
   csrfToken = token;
@@ -62,6 +89,11 @@ export async function apiFetch<T>(
 
   if (options.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
+  }
+
+  const bearerToken = getAuthToken();
+  if (bearerToken && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${bearerToken}`);
   }
 
   if (!["GET", "HEAD", "OPTIONS"].includes(method)) {

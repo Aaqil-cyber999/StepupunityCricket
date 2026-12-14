@@ -28,16 +28,20 @@ const supabaseServiceRoleKey = env("SUPABASE_SERVICE_ROLE_KEY");
 
 export const config = {
   jwtSecret: env("JWT_SECRET") || env("SUPABASE_JWT_SECRET") || "dev-only-insecure-secret-change-me-before-production",
-  jwtExpiresIn: env("JWT_EXPIRES_IN", "12h"),
+  jwtExpiresIn: env("JWT_EXPIRES_IN", "30d"),
   cookieName: env("COOKIE_NAME", "su_session"),
   csrfCookieName: env("CSRF_COOKIE_NAME", "su_csrf"),
   cookieSameSite: cookieSameSite(env("COOKIE_SAME_SITE", "none")),
   cookieDomain: env("COOKIE_DOMAIN") || undefined,
-  corsOrigins: list(env("CORS_ORIGINS"), [
-    "https://aaqil-cyber999.github.io",
-    "http://localhost:5173",
-    "http://localhost:4173",
-  ]),
+  corsOrigins: Array.from(
+    new Set([
+      ...list(env("CORS_ORIGINS"), []),
+      "https://aaqil-cyber999.github.io",
+      "http://localhost:5173",
+      "http://localhost:5174",
+      "http://localhost:4173",
+    ]),
+  ),
   maxUploadBytes: positiveInt(env("MAX_UPLOAD_BYTES"), 5 * 1024 * 1024),
   supabase: {
     url: supabaseUrl,

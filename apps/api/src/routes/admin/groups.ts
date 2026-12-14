@@ -49,10 +49,49 @@ const generateGroupsSchema = z.object({
   tournamentId: z.string().min(1),
   groupCount: z.number().int().min(1).max(16),
   createFixtures: z.boolean().optional().default(false),
+  shuffle: z.boolean().optional().default(false),
+  groupNames: z.array(z.string().trim().max(60)).max(16).optional(),
   startAt: z.coerce.date().optional(),
   intervalMinutes: z.number().int().min(15).max(10080).optional().default(60),
   venue: z.string().trim().max(160).optional().nullable(),
 });
+
+const renameGroupSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+});
+
+const moveTeamSchema = z.object({
+  teamId: z.string().min(1),
+  groupId: z.string().min(1),
+});
+
+/** Fisher-Yates shuffle that returns a new array. */
+function shuffled<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let index = copy.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(Math.random() * (index + 1));
+    [copy[index], copy[swap]] = [copy[swap]!, copy[index]!];
+  }
+  return copy;
+}
+
+/** Uses the admin's custom names where given, falling back to Group A, B, … */
+function resolveGroupNames(count: number, custom?: string[]): string[] {
+  const used = new Set<string>();
+  const names: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const wanted = custom?.[index]?.trim();
+    let name = wanted && !used.has(wanted.toLowerCase()) ? wanted : groupName(index);
+    let suffix = 2;
+    while (used.has(name.toLowerCase())) {
+      name = `${groupName(index)} ${suffix}`;
+      suffix += 1;
+    }
+    used.add(name.toLowerCase());
+    names.push(name);
+  }
+  return names;
+}
 
 const generateFixturesSchema = z.object({
   tournamentId: z.string().min(1),
@@ -485,7 +524,7 @@ groupsRouter.post("/generate", async (req, res, next) => {
       where: { tournamentId: tournament.id },
       orderBy: [{ createdAt: "asc" }, { name: "asc" }],
       select: { id: true, name: true },
-    });
+    }).then((rows) => (data.shuffle ? shuffled(rows) : rows));
 
     const groupCount = data.groupCount;
     if (teams.length < groupCount * 2) {
@@ -516,11 +555,12 @@ groupsRouter.post("/generate", async (req, res, next) => {
       await tx.tournamentGroup.deleteMany({ where: { tournamentId: tournament.id } });
 
       const groups: Array<{ id: string; name: string }> = [];
+      const names = resolveGroupNames(groupCount, data.groupNames);
       for (let index = 0; index < groupCount; index += 1) {
         const group = await tx.tournamentGroup.create({
           data: {
             tournamentId: tournament.id,
-            name: groupName(index),
+            name: names[index]!,
             sortOrder: index,
           },
         });
@@ -853,6 +893,92 @@ groupsRouter.post("/knockout", async (req, res, next) => {
       matchCount: items.length,
       items,
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** PATCH /api/v1/admin/groups/:id — rename a group. */
+groupsRouter.patch("/:id", async (req, res, next) => {
+  try {
+    const input = renameGroupSchema.safeParse(req.body);
+    if (!input.success) return invalidInput(res, input.error.issues);
+
+    const group = await prisma.tournamentGroup.findUnique({ where: { id: req.params.id } });
+    if (!group) return fail(res, 404, "NOT_FOUND", "Group not found.");
+
+    const clash = await prisma.tournamentGroup.findFirst({
+      where: {
+        tournamentId: group.tournamentId,
+        id: { not: group.id },
+        name: { equals: input.data.name, mode: "insensitive" },
+      },
+      select: { id: true },
+    });
+    if (clash) {
+      return fail(res, 409, "DUPLICATE_GROUP", "Another group already uses that name.");
+    }
+
+    const updated = await prisma.tournamentGroup.update({
+      where: { id: group.id },
+      data: { name: input.data.name },
+    });
+    await recordAudit(req, "GROUP_RENAME", "TournamentGroup", group.id, {
+      before: { name: group.name },
+      after: { name: updated.name },
+    });
+    return res.json({ ok: true, group: { id: updated.id, name: updated.name } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** POST /api/v1/admin/groups/move-team — move (or assign) a team into a group. */
+groupsRouter.post("/move-team", async (req, res, next) => {
+  try {
+    const input = moveTeamSchema.safeParse(req.body);
+    if (!input.success) return invalidInput(res, input.error.issues);
+    const { teamId, groupId } = input.data;
+
+    const target = await prisma.tournamentGroup.findUnique({
+      where: { id: groupId },
+      include: { _count: { select: { matches: true } } },
+    });
+    if (!target) return fail(res, 404, "NOT_FOUND", "Group not found.");
+
+    const team = await prisma.team.findUnique({
+      where: { id: teamId },
+      select: { id: true, name: true, tournamentId: true },
+    });
+    if (!team || team.tournamentId !== target.tournamentId) {
+      return fail(res, 400, "INVALID_TEAM", "That team is not part of this tournament.");
+    }
+
+    const current = await prisma.groupTeam.findUnique({
+      where: { teamId },
+      include: { group: { include: { _count: { select: { matches: true } } } } },
+    });
+    if (current?.groupId === groupId) return res.json({ ok: true });
+
+    if (target._count.matches > 0 || (current && current.group._count.matches > 0)) {
+      return fail(
+        res,
+        409,
+        "GROUP_HAS_MATCHES",
+        "Group fixtures already exist. Delete them before moving teams between groups.",
+      );
+    }
+
+    if (current) {
+      await prisma.groupTeam.update({ where: { teamId }, data: { groupId } });
+    } else {
+      await prisma.groupTeam.create({ data: { teamId, groupId } });
+    }
+    await recordAudit(req, "GROUP_MOVE_TEAM", "Team", teamId, {
+      before: { groupId: current?.groupId ?? null },
+      after: { groupId },
+    });
+    return res.json({ ok: true });
   } catch (error) {
     next(error);
   }

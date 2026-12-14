@@ -29,6 +29,27 @@ const updateTeamSchema = z.object({
 
 const memberSchema = z.object({ playerId: z.string().min(1) });
 
+const squadPlayerJsonSchema = z.object({
+  fullName: z.string().trim().min(2).max(100),
+  displayName: z.string().trim().max(80).nullable().optional(),
+  contactNumber: z.string().trim().max(30).nullable().optional(),
+  playingRole: z
+    .enum(["BATTER", "BOWLER", "ALL_ROUNDER", "WICKET_KEEPER"])
+    .default("ALL_ROUNDER"),
+  photoUrl: z.string().trim().max(500).nullable().optional(),
+});
+
+function splitPlayerName(fullName: string): { firstName: string; lastName: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return { firstName: (parts[0] ?? "Player").slice(0, 60), lastName: "-" };
+  }
+  return {
+    firstName: parts[0]!.slice(0, 60),
+    lastName: parts.slice(1).join(" ").slice(0, 60),
+  };
+}
+
 const teamInclude = {
   tournament: { select: { id: true, name: true, maxSquadSize: true } },
   captain: { select: { id: true, firstName: true, lastName: true, displayName: true } },
@@ -67,6 +88,200 @@ teamsRouter.get("/", async (req, res, next) => {
 
     res.set("Cache-Control", "no-store");
     return res.json({ items: teams });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** GET /api/v1/admin/teams/applications?status=PENDING */
+teamsRouter.get("/applications", async (req, res, next) => {
+  try {
+    const statusParam =
+      typeof req.query.status === "string" &&
+      ["PENDING", "APPROVED", "REJECTED"].includes(req.query.status)
+        ? (req.query.status as "PENDING" | "APPROVED" | "REJECTED")
+        : undefined;
+
+    const items = await prisma.teamApplication.findMany({
+      where: statusParam ? { status: statusParam } : undefined,
+      orderBy: [{ submittedAt: "desc" }],
+      take: 100,
+      include: {
+        tournament: { select: { id: true, name: true, slug: true, maxSquadSize: true } },
+        team: { select: { id: true, name: true } },
+      },
+    });
+
+    res.set("Cache-Control", "no-store");
+    return res.json({ items });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** POST /api/v1/admin/teams/applications/:id/accept */
+teamsRouter.post("/applications/:id/accept", async (req, res, next) => {
+  try {
+    const application = await prisma.teamApplication.findUnique({
+      where: { id: req.params.id },
+      include: {
+        tournament: { select: { id: true, name: true, maxSquadSize: true } },
+      },
+    });
+    if (!application) {
+      return fail(res, 404, "NOT_FOUND", "Team application not found.");
+    }
+    if (application.status === "APPROVED") {
+      return fail(res, 409, "ALREADY_APPROVED", "Team application was already accepted.");
+    }
+
+    const existingTeam = await prisma.team.findFirst({
+      where: {
+        tournamentId: application.tournamentId,
+        name: { equals: application.teamName, mode: "insensitive" },
+      },
+      select: { id: true },
+    });
+    if (existingTeam) {
+      return fail(
+        res,
+        409,
+        "DUPLICATE_TEAM",
+        "A team with this name already exists in this tournament.",
+      );
+    }
+
+    const parsedPlayers = z
+      .array(squadPlayerJsonSchema)
+      .safeParse(application.playersJson ?? []);
+    const squadList = parsedPlayers.success ? parsedPlayers.data : [];
+
+    const createdTeam = await prisma.$transaction(async (tx) => {
+      const captainSplit = splitPlayerName(application.captainName);
+      const captain = await tx.player.create({
+        data: {
+          firstName: captainSplit.firstName,
+          lastName: captainSplit.lastName,
+          displayName: application.captainDisplayName || application.captainName,
+          playingRole: application.captainRole,
+          battingStyle: "RIGHT_HAND",
+          bowlingStyle: "NONE",
+          photoUrl: application.captainPhotoUrl,
+          bio: `Team registration contact: ${application.contactNumber} | Team: ${application.teamName} (${application.playerCount} players)`,
+        },
+      });
+
+      const team = await tx.team.create({
+        data: {
+          tournamentId: application.tournamentId,
+          name: application.teamName,
+          shortName: application.shortName,
+          captainPlayerId: captain.id,
+        },
+      });
+
+      await tx.playerRegistration.create({
+        data: {
+          tournamentId: application.tournamentId,
+          playerId: captain.id,
+          status: "REGISTERED",
+        },
+      });
+      await tx.teamMembership.create({
+        data: {
+          teamId: team.id,
+          tournamentId: application.tournamentId,
+          playerId: captain.id,
+        },
+      });
+
+      const extraPlayers = squadList.slice(
+        0,
+        Math.max(0, application.tournament.maxSquadSize - 1),
+      );
+      for (const entry of extraPlayers) {
+        const split = splitPlayerName(entry.fullName);
+        const player = await tx.player.create({
+          data: {
+            firstName: split.firstName,
+            lastName: split.lastName,
+            displayName: entry.displayName || entry.fullName,
+            playingRole: entry.playingRole,
+            battingStyle: "RIGHT_HAND",
+            bowlingStyle: "NONE",
+            photoUrl: entry.photoUrl ?? null,
+            bio: entry.contactNumber
+              ? `Contact: ${entry.contactNumber} | Team: ${application.teamName}`
+              : `Team: ${application.teamName}`,
+          },
+        });
+        await tx.playerRegistration.create({
+          data: {
+            tournamentId: application.tournamentId,
+            playerId: player.id,
+            status: "REGISTERED",
+          },
+        });
+        await tx.teamMembership.create({
+          data: {
+            teamId: team.id,
+            tournamentId: application.tournamentId,
+            playerId: player.id,
+          },
+        });
+      }
+
+      await tx.teamApplication.update({
+        where: { id: application.id },
+        data: {
+          status: "APPROVED",
+          reviewedAt: new Date(),
+          reviewedBy: req.admin?.email ?? "admin",
+          teamId: team.id,
+        },
+      });
+
+      return team;
+    });
+
+    await recordAudit(req, "TEAM_APPLICATION_ACCEPTED", "TeamApplication", application.id, {
+      after: { teamId: createdTeam.id, teamName: createdTeam.name },
+    });
+
+    return res.status(200).json({ ok: true, team: createdTeam });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** POST /api/v1/admin/teams/applications/:id/reject */
+teamsRouter.post("/applications/:id/reject", async (req, res, next) => {
+  try {
+    const application = await prisma.teamApplication.findUnique({
+      where: { id: req.params.id },
+    });
+    if (!application) {
+      return fail(res, 404, "NOT_FOUND", "Team application not found.");
+    }
+    const reviewNotes =
+      typeof req.body?.reviewNotes === "string"
+        ? req.body.reviewNotes.trim().slice(0, 500) || null
+        : null;
+
+    await prisma.teamApplication.update({
+      where: { id: application.id },
+      data: {
+        status: "REJECTED",
+        reviewedAt: new Date(),
+        reviewedBy: req.admin?.email ?? "admin",
+        reviewNotes,
+      },
+    });
+    await recordAudit(req, "TEAM_APPLICATION_REJECTED", "TeamApplication", application.id, {
+      after: { status: "REJECTED", reviewNotes },
+    });
+
+    return res.json({ ok: true });
   } catch (error) {
     next(error);
   }

@@ -4,7 +4,7 @@ import type { UserRole } from "@stepup/shared";
 import { db, schema } from "./db/client.ts";
 import {
   hasValidCsrf,
-  readSessionCookie,
+  readAuthToken,
   verifySessionToken,
   type SessionUser,
 } from "./auth.ts";
@@ -17,15 +17,15 @@ export const requireAdmin: MiddlewareHandler<{ Variables: AppVariables }> = asyn
   c,
   next,
 ) => {
-  const token = readSessionCookie(c);
-  if (!token) {
+  const auth = readAuthToken(c);
+  if (!auth) {
     return c.json(
       { error: "AUTH_REQUIRED", message: "Sign in to the admin portal." },
       401,
     );
   }
 
-  const claims = await verifySessionToken(token);
+  const claims = await verifySessionToken(auth.token);
   if (!claims) {
     return c.json(
       { error: "AUTH_REQUIRED", message: "Your session has expired. Sign in again." },
@@ -75,7 +75,7 @@ export const requireAdmin: MiddlewareHandler<{ Variables: AppVariables }> = asyn
   });
 
   const method = c.req.method.toUpperCase();
-  if (!["GET", "HEAD", "OPTIONS"].includes(method) && !hasValidCsrf(c)) {
+  if (!auth.viaBearer && !["GET", "HEAD", "OPTIONS"].includes(method) && !hasValidCsrf(c)) {
     return c.json(
       {
         error: "CSRF_INVALID",

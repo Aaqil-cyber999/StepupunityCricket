@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNotNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import {
   buildFirstRound,
@@ -26,10 +26,50 @@ const generateGroupsSchema = z.object({
   tournamentId: z.string().min(1),
   groupCount: z.number().int().min(1).max(16),
   createFixtures: z.boolean().optional().default(false),
+  shuffle: z.boolean().optional().default(false),
+  groupNames: z.array(z.string().trim().max(60)).max(16).optional(),
   startAt: z.coerce.date().optional(),
   intervalMinutes: z.number().int().min(15).max(10080).optional().default(60),
   venue: z.string().trim().max(160).optional().nullable(),
 });
+
+const renameGroupSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+});
+
+const moveTeamSchema = z.object({
+  teamId: z.string().min(1),
+  groupId: z.string().min(1),
+});
+
+/** Fisher-Yates shuffle that returns a new array. */
+function shuffled<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let index = copy.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(Math.random() * (index + 1));
+    [copy[index], copy[swap]] = [copy[swap]!, copy[index]!];
+  }
+  return copy;
+}
+
+/** Uses the admin's custom names where given, falling back to Group A, B, … */
+function resolveGroupNames(count: number, custom?: string[]): string[] {
+  const used = new Set<string>();
+  const names: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const fallback = `Group ${String.fromCharCode(65 + index)}`;
+    const wanted = custom?.[index]?.trim();
+    let name = wanted && !used.has(wanted.toLowerCase()) ? wanted : fallback;
+    let suffix = 2;
+    while (used.has(name.toLowerCase())) {
+      name = `${fallback} ${suffix}`;
+      suffix += 1;
+    }
+    used.add(name.toLowerCase());
+    names.push(name);
+  }
+  return names;
+}
 
 const generateFixturesSchema = z.object({
   tournamentId: z.string().min(1),
@@ -581,11 +621,12 @@ groupsRouter.post("/generate", async (c) => {
     );
   }
 
-  const teams = await db.query.teams.findMany({
+  const teamRows = await db.query.teams.findMany({
     where: eq(schema.teams.tournamentId, tournament.id),
     orderBy: [asc(schema.teams.createdAt), asc(schema.teams.name)],
     columns: { id: true, name: true },
   });
+  const teams = data.shuffle ? shuffled(teamRows) : teamRows;
 
   const groupCount = data.groupCount;
   if (teams.length < groupCount * 2) {
@@ -617,7 +658,7 @@ groupsRouter.post("/generate", async (c) => {
 
   const scheduledAt = data.startAt ?? new Date();
   const venue = data.venue || null;
-  const now = new Date().toISOString();
+  const now = new Date();
 
   const result = await db.transaction(async (tx) => {
     await tx
@@ -625,15 +666,17 @@ groupsRouter.post("/generate", async (c) => {
       .where(eq(schema.tournamentGroups.tournamentId, tournament.id));
 
     const groups: Array<{ id: string; name: string }> = [];
+    const names = resolveGroupNames(groupCount, data.groupNames);
     for (let index = 0; index < groupCount; index += 1) {
       const id = crypto.randomUUID();
-      const name = groupName(index);
+      const name = names[index]!;
       await tx.insert(schema.tournamentGroups).values({
         id,
         tournamentId: tournament.id,
         name,
         sortOrder: index,
         createdAt: now,
+        updatedAt: now,
       });
       groups.push({ id, name });
     }
@@ -681,7 +724,7 @@ groupsRouter.post("/generate", async (c) => {
           teamBId: fixture.teamBId,
           scheduledAt: new Date(
             scheduledAt.getTime() + index * data.intervalMinutes * 60_000,
-          ).toISOString(),
+          ),
           venue,
           oversPerInnings: tournament.oversPerInnings,
           playersPerSide: tournament.playersPerSide,
@@ -774,7 +817,7 @@ groupsRouter.post("/fixtures", async (c) => {
   );
   const scheduledAt = data.startAt ?? new Date();
   const venue = data.venue || null;
-  const now = new Date().toISOString();
+  const now = new Date();
 
   await db.transaction(async (tx) => {
     for (const [index, fixture] of fixtures.entries()) {
@@ -788,7 +831,7 @@ groupsRouter.post("/fixtures", async (c) => {
         teamBId: fixture.teamBId,
         scheduledAt: new Date(
           scheduledAt.getTime() + index * data.intervalMinutes * 60_000,
-        ).toISOString(),
+        ),
         venue,
         oversPerInnings: tournament.oversPerInnings,
         playersPerSide: tournament.playersPerSide,
@@ -904,7 +947,7 @@ groupsRouter.post("/knockout", async (c) => {
 
   const scheduledAt = data.startAt ?? new Date();
   const venue = data.venue || null;
-  const now = new Date().toISOString();
+  const now = new Date();
 
   const createdIds: string[] = [];
   await db.transaction(async (tx) => {
@@ -921,7 +964,7 @@ groupsRouter.post("/knockout", async (c) => {
         teamBId: pair.teamBId,
         scheduledAt: new Date(
           scheduledAt.getTime() + index * data.intervalMinutes * 60_000,
-        ).toISOString(),
+        ),
         venue,
         oversPerInnings: context.tournament.oversPerInnings,
         playersPerSide: context.tournament.playersPerSide,
@@ -946,6 +989,104 @@ groupsRouter.post("/knockout", async (c) => {
     },
     201,
   );
+});
+
+groupsRouter.patch("/:id", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const input = renameGroupSchema.safeParse(body);
+  if (!input.success) return invalidInput(c, input.error.issues);
+
+  const group = await db.query.tournamentGroups.findFirst({
+    where: eq(schema.tournamentGroups.id, c.req.param("id")),
+    columns: { id: true, name: true, tournamentId: true },
+  });
+  if (!group) return fail(c, 404, "NOT_FOUND", "Group not found.");
+
+  const clash = await db.query.tournamentGroups.findFirst({
+    where: and(
+      eq(schema.tournamentGroups.tournamentId, group.tournamentId),
+      ne(schema.tournamentGroups.id, group.id),
+      ilike(schema.tournamentGroups.name, input.data.name),
+    ),
+    columns: { id: true },
+  });
+  if (clash) {
+    return fail(c, 409, "DUPLICATE_GROUP", "Another group already uses that name.");
+  }
+
+  await db
+    .update(schema.tournamentGroups)
+    .set({ name: input.data.name, updatedAt: new Date() })
+    .where(eq(schema.tournamentGroups.id, group.id));
+  await recordAudit(c, "GROUP_RENAME", "TournamentGroup", group.id, {
+    before: { name: group.name },
+    after: { name: input.data.name },
+  });
+  return c.json({ ok: true, group: { id: group.id, name: input.data.name } });
+});
+
+groupsRouter.post("/move-team", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const input = moveTeamSchema.safeParse(body);
+  if (!input.success) return invalidInput(c, input.error.issues);
+  const { teamId, groupId } = input.data;
+
+  const target = await db.query.tournamentGroups.findFirst({
+    where: eq(schema.tournamentGroups.id, groupId),
+    with: { matches: { columns: { id: true } } },
+  });
+  if (!target) return fail(c, 404, "NOT_FOUND", "Group not found.");
+
+  const team = await db.query.teams.findFirst({
+    where: eq(schema.teams.id, teamId),
+    columns: { id: true, tournamentId: true },
+  });
+  if (!team || team.tournamentId !== target.tournamentId) {
+    return fail(c, 400, "INVALID_TEAM", "That team is not part of this tournament.");
+  }
+
+  const current = await db.query.groupTeams.findFirst({
+    where: eq(schema.groupTeams.teamId, teamId),
+    columns: { id: true, groupId: true },
+  });
+  if (current?.groupId === groupId) return c.json({ ok: true });
+
+  let sourceHasMatches = false;
+  if (current) {
+    const sourceMatches = await db
+      .select({ id: schema.matches.id })
+      .from(schema.matches)
+      .where(eq(schema.matches.groupId, current.groupId))
+      .limit(1);
+    sourceHasMatches = sourceMatches.length > 0;
+  }
+  if (target.matches.length > 0 || sourceHasMatches) {
+    return fail(
+      c,
+      409,
+      "GROUP_HAS_MATCHES",
+      "Group fixtures already exist. Delete them before moving teams between groups.",
+    );
+  }
+
+  if (current) {
+    await db
+      .update(schema.groupTeams)
+      .set({ groupId })
+      .where(eq(schema.groupTeams.teamId, teamId));
+  } else {
+    await db.insert(schema.groupTeams).values({
+      id: crypto.randomUUID(),
+      groupId,
+      teamId,
+      createdAt: new Date(),
+    });
+  }
+  await recordAudit(c, "GROUP_MOVE_TEAM", "Team", teamId, {
+    before: { groupId: current?.groupId ?? null },
+    after: { groupId },
+  });
+  return c.json({ ok: true });
 });
 
 groupsRouter.delete("/:id", async (c) => {

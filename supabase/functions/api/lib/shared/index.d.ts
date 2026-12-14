@@ -864,6 +864,7 @@ type RegistrationAction = z.infer<typeof registrationActionSchema>;
 
 declare const createTournamentInputSchema: z.ZodObject<{
     name: z.ZodString;
+    status: z.ZodDefault<z.ZodEnum<["DRAFT", "REGISTRATION_OPEN", "TEAMS_PENDING", "TEAMS_CONFIRMED", "IN_PROGRESS", "COMPLETED", "POSTPONED", "CANCELLED"]>>;
     startDate: z.ZodDate;
     endDate: z.ZodNullable<z.ZodOptional<z.ZodDate>>;
     venue: z.ZodString;
@@ -879,6 +880,7 @@ declare const createTournamentInputSchema: z.ZodObject<{
     pointsForWin: number;
     pointsForTie: number;
     pointsForNoResult: number;
+    status: "DRAFT" | "REGISTRATION_OPEN" | "TEAMS_PENDING" | "TEAMS_CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "POSTPONED" | "CANCELLED";
     name: string;
     startDate: Date;
     venue: string;
@@ -895,6 +897,7 @@ declare const createTournamentInputSchema: z.ZodObject<{
     pointsForWin?: number | undefined;
     pointsForTie?: number | undefined;
     pointsForNoResult?: number | undefined;
+    status?: "DRAFT" | "REGISTRATION_OPEN" | "TEAMS_PENDING" | "TEAMS_CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "POSTPONED" | "CANCELLED" | undefined;
     endDate?: Date | null | undefined;
     oversPerInnings?: number | undefined;
     playersPerSide?: number | undefined;
@@ -905,6 +908,7 @@ declare const createTournamentInputSchema: z.ZodObject<{
 type CreateTournamentInput = z.infer<typeof createTournamentInputSchema>;
 declare const updateTournamentInputSchema: z.ZodObject<{
     name: z.ZodOptional<z.ZodString>;
+    status: z.ZodOptional<z.ZodDefault<z.ZodEnum<["DRAFT", "REGISTRATION_OPEN", "TEAMS_PENDING", "TEAMS_CONFIRMED", "IN_PROGRESS", "COMPLETED", "POSTPONED", "CANCELLED"]>>>;
     startDate: z.ZodOptional<z.ZodDate>;
     endDate: z.ZodOptional<z.ZodNullable<z.ZodOptional<z.ZodDate>>>;
     venue: z.ZodOptional<z.ZodString>;
@@ -920,6 +924,7 @@ declare const updateTournamentInputSchema: z.ZodObject<{
     pointsForWin?: number | undefined;
     pointsForTie?: number | undefined;
     pointsForNoResult?: number | undefined;
+    status?: "DRAFT" | "REGISTRATION_OPEN" | "TEAMS_PENDING" | "TEAMS_CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "POSTPONED" | "CANCELLED" | undefined;
     name?: string | undefined;
     startDate?: Date | undefined;
     endDate?: Date | null | undefined;
@@ -933,6 +938,7 @@ declare const updateTournamentInputSchema: z.ZodObject<{
     pointsForWin?: number | undefined;
     pointsForTie?: number | undefined;
     pointsForNoResult?: number | undefined;
+    status?: "DRAFT" | "REGISTRATION_OPEN" | "TEAMS_PENDING" | "TEAMS_CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "POSTPONED" | "CANCELLED" | undefined;
     name?: string | undefined;
     startDate?: Date | undefined;
     endDate?: Date | null | undefined;

@@ -464,7 +464,7 @@ export function LiveScoringPanel({
       </datalist>
 
       {/* Scoreboard */}
-      <div className="overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 p-4">
+      <div className="sticky top-16 z-20 overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 p-4 shadow-xl shadow-black/25">
         <div className="flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-wide text-emerald-100/70">
           <span className="truncate">{battingTeam}</span>
           <span className="shrink-0">{inningsLabel}</span>

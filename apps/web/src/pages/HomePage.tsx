@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
+import { BrandCrest } from "@/components/brand/BrandCrest"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { TeamLink } from "@/components/TeamLink"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ErrorState } from "@/components/ui/error-state"
-import { Trophy, Calendar, Users, BarChart3, ArrowRight, Activity, MapPin } from "lucide-react"
+import { Trophy, Calendar, Users, BarChart3, ArrowRight, Activity, MapPin, UserPlus, Lock } from "lucide-react"
 import { apiFetch } from "@/lib/api"
 import { usePolledResource } from "@/lib/usePolledResource"
+import {
+  RegisterTeamDialog,
+  type RegisterTeamTournament,
+} from "@/components/RegisterTeamDialog"
 
 const HERO_BACKGROUNDS = [
   "https://jjdxrulwmktdrkkxufgb.supabase.co/storage/v1/object/public/hero-backgrounds/hero-1.jpg",
@@ -79,6 +84,30 @@ type LeaderboardsSummary = {
   }>
 }
 
+type TournamentItem = {
+  id: string
+  slug: string
+  name: string
+  status: string
+  venue: string
+  startDate: string
+  oversPerInnings: number
+  playersPerSide: number
+  maxSquadSize: number
+  _count?: { teams: number; matches: number }
+}
+
+const TOURNAMENT_STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Draft",
+  REGISTRATION_OPEN: "Registration Open",
+  TEAMS_PENDING: "Registration Closed",
+  TEAMS_CONFIRMED: "Teams Confirmed",
+  IN_PROGRESS: "In Progress",
+  COMPLETED: "Completed",
+  POSTPONED: "Postponed",
+  CANCELLED: "Cancelled",
+}
+
 export function HomePage() {
   const summary = usePolledResource<SummaryStats>(
     "home:summary",
@@ -90,11 +119,19 @@ export function HomePage() {
     () => apiFetch<{ items: MatchItem[] }>("/matches"),
     { intervalMs: 10_000 },
   )
+  const tournaments = usePolledResource<{ items: TournamentItem[] }>(
+    "home:tournaments",
+    () => apiFetch<{ items: TournamentItem[] }>("/tournaments"),
+    { intervalMs: 30_000 },
+  )
   const leaderboards = usePolledResource<LeaderboardsSummary>(
     "home:leaderboards",
     () => apiFetch<LeaderboardsSummary>("/leaderboards"),
     { intervalMs: 30_000 },
   )
+
+  const [registeringTournament, setRegisteringTournament] =
+    useState<RegisterTeamTournament | null>(null)
 
   const topBatter = leaderboards.data?.batting[0] ?? null
   const topBowler = leaderboards.data?.bowling[0] ?? null
@@ -137,6 +174,16 @@ export function HomePage() {
 
   const liveScoresUnavailable = Boolean(matches.error && !matches.data)
 
+  const tournamentItems = tournaments.data?.items ?? []
+  const registrationTournament = useMemo(
+    () => tournamentItems.find((t) => t.status === "REGISTRATION_OPEN") ?? null,
+    [tournamentItems],
+  )
+  const lastMatch = useMemo(
+    () => (matches.data?.items ?? []).find((m) => m.status === "COMPLETED") ?? null,
+    [matches.data],
+  )
+
   return (
     <div>
       {/* Hero Section */}
@@ -155,6 +202,8 @@ export function HomePage() {
                   src={src}
                   alt=""
                   loading={index === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                  fetchPriority={index === 0 ? "high" : "low"}
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -166,71 +215,116 @@ export function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-transparent" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/5 via-transparent to-transparent" />
         <div className="container relative mx-auto px-4 pt-12 pb-20 sm:px-6 sm:pt-16 sm:pb-24 lg:px-8 lg:pt-20 lg:pb-28">
-          {/* Left Floating Leader: Most Wicket Taker of All Time */}
+          {/* Left Floating Cricket Stat: Most Wicket Taker of All Time */}
           {topBowler && (
             <Link
               to={`/players/${topBowler.slug}`}
-              className="hero-float-left group hidden lg:block lg:absolute lg:left-4 lg:top-20 xl:left-8 xl:top-24 lg:w-60 xl:w-64 z-10 rounded-2xl border border-border/70 bg-card/90 p-4 text-left shadow-xl shadow-black/5 dark:shadow-black/30 backdrop-blur-md transition-all hover:border-primary/60"
+              className="hero-float-left group hidden lg:flex lg:absolute lg:left-4 lg:top-20 xl:left-10 xl:top-24 z-10 w-56 flex-col items-center text-center focus-visible:outline-none"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
-                  <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 shrink-0">
-                    <circle cx="12" cy="12" r="10" fill="currentColor" opacity="0.9" />
-                    <path d="M6 7c3.5 3.5 8.5 6.5 12 10" stroke="#ffffff" strokeWidth="1.6" strokeDasharray="2 2" strokeLinecap="round" fill="none" />
-                  </svg>
+              <div className="relative flex flex-col items-center px-4 py-3">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-full bg-red-500/10 blur-2xl transition-opacity group-hover:bg-red-500/20"
+                />
+                <svg
+                  viewBox="0 0 140 140"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 m-auto h-32 w-32 opacity-80 drop-shadow-[0_14px_24px_rgba(185,28,28,0.35)] transition-transform duration-300 group-hover:scale-110"
+                >
+                  <defs>
+                    <radialGradient id="real-ball-grad" cx="32%" cy="28%" r="72%">
+                      <stop offset="0%" stopColor="#f87171" />
+                      <stop offset="35%" stopColor="#dc2626" />
+                      <stop offset="75%" stopColor="#991b1b" />
+                      <stop offset="100%" stopColor="#450a0a" />
+                    </radialGradient>
+                  </defs>
+                  <circle cx="70" cy="70" r="58" fill="url(#real-ball-grad)" />
+                  <ellipse cx="50" cy="44" rx="18" ry="11" transform="rotate(-28 50 44)" fill="#ffffff" opacity="0.22" />
+                  <path d="M27 42 C54 64, 86 76, 113 98" fill="none" stroke="#450a0a" strokeWidth="7" strokeLinecap="round" opacity="0.45" />
+                  <path d="M25 40 C52 62, 84 74, 111 96" fill="none" stroke="#fef2f2" strokeWidth="2.4" strokeDasharray="4 4" strokeLinecap="round" />
+                  <path d="M29 44 C56 66, 88 78, 115 100" fill="none" stroke="#fef2f2" strokeWidth="2.4" strokeDasharray="4 4" strokeLinecap="round" />
+                </svg>
+                <span className="relative z-10 rounded-full bg-black/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white backdrop-blur-sm">
                   Most Wickets
                 </span>
-                <span className="text-[11px] font-medium text-muted-foreground">All-Time</span>
-              </div>
-              <div className="mt-3">
-                <div className="truncate text-base font-bold text-foreground group-hover:text-primary transition-colors">
+                <div className="relative z-10 mt-1 max-w-[12rem] truncate text-base font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] group-hover:text-emerald-300 transition-colors">
                   {topBowler.name}
                 </div>
-                <div className="truncate text-xs text-muted-foreground">{topBowler.team}</div>
-              </div>
-              <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2.5">
-                <div className="inline-flex items-baseline gap-1 rounded-lg bg-primary/15 px-2.5 py-1 text-primary ring-1 ring-primary/35">
-                  <span className="text-2xl font-black leading-none">{topBowler.wickets}</span>
-                  <span className="text-xs font-semibold">wkts</span>
+                <div className="relative z-10 mt-1 inline-flex items-baseline gap-1 rounded-full bg-background/90 px-3 py-0.5 text-primary shadow-md ring-1 ring-primary/40">
+                  <span className="text-2xl font-black leading-tight">{topBowler.wickets}</span>
+                  <span className="text-xs font-bold uppercase">wkts</span>
                 </div>
-                <div className="text-right text-[11px] text-muted-foreground">
-                  {topBowler.economy !== null ? `Econ ${topBowler.economy.toFixed(2)}` : `${topBowler.matches} M`}
+                <div className="relative z-10 mt-1 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-sm">
+                  {topBowler.team}
                 </div>
               </div>
             </Link>
           )}
 
-          {/* Right Floating Leader: Top Scorer of All Time */}
+          {/* Right Floating Cricket Stat: Top Scorer of All Time */}
           {topBatter && (
             <Link
               to={`/players/${topBatter.slug}`}
-              className="hero-float-right group hidden lg:block lg:absolute lg:right-4 lg:top-20 xl:right-8 xl:top-24 lg:w-60 xl:w-64 z-10 rounded-2xl border border-border/70 bg-card/90 p-4 text-left shadow-xl shadow-black/5 dark:shadow-black/30 backdrop-blur-md transition-all hover:border-primary/60"
+              className="hero-float-right group hidden lg:flex lg:absolute lg:right-4 lg:top-20 xl:right-10 xl:top-24 z-10 w-56 flex-col items-center text-center focus-visible:outline-none"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
-                  <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 shrink-0">
-                    <g transform="rotate(35 12 12)">
-                      <rect x="10.8" y="2" width="2.4" height="6" rx="1" fill="currentColor" opacity="0.65" />
-                      <path d="M10 8 L8.5 9.5 L8.5 20 Q8.5 22 12 22 Q15.5 22 15.5 20 L15.5 9.5 L14 8 Z" fill="currentColor" />
-                    </g>
-                  </svg>
+              <div className="relative flex flex-col items-center px-4 py-3">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-full bg-amber-500/10 blur-2xl transition-opacity group-hover:bg-amber-500/20"
+                />
+                <svg
+                  viewBox="0 0 140 140"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 m-auto h-32 w-32 opacity-80 drop-shadow-[0_14px_24px_rgba(217,119,6,0.3)] transition-transform duration-300 group-hover:scale-110"
+                >
+                  <defs>
+                    <linearGradient id="real-bat-willow" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#fde68a" />
+                      <stop offset="48%" stopColor="#f59e0b" />
+                      <stop offset="52%" stopColor="#d97706" />
+                      <stop offset="100%" stopColor="#92400e" />
+                    </linearGradient>
+                    <linearGradient id="real-bat-grip" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#22c55e" />
+                      <stop offset="50%" stopColor="#15803d" />
+                      <stop offset="100%" stopColor="#052e16" />
+                    </linearGradient>
+                  </defs>
+                  <g transform="rotate(30 70 70)">
+                    {/* Rubber grip with ribs */}
+                    <rect x="64" y="6" width="12" height="36" rx="4" fill="url(#real-bat-grip)" />
+                    <path d="M64 14 H76 M64 20 H76 M64 26 H76 M64 32 H76" stroke="#86efac" strokeWidth="1.2" opacity="0.55" />
+                    {/* Splice / binding */}
+                    <rect x="63" y="40" width="14" height="5" rx="1.5" fill="#1f2937" />
+                    {/* Willow blade */}
+                    <path
+                      d="M61 45 L50 55 L50 118 Q50 132 70 132 Q90 132 90 118 L90 55 L79 45 Z"
+                      fill="url(#real-bat-willow)"
+                      stroke="#fef3c7"
+                      strokeOpacity="0.6"
+                      strokeWidth="1.5"
+                    />
+                    {/* Raised spine & wood grain */}
+                    <line x1="70" y1="47" x2="70" y2="124" stroke="#fffbeb" strokeOpacity="0.55" strokeWidth="2.4" strokeLinecap="round" />
+                    <line x1="58" y1="62" x2="58" y2="118" stroke="#78350f" strokeOpacity="0.25" strokeWidth="1" />
+                    <line x1="82" y1="62" x2="82" y2="118" stroke="#78350f" strokeOpacity="0.25" strokeWidth="1" />
+                    {/* Toe guard */}
+                    <path d="M51 122 Q70 131 89 122 L89 125 Q70 134 51 125 Z" fill="#111827" opacity="0.85" />
+                  </g>
+                </svg>
+                <span className="relative z-10 rounded-full bg-black/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white backdrop-blur-sm">
                   Top Scorer
                 </span>
-                <span className="text-[11px] font-medium text-muted-foreground">All-Time</span>
-              </div>
-              <div className="mt-3">
-                <div className="truncate text-base font-bold text-foreground group-hover:text-primary transition-colors">
+                <div className="relative z-10 mt-1 max-w-[12rem] truncate text-base font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] group-hover:text-amber-300 transition-colors">
                   {topBatter.name}
                 </div>
-                <div className="truncate text-xs text-muted-foreground">{topBatter.team}</div>
-              </div>
-              <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2.5">
-                <div className="inline-flex items-baseline gap-1 rounded-lg bg-primary/15 px-2.5 py-1 text-primary ring-1 ring-primary/35">
-                  <span className="text-2xl font-black leading-none">{topBatter.runs}</span>
-                  <span className="text-xs font-semibold">runs</span>
+                <div className="relative z-10 mt-1 inline-flex items-baseline gap-1 rounded-full bg-background/90 px-3 py-0.5 text-primary shadow-md ring-1 ring-primary/40">
+                  <span className="text-2xl font-black leading-tight">{topBatter.runs}</span>
+                  <span className="text-xs font-bold uppercase">runs</span>
                 </div>
-                <div className="text-right text-[11px] text-muted-foreground">
-                  {topBatter.strikeRate !== null ? `SR ${topBatter.strikeRate.toFixed(1)}` : `${topBatter.matches} M`}
+                <div className="relative z-10 mt-1 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-sm">
+                  {topBatter.team}
                 </div>
               </div>
             </Link>
@@ -241,41 +335,11 @@ export function HomePage() {
               <Activity className="mr-1 h-3 w-3" />
               Live Cricket Tournament Platform
             </Badge>
-            <h1 className="mb-6 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
-              <span className="inline-flex flex-wrap items-baseline justify-center px-4 py-2 font-extrabold">
-                {"Step Up".split("").map((char, index) => (
-                  <span
-                    key={`su-${index}`}
-                    className={
-                      char === " "
-                        ? "w-[0.26em]"
-                        : "brand-letter text-green-800 dark:text-green-600"
-                    }
-                  >
-                    {char === " " ? "\u00A0" : char}
-                  </span>
-                ))}
-                <span className="w-[0.26em]">{"\u00A0"}</span>
-                {"Unity".split("").map((char, index) => (
-                  <span
-                    key={`un-${index}`}
-                    className="brand-letter text-black dark:text-white"
-                  >
-                    {char}
-                  </span>
-                ))}
-              </span>
-              <br />
-              <span className="mt-1 inline-flex items-baseline justify-center text-3xl font-extrabold sm:text-4xl md:text-5xl lg:text-6xl">
-                {"Sports".split("").map((char, index) => (
-                  <span
-                    key={`sp-${index}`}
-                    className="brand-letter text-primary"
-                  >
-                    {char}
-                  </span>
-                ))}
-              </span>
+            <div className="mb-8 flex justify-center">
+              <BrandCrest className="w-full max-w-[24rem]" />
+            </div>
+            <h1 className="mb-6 text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl lg:text-6xl">
+              Cricket Tournament Platform
             </h1>
             <p className="mb-6 text-sm text-muted-foreground sm:hidden">
               Live scores, standings &amp; stats.
@@ -285,62 +349,86 @@ export function HomePage() {
               player statistics — all in one place.
             </p>
 
-            {/* Mobile / Tablet All-Time Leaders */}
+            {/* Mobile / Tablet All-Time Leaders (Cardless Cricket Watermark) */}
             {(topBowler || topBatter) && (
-              <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:hidden text-left">
+              <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-6 lg:hidden">
                 {topBowler && (
                   <Link
                     to={`/players/${topBowler.slug}`}
-                    className="hero-float-left group rounded-2xl border border-border/70 bg-card/90 p-3 sm:p-4 shadow-lg backdrop-blur-md transition-colors hover:border-primary/60"
+                    className="hero-float-left group relative flex flex-col items-center px-2 py-2 text-center"
                   >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
-                        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3 w-3 shrink-0">
-                          <circle cx="12" cy="12" r="10" fill="currentColor" opacity="0.9" />
-                          <path d="M6 7c3.5 3.5 8.5 6.5 12 10" stroke="#ffffff" strokeWidth="1.6" strokeDasharray="2 2" strokeLinecap="round" fill="none" />
-                        </svg>
-                        Wickets
-                      </span>
-                      <span className="hidden sm:inline text-[11px] font-medium text-muted-foreground">All-Time</span>
-                    </div>
-                    <div className="mt-2 truncate text-sm sm:text-base font-bold group-hover:text-primary">
+                    <svg
+                      viewBox="0 0 140 140"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 m-auto h-24 w-24 opacity-80 drop-shadow-md"
+                    >
+                      <defs>
+                        <radialGradient id="real-ball-grad-sm" cx="32%" cy="28%" r="72%">
+                          <stop offset="0%" stopColor="#f87171" />
+                          <stop offset="35%" stopColor="#dc2626" />
+                          <stop offset="75%" stopColor="#991b1b" />
+                          <stop offset="100%" stopColor="#450a0a" />
+                        </radialGradient>
+                      </defs>
+                      <circle cx="70" cy="70" r="58" fill="url(#real-ball-grad-sm)" />
+                      <ellipse cx="50" cy="44" rx="18" ry="11" transform="rotate(-28 50 44)" fill="#ffffff" opacity="0.22" />
+                      <path d="M25 40 C52 62, 84 74, 111 96" fill="none" stroke="#fef2f2" strokeWidth="2.4" strokeDasharray="4 4" strokeLinecap="round" />
+                      <path d="M29 44 C56 66, 88 78, 115 100" fill="none" stroke="#fef2f2" strokeWidth="2.4" strokeDasharray="4 4" strokeLinecap="round" />
+                    </svg>
+                    <span className="relative z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white backdrop-blur-sm">
+                      Most Wickets
+                    </span>
+                    <div className="relative z-10 mt-1 max-w-full truncate text-sm font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] group-hover:text-emerald-300">
                       {topBowler.name}
                     </div>
-                    <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                      {topBowler.team}
-                    </div>
-                    <div className="mt-2.5 inline-flex items-baseline gap-1 rounded-lg bg-primary/15 px-2.5 py-1 text-primary ring-1 ring-primary/35">
-                      <span className="text-lg sm:text-xl font-black leading-none">{topBowler.wickets}</span>
-                      <span className="text-[11px] font-semibold">wkts</span>
+                    <div className="relative z-10 mt-1 inline-flex items-baseline gap-1 rounded-full bg-background/90 px-2.5 py-0.5 text-primary shadow-md ring-1 ring-primary/40">
+                      <span className="text-lg font-black leading-tight">{topBowler.wickets}</span>
+                      <span className="text-[10px] font-bold uppercase">wkts</span>
                     </div>
                   </Link>
                 )}
                 {topBatter && (
                   <Link
                     to={`/players/${topBatter.slug}`}
-                    className="hero-float-right group rounded-2xl border border-border/70 bg-card/90 p-3 sm:p-4 shadow-lg backdrop-blur-md transition-colors hover:border-primary/60"
+                    className="hero-float-right group relative flex flex-col items-center px-2 py-2 text-center"
                   >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
-                        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3 w-3 shrink-0">
-                          <g transform="rotate(35 12 12)">
-                            <rect x="10.8" y="2" width="2.4" height="6" rx="1" fill="currentColor" opacity="0.65" />
-                            <path d="M10 8 L8.5 9.5 L8.5 20 Q8.5 22 12 22 Q15.5 22 15.5 20 L15.5 9.5 L14 8 Z" fill="currentColor" />
-                          </g>
-                        </svg>
-                        Runs
-                      </span>
-                      <span className="hidden sm:inline text-[11px] font-medium text-muted-foreground">All-Time</span>
-                    </div>
-                    <div className="mt-2 truncate text-sm sm:text-base font-bold group-hover:text-primary">
+                    <svg
+                      viewBox="0 0 140 140"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 m-auto h-24 w-24 opacity-80 drop-shadow-md"
+                    >
+                      <defs>
+                        <linearGradient id="real-bat-willow-sm" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stopColor="#fde68a" />
+                          <stop offset="48%" stopColor="#f59e0b" />
+                          <stop offset="52%" stopColor="#d97706" />
+                          <stop offset="100%" stopColor="#92400e" />
+                        </linearGradient>
+                        <linearGradient id="real-bat-grip-sm" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stopColor="#22c55e" />
+                          <stop offset="50%" stopColor="#15803d" />
+                          <stop offset="100%" stopColor="#052e16" />
+                        </linearGradient>
+                      </defs>
+                      <g transform="rotate(30 70 70)">
+                        <rect x="64" y="6" width="12" height="36" rx="4" fill="url(#real-bat-grip-sm)" />
+                        <rect x="63" y="40" width="14" height="5" rx="1.5" fill="#1f2937" />
+                        <path
+                          d="M61 45 L50 55 L50 118 Q50 132 70 132 Q90 132 90 118 L90 55 L79 45 Z"
+                          fill="url(#real-bat-willow-sm)"
+                        />
+                        <line x1="70" y1="47" x2="70" y2="124" stroke="#fffbeb" strokeOpacity="0.55" strokeWidth="2.4" strokeLinecap="round" />
+                      </g>
+                    </svg>
+                    <span className="relative z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white backdrop-blur-sm">
+                      Top Scorer
+                    </span>
+                    <div className="relative z-10 mt-1 max-w-full truncate text-sm font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] group-hover:text-amber-300">
                       {topBatter.name}
                     </div>
-                    <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                      {topBatter.team}
-                    </div>
-                    <div className="mt-2.5 inline-flex items-baseline gap-1 rounded-lg bg-primary/15 px-2.5 py-1 text-primary ring-1 ring-primary/35">
-                      <span className="text-lg sm:text-xl font-black leading-none">{topBatter.runs}</span>
-                      <span className="text-[11px] font-semibold">runs</span>
+                    <div className="relative z-10 mt-1 inline-flex items-baseline gap-1 rounded-full bg-background/90 px-2.5 py-0.5 text-primary shadow-md ring-1 ring-primary/40">
+                      <span className="text-lg font-black leading-tight">{topBatter.runs}</span>
+                      <span className="text-[10px] font-bold uppercase">runs</span>
                     </div>
                   </Link>
                 )}
@@ -348,12 +436,24 @@ export function HomePage() {
             )}
 
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
-              <Button size="lg" asChild className="group">
-                <Link to="/tournaments">
-                  Browse Tournaments
+              {registrationTournament ? (
+                <Button
+                  size="lg"
+                  className="group"
+                  onClick={() => setRegisteringTournament(registrationTournament)}
+                >
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  Register Your Team
                   <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </Button>
+                </Button>
+              ) : (
+                <Button size="lg" asChild className="group">
+                  <Link to="/tournaments">
+                    Browse Tournaments
+                    <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </Link>
+                </Button>
+              )}
               {liveMatch ? (
                 <Button
                   size="lg"
@@ -369,14 +469,14 @@ export function HomePage() {
                 </Button>
               ) : null}
             </div>
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-center">
-              <Button size="lg" variant="outline" asChild>
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:flex sm:gap-3 sm:justify-center">
+              <Button size="lg" variant="outline" asChild className="px-3 text-xs sm:px-8 sm:text-sm">
                 <Link to="/matches">View Matches</Link>
               </Button>
-              <Button size="lg" variant="secondary" asChild>
+              <Button size="lg" variant="secondary" asChild className="px-3 text-xs sm:px-8 sm:text-sm">
                 <Link to="/leaderboards">
-                  <BarChart3 className="mr-2 h-4 w-4" />
-                  View Leaderboards
+                  <BarChart3 className="mr-1.5 h-4 w-4 shrink-0 sm:mr-2" />
+                  <span className="truncate">View Leaderboards</span>
                 </Link>
               </Button>
             </div>
@@ -501,6 +601,109 @@ export function HomePage() {
                   </CardContent>
                 </Card>
               </div>
+            ) : registrationTournament ? (
+              <div className="mx-auto mt-10 max-w-3xl text-left">
+                <Card className="overflow-hidden border-primary/40 bg-card/95 backdrop-blur-sm">
+                  <CardContent className="p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Badge variant="success" className="gap-1.5">
+                        <span className="h-2 w-2 animate-pulse rounded-full bg-current" />
+                        Registration Open
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {registrationTournament.oversPerInnings} overs &middot; {registrationTournament.playersPerSide} per side
+                      </span>
+                    </div>
+                    <h3 className="mt-4 text-xl font-bold text-foreground sm:text-2xl">
+                      {registrationTournament.name}
+                    </h3>
+                    <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground sm:text-sm">
+                      <span className="flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {registrationTournament.venue}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5" />
+                        {registrationTournament._count?.teams ?? 0} teams registered
+                      </span>
+                    </div>
+                    <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                      <Button size="sm" variant="outline" asChild>
+                        <Link to={`/tournaments/${registrationTournament.slug}`}>
+                          Tournament Details
+                        </Link>
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => setRegisteringTournament(registrationTournament)}
+                      >
+                        <UserPlus className="mr-1.5 h-4 w-4" />
+                        Register Your Team
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            ) : lastMatch ? (
+              <div className="mx-auto mt-10 max-w-3xl text-left">
+                <Card className="overflow-hidden border-border/80 bg-card/95 backdrop-blur-sm">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <Badge variant="secondary">Last Match</Badge>
+                      <span className="text-xs text-muted-foreground">{lastMatch.tournament}</span>
+                    </div>
+                    <div className="mt-5 flex items-center justify-between gap-4 sm:gap-6">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary">
+                          {lastMatch.teamA.short}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold">
+                            <TeamLink name={lastMatch.teamA.name} className="font-semibold" />
+                          </div>
+                          <div className="text-2xl font-bold">
+                            {lastMatch.teamA.score ?? lastMatch.scoreA ?? "-"}
+                          </div>
+                          {lastMatch.teamA.overs ? (
+                            <div className="text-xs text-muted-foreground">({lastMatch.teamA.overs} ov)</div>
+                          ) : null}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">vs</div>
+                      <div className="flex min-w-0 flex-1 items-center justify-end gap-3 text-right">
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold">
+                            <TeamLink name={lastMatch.teamB.name} className="font-semibold" />
+                          </div>
+                          <div className="text-2xl font-bold">
+                            {lastMatch.teamB.score ?? lastMatch.scoreB ?? "-"}
+                          </div>
+                          {lastMatch.teamB.overs ? (
+                            <div className="text-xs text-muted-foreground">({lastMatch.teamB.overs} ov)</div>
+                          ) : null}
+                        </div>
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-secondary text-sm font-bold">
+                          {lastMatch.teamB.short}
+                        </div>
+                      </div>
+                    </div>
+                    {lastMatch.result ? (
+                      <p className="mt-4 rounded-lg bg-secondary/70 px-3 py-2 text-center text-xs font-medium text-foreground sm:text-sm">
+                        {lastMatch.result}
+                      </p>
+                    ) : null}
+                    <div className="mt-3 flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
+                      <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {lastMatch.venue}
+                      </span>
+                      <Button size="sm" asChild>
+                        <Link to={`/matches/${lastMatch.id}`}>View Scorecard</Link>
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
             ) : (
               <div className="mx-auto mt-10 max-w-xl text-left">
                 <Card className="border-dashed border-border/70 bg-card/60">
@@ -522,6 +725,71 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Tournaments Section */}
+      {tournamentItems.length > 0 ? (
+        <section className="container mx-auto px-4 pt-16 sm:px-6 lg:px-8">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-bold sm:text-3xl">Tournaments</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Register your team while registration is open or follow ongoing tournaments
+              </p>
+            </div>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/tournaments">
+                All Tournaments
+                <ArrowRight className="ml-1.5 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {tournamentItems.slice(0, 6).map((t) => {
+              const isOpen = t.status === "REGISTRATION_OPEN"
+              return (
+                <Card key={t.id} className="flex flex-col justify-between">
+                  <CardHeader>
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant={isOpen ? "success" : "secondary"}>
+                        {TOURNAMENT_STATUS_LABELS[t.status] ?? t.status}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {t.oversPerInnings} ov &middot; {t.playersPerSide} players
+                      </span>
+                    </div>
+                    <CardTitle className="mt-2 text-lg">{t.name}</CardTitle>
+                    <CardDescription className="flex items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{t.venue}</span>
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-0">
+                    <span className="text-xs text-muted-foreground">
+                      {t._count?.teams ?? 0} teams registered
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" variant="outline" asChild>
+                        <Link to={`/tournaments/${t.slug}`}>View</Link>
+                      </Button>
+                      {isOpen ? (
+                        <Button size="sm" onClick={() => setRegisteringTournament(t)}>
+                          <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                          Register Your Team
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="secondary" disabled>
+                          <Lock className="mr-1.5 h-3.5 w-3.5" />
+                          Closed
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {/* Features Section */}
       <section className="container mx-auto px-4 py-24 sm:px-6 lg:px-8">
@@ -636,6 +904,14 @@ export function HomePage() {
           </CardContent>
         </Card>
       </section>
+      <RegisterTeamDialog
+        tournament={registeringTournament}
+        onClose={() => setRegisteringTournament(null)}
+        onRegistered={() => {
+          tournaments.refresh()
+          summary.refresh()
+        }}
+      />
     </div>
   )
 }

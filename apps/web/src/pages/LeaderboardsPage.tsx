@@ -1,3 +1,4 @@
+import { useRef, useState, type TouchEvent } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PlayerLink } from "@/components/PlayerLink"
@@ -33,7 +34,30 @@ function Rank({ position }: { position: number }) {
   )
 }
 
+const LEADERBOARD_TABS = ["batting", "bowling", "fielding"] as const
+type LeaderboardTab = (typeof LEADERBOARD_TABS)[number]
+
 export function LeaderboardsPage() {
+  const [activeTab, setActiveTab] = useState<LeaderboardTab>("batting")
+  const touchStartX = useRef<number | null>(null)
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    touchStartX.current = event.touches[0]?.clientX ?? null
+  }
+
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    if (touchStartX.current === null) return
+    const endX = event.changedTouches[0]?.clientX ?? touchStartX.current
+    const delta = endX - touchStartX.current
+    touchStartX.current = null
+    if (Math.abs(delta) < 48) return
+    const currentIndex = LEADERBOARD_TABS.indexOf(activeTab)
+    if (delta < 0 && currentIndex < LEADERBOARD_TABS.length - 1) {
+      setActiveTab(LEADERBOARD_TABS[currentIndex + 1]!)
+    } else if (delta > 0 && currentIndex > 0) {
+      setActiveTab(LEADERBOARD_TABS[currentIndex - 1]!)
+    }
+  }
   const { data, error, loading, refresh } = usePolledResource<{
     batting: LeaderboardItem[]
     bowling: LeaderboardItem[]
@@ -76,12 +100,35 @@ export function LeaderboardsPage() {
         </p>
       </div>
       {error ? <StaleDataNotice onRetry={refresh} className="mb-6" /> : null}
-      <Tabs defaultValue="batting" className="w-full">
-        <TabsList className="mb-8 w-full justify-start overflow-x-auto sm:w-auto">
-          <TabsTrigger value="batting">Batting</TabsTrigger>
-          <TabsTrigger value="bowling">Bowling</TabsTrigger>
-          <TabsTrigger value="fielding">Fielding</TabsTrigger>
-        </TabsList>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setActiveTab(value as LeaderboardTab)}
+        className="w-full"
+      >
+        <div className="mb-6 flex flex-col gap-2 sm:mb-8">
+          <TabsList className="grid w-full grid-cols-3 sm:inline-flex sm:w-auto">
+            <TabsTrigger value="batting">Batting</TabsTrigger>
+            <TabsTrigger value="bowling">Bowling</TabsTrigger>
+            <TabsTrigger value="fielding">Fielding</TabsTrigger>
+          </TabsList>
+          <div className="flex items-center justify-between text-xs text-muted-foreground sm:hidden">
+            <span>Swipe left or right to switch</span>
+            <div className="flex items-center gap-1.5">
+              {LEADERBOARD_TABS.map((tab) => (
+                <span
+                  key={tab}
+                  className={
+                    activeTab === tab
+                      ? "h-1.5 w-4 rounded-full bg-primary transition-all"
+                      : "h-1.5 w-1.5 rounded-full bg-muted-foreground/30 transition-all"
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
 
         <TabsContent value="batting">
           <Card>
@@ -92,7 +139,41 @@ export function LeaderboardsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              <div className="space-y-3 sm:hidden">
+                {batting.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    No batting data is available yet.
+                  </p>
+                ) : (
+                  batting.map((player, index) => (
+                    <div
+                      key={player.slug}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-accent/20 p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Rank position={index + 1} />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">
+                            <PlayerLink name={player.name} />
+                          </div>
+                          <div className="truncate text-xs text-muted-foreground">
+                            <TeamLink name={player.team} /> · {player.matches ?? 0}M
+                          </div>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-lg font-extrabold text-primary">
+                          {player.runs ?? 0} <span className="text-xs font-medium">runs</span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Avg {fmt(player.average, 1)} · SR {fmt(player.strikeRate, 1)}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-border">
@@ -137,7 +218,41 @@ export function LeaderboardsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              <div className="space-y-3 sm:hidden">
+                {bowling.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    No bowling data is available yet.
+                  </p>
+                ) : (
+                  bowling.map((player, index) => (
+                    <div
+                      key={player.slug}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-accent/20 p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Rank position={index + 1} />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">
+                            <PlayerLink name={player.name} />
+                          </div>
+                          <div className="truncate text-xs text-muted-foreground">
+                            <TeamLink name={player.team} /> · {player.matches ?? 0}M
+                          </div>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-lg font-extrabold text-primary">
+                          {player.wickets ?? 0} <span className="text-xs font-medium">wkts</span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Avg {fmt(player.average, 2)} · Econ {fmt(player.economy, 2)}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-border">
@@ -182,7 +297,39 @@ export function LeaderboardsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              <div className="space-y-3 sm:hidden">
+                {fielding.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    No fielding data is available yet.
+                  </p>
+                ) : (
+                  fielding.map((player, index) => (
+                    <div
+                      key={player.slug}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-accent/20 p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Rank position={index + 1} />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">
+                            <PlayerLink name={player.name} />
+                          </div>
+                          <div className="truncate text-xs text-muted-foreground">
+                            <TeamLink name={player.team} />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-lg font-extrabold text-primary">
+                          {player.dismissals ?? 0}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">dismissals</div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-border">
@@ -211,6 +358,7 @@ export function LeaderboardsPage() {
             </CardContent>
           </Card>
         </TabsContent>
+        </div>
       </Tabs>
     </div>
   )

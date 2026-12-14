@@ -205,6 +205,25 @@ tournamentsRouter.patch("/:id", async (c) => {
     .where(eq(schema.tournaments.id, existing.id))
     .returning();
 
+  if (
+    input.data.oversPerInnings !== undefined ||
+    input.data.playersPerSide !== undefined
+  ) {
+    await db
+      .update(schema.matches)
+      .set({
+        oversPerInnings: tournament!.oversPerInnings,
+        playersPerSide: tournament!.playersPerSide,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(
+        and(
+          eq(schema.matches.tournamentId, tournament!.id),
+          eq(schema.matches.status, "SCHEDULED"),
+        ),
+      );
+  }
+
   await recordAudit(c, "TOURNAMENT_UPDATE", "Tournament", tournament!.id, {
     before: existing,
     after: tournament,

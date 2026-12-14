@@ -143,6 +143,19 @@ tournamentsRouter.patch("/:id", async (req, res, next) => {
       data: input.data,
     });
 
+    if (
+      input.data.oversPerInnings !== undefined ||
+      input.data.playersPerSide !== undefined
+    ) {
+      await prisma.match.updateMany({
+        where: { tournamentId: tournament.id, status: "SCHEDULED" },
+        data: {
+          oversPerInnings: tournament.oversPerInnings,
+          playersPerSide: tournament.playersPerSide,
+        },
+      });
+    }
+
     await recordAudit(req, "TOURNAMENT_UPDATE", "Tournament", tournament.id, {
       before: existing,
       after: tournament,

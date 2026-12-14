@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import { ApiError, apiFetch, setCsrfToken } from "@/lib/api"
+import { ApiError, apiFetch, setAuthToken, setCsrfToken } from "@/lib/api"
 
 export type AdminRole = "ADMIN" | "SUPER_ADMIN"
 
@@ -24,6 +24,7 @@ type AuthStatus = "checking" | "authenticated" | "unauthenticated"
 interface SessionResponse {
   user: AdminUser
   csrfToken: string
+  sessionToken?: string
 }
 
 interface AdminAuthValue {
@@ -46,11 +47,15 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const session = await apiFetch<SessionResponse>("/auth/session")
+      if (session.sessionToken) setAuthToken(session.sessionToken)
       setCsrfToken(session.csrfToken)
       setUser(session.user)
       setSessionError(null)
       setStatus("authenticated")
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setAuthToken(null)
+      }
       setCsrfToken(null)
       setUser(null)
       setStatus("unauthenticated")
@@ -71,6 +76,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       method: "POST",
       body: { email, password },
     })
+    if (session.sessionToken) setAuthToken(session.sessionToken)
     setCsrfToken(session.csrfToken)
     setUser(session.user)
     setSessionError(null)
@@ -82,6 +88,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     try {
       await apiFetch<{ ok: true }>("/auth/logout", { method: "POST" })
     } finally {
+      setAuthToken(null)
       setCsrfToken(null)
       setUser(null)
       setStatus("unauthenticated")

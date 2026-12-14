@@ -12,8 +12,8 @@ import {
   createCsrfToken,
   createSessionToken,
   hashPassword,
+  readAuthToken,
   readCsrfCookie,
-  readSessionCookie,
   setCsrfCookie,
   setSessionCookie,
   verifyPassword,
@@ -47,8 +47,8 @@ export const authRouter = new Hono<{ Variables: AppVariables }>();
 
 authRouter.get("/session", async (c) => {
   c.header("Cache-Control", "no-store");
-  const token = readSessionCookie(c);
-  if (!token) {
+  const auth = readAuthToken(c);
+  if (!auth) {
     clearSessionCookie(c);
     return c.json(
       { error: "AUTH_REQUIRED", message: "No active admin session." },
@@ -56,7 +56,7 @@ authRouter.get("/session", async (c) => {
     );
   }
 
-  const claims = await verifySessionToken(token);
+  const claims = await verifySessionToken(auth.token);
   if (!claims) {
     clearSessionCookie(c);
     clearCsrfCookie(c);
@@ -96,6 +96,7 @@ authRouter.get("/session", async (c) => {
   return c.json({
     user: toSessionUser(user),
     csrfToken,
+    sessionToken: auth.token,
   });
 });
 
@@ -194,6 +195,7 @@ authRouter.post("/login", async (c) => {
   return c.json({
     user: sessionUser,
     csrfToken,
+    sessionToken: token,
   });
 });
 

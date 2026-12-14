@@ -1,7 +1,44 @@
 import { Router } from "express";
+import { z } from "zod";
 import { computeStandings } from "@stepup/shared";
 import { prisma } from "../lib/prisma.js";
 import { loadSystemSettings, toStandingsMatchFact } from "../lib/standings.js";
+
+const playerRegistrationEntrySchema = z.object({
+  fullName: z.string().trim().min(2).max(100),
+  displayName: z.string().trim().max(80).optional().or(z.literal("")),
+  contactNumber: z.string().trim().max(30).optional().or(z.literal("")),
+  playingRole: z
+    .enum(["BATTER", "BOWLER", "ALL_ROUNDER", "WICKET_KEEPER"])
+    .default("ALL_ROUNDER"),
+  photoUrl: z.string().trim().max(500).optional().or(z.literal("")),
+});
+
+const registerTeamInputSchema = z.object({
+  teamName: z.string().trim().min(2).max(60),
+  shortName: z.string().trim().min(2).max(6).optional().or(z.literal("")),
+  captainName: z.string().trim().min(2).max(100),
+  captainDisplayName: z.string().trim().max(80).optional().or(z.literal("")),
+  contactNumber: z.string().trim().min(5).max(30),
+  captainRole: z
+    .enum(["BATTER", "BOWLER", "ALL_ROUNDER", "WICKET_KEEPER"])
+    .default("ALL_ROUNDER"),
+  captainPhotoUrl: z.string().trim().max(500).optional().or(z.literal("")),
+  playerCount: z.coerce.number().int().min(1).max(30),
+  players: z.array(playerRegistrationEntrySchema).max(30).optional(),
+  playerNames: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
+});
+
+function splitPlayerName(fullName: string): { firstName: string; lastName: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return { firstName: (parts[0] ?? "Player").slice(0, 60), lastName: "-" };
+  }
+  return {
+    firstName: parts[0].slice(0, 60),
+    lastName: parts.slice(1).join(" ").slice(0, 60),
+  };
+}
 
 export const publicTournamentsRouter = Router();
 
@@ -247,6 +284,140 @@ publicTournamentsRouter.get("/:slug", async (req, res, next) => {
       groups: groupsWithStandings,
       standings: leagueRows,
       stats: { topRunScorers, topWicketTakers },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/v1/tournaments/:slug/register-team
+ * Public endpoint to register a team when tournament registration is open.
+ */
+publicTournamentsRouter.post("/:slug/register-team", async (req, res, next) => {
+  try {
+    const parsed = registerTeamInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: "INVALID_INPUT",
+        message: "Please fill in all required team registration fields.",
+        details: parsed.error.flatten(),
+      });
+    }
+
+    const { slug } = req.params;
+    const tournament = await prisma.tournament.findFirst({
+      where: { OR: [{ slug }, { id: slug }] },
+      select: { id: true, name: true, status: true, maxSquadSize: true },
+    });
+
+    if (!tournament) {
+      return res.status(404).json({
+        error: "NOT_FOUND",
+        message: "Tournament not found.",
+      });
+    }
+
+    if (tournament.status !== "REGISTRATION_OPEN") {
+      return res.status(409).json({
+        error: "REGISTRATION_CLOSED",
+        message: "Registration is closed for this tournament.",
+      });
+    }
+
+    const input = parsed.data;
+    if (input.playerCount > tournament.maxSquadSize) {
+      return res.status(400).json({
+        error: "INVALID_INPUT",
+        message: `Number of players cannot exceed max squad size (${tournament.maxSquadSize}).`,
+      });
+    }
+
+    const existingTeam = await prisma.team.findFirst({
+      where: {
+        tournamentId: tournament.id,
+        name: { equals: input.teamName, mode: "insensitive" },
+      },
+      select: { id: true },
+    });
+    if (existingTeam) {
+      return res.status(409).json({
+        error: "DUPLICATE_TEAM",
+        message: "A team with this name is already registered in this tournament.",
+      });
+    }
+
+    const existingApplication = await prisma.teamApplication.findFirst({
+      where: {
+        tournamentId: tournament.id,
+        teamName: { equals: input.teamName, mode: "insensitive" },
+        status: { in: ["PENDING", "APPROVED"] },
+      },
+      select: { id: true },
+    });
+    if (existingApplication) {
+      return res.status(409).json({
+        error: "DUPLICATE_TEAM",
+        message: "An application for this team name already exists in this tournament.",
+      });
+    }
+
+    const normalizedShortName = input.shortName?.trim()
+      ? input.shortName.trim().toUpperCase().slice(0, 6)
+      : null;
+
+    const structuredPlayers =
+      input.players && input.players.length > 0
+        ? input.players
+        : (input.playerNames ?? []).map((name) => ({
+            fullName: name,
+            displayName: "",
+            contactNumber: "",
+            playingRole: "ALL_ROUNDER" as const,
+            photoUrl: "",
+          }));
+
+    const sanitizedPlayers = structuredPlayers
+      .filter(
+        (p) =>
+          p.fullName.trim().length >= 2 &&
+          p.fullName.trim().toLowerCase() !== input.captainName.toLowerCase(),
+      )
+      .slice(0, Math.max(0, tournament.maxSquadSize - 1))
+      .map((p) => ({
+        fullName: p.fullName.trim(),
+        displayName: p.displayName?.trim() || null,
+        contactNumber: p.contactNumber?.trim() || null,
+        playingRole: p.playingRole,
+        photoUrl: p.photoUrl?.trim() || null,
+      }));
+
+    const application = await prisma.teamApplication.create({
+      data: {
+        tournamentId: tournament.id,
+        teamName: input.teamName,
+        shortName: normalizedShortName,
+        captainName: input.captainName,
+        captainDisplayName: input.captainDisplayName?.trim() || null,
+        contactNumber: input.contactNumber,
+        captainRole: input.captainRole,
+        captainPhotoUrl: input.captainPhotoUrl?.trim() || null,
+        playerCount: input.playerCount,
+        playersJson: sanitizedPlayers,
+        status: "PENDING",
+      },
+    });
+
+    return res.status(201).json({
+      ok: true,
+      application: {
+        id: application.id,
+        teamName: application.teamName,
+        shortName: application.shortName,
+        tournamentId: application.tournamentId,
+        playerCount: application.playerCount,
+        status: application.status,
+      },
     });
   } catch (error) {
     next(error);
