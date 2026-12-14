@@ -33,11 +33,12 @@ jobs:
       - name: Build shared package
         run: npm run build -w @stepup/shared
 
-      - name: Build GitHub Pages demo
+      - name: Build GitHub Pages app
         run: npm run build -w @stepup/web
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
-          VITE_STATIC_DEMO: "true"
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_STATIC_DEMO: ${{ vars.VITE_API_BASE_URL == '' && 'true' || 'false' }}
 
       # GitHub Pages has no SPA rewrite. 404.html boots the app for deep links.
       - name: Add SPA fallback

@@ -1,0 +1,27 @@
+databases:
+  - name: stepup-db
+    plan: free
+    databaseName: stepup
+    user: stepup
+
+services:
+  - type: web
+    name: stepup-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run generate && npm run build -w @stepup/shared && npm run build -w @stepup/api
+    startCommand: npm run db:deploy && npm run start -w @stepup/api
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: stepup-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://aaqil-cyber999.github.io
+      - key: COOKIE_SAME_SITE
+        value: none
