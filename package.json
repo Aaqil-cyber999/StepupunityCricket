@@ -27,7 +27,8 @@
     "db:reset": "prisma migrate reset --force --schema apps/api/prisma/schema.prisma",
     "db:seed": "npm run seed -w @stepup/api",
     "demo:export": "node scripts/export-demo-data.mjs",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "postinstall": "prisma generate --schema apps/api/prisma/schema.prisma"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
