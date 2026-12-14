@@ -182,11 +182,48 @@ button:not(:disabled):active,
 
   .brand-letter,
   .brand-nav-hover,
-  .brand-nav-hover .brand-nav-icon {
+  .brand-nav-hover .brand-nav-icon,
+  .hero-float-left,
+  .hero-float-right {
     transition: none !important;
     animation: none !important;
     transform: none !important;
   }
+}
+
+@keyframes hero-float-left {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(1deg);
+  }
+}
+
+@keyframes hero-float-right {
+  0%,
+  100% {
+    transform: translateY(-10px) rotate(1.5deg);
+  }
+  50% {
+    transform: translateY(2px) rotate(-1deg);
+  }
+}
+
+.hero-float-left {
+  animation: hero-float-left 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-float-right {
+  animation: hero-float-right 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-float-left:hover,
+.hero-float-right:hover {
+  animation-play-state: paused;
 }
 
 .brand-letter {
