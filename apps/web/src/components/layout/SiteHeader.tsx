@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
 import { Link, NavLink } from "react-router-dom"
 import { Button } from "@/components/ui/button"
-import { PlusSquare, Share, Trophy, UserPlus, X } from "lucide-react"
-import { BrandLockup } from "@/components/brand/BrandCrest"
+import { PlusSquare, Share, UserPlus, X } from "lucide-react"
+import { BrandLogoMark } from "@/components/brand/BrandLogo"
 import { BackButton } from "./BackButton"
 import { ThemeToggle } from "./ThemeToggle"
 import { RegisterPlayerDialog } from "@/components/RegisterPlayerDialog"
@@ -106,10 +106,16 @@ export function SiteHeader() {
             <BackButton hideOnHome className="-ml-2 shrink-0" />
             <Link
               to="/"
-              className="pressable flex shrink-0 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Step Up Unity X Power Warriors home"
+              className="brand-nav-hover pressable flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Step Up Unity Sports home"
             >
-              <BrandLockup size="sm" />
+              <BrandLogoMark size="md" className="brand-nav-icon" />
+              <div className="hidden flex-col sm:flex">
+                <span className="text-sm font-semibold leading-none">Step Up Unity</span>
+                <span className="mt-1 text-xs font-semibold leading-none text-primary">
+                  Sports
+                </span>
+              </div>
             </Link>
             <nav className="hidden items-center gap-5 lg:flex">
               <NavLink
@@ -204,11 +210,9 @@ export function SiteHeader() {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                <Trophy className="h-4 w-4" />
-              </div>
+              <BrandLogoMark size="sm" />
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold">Install Step Up Unity</div>
+                <div className="truncate text-sm font-semibold">Install Step Up Unity Sports</div>
                 <div className="truncate text-xs text-muted-foreground">
                   {isIos
                     ? "Add to your iPhone Home Screen"

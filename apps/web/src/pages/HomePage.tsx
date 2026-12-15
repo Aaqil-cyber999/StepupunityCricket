@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { BrandCrest } from "@/components/brand/BrandCrest"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -219,7 +218,7 @@ export function HomePage() {
           {topBowler && (
             <Link
               to={`/players/${topBowler.slug}`}
-              className="hero-float-left group hidden lg:flex lg:absolute lg:left-4 lg:top-20 xl:left-10 xl:top-24 z-10 w-56 flex-col items-center text-center focus-visible:outline-none"
+              className="hero-float-left group hidden lg:flex lg:absolute lg:left-4 lg:top-44 xl:left-10 xl:top-48 z-10 w-56 flex-col items-center text-center focus-visible:outline-none"
             >
               <div className="relative flex flex-col items-center px-4 py-3">
                 <div
@@ -266,7 +265,7 @@ export function HomePage() {
           {topBatter && (
             <Link
               to={`/players/${topBatter.slug}`}
-              className="hero-float-right group hidden lg:flex lg:absolute lg:right-4 lg:top-20 xl:right-10 xl:top-24 z-10 w-56 flex-col items-center text-center focus-visible:outline-none"
+              className="hero-float-right group hidden lg:flex lg:absolute lg:right-4 lg:top-44 xl:right-10 xl:top-48 z-10 w-56 flex-col items-center text-center focus-visible:outline-none"
             >
               <div className="relative flex flex-col items-center px-4 py-3">
                 <div
@@ -335,11 +334,41 @@ export function HomePage() {
               <Activity className="mr-1 h-3 w-3" />
               Live Cricket Tournament Platform
             </Badge>
-            <div className="mb-8 flex justify-center">
-              <BrandCrest className="w-full max-w-[24rem]" />
-            </div>
-            <h1 className="mb-6 text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl lg:text-6xl">
-              Cricket Tournament Platform
+            <h1 className="mb-6 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
+              <span className="inline-flex flex-wrap items-baseline justify-center px-4 py-2 font-extrabold">
+                {"Step Up".split("").map((char, index) => (
+                  <span
+                    key={`su-${index}`}
+                    className={
+                      char === " "
+                        ? "w-[0.26em]"
+                        : "brand-letter text-green-800 dark:text-green-600"
+                    }
+                  >
+                    {char === " " ? "\u00A0" : char}
+                  </span>
+                ))}
+                <span className="w-[0.26em]">{"\u00A0"}</span>
+                {"Unity".split("").map((char, index) => (
+                  <span
+                    key={`un-${index}`}
+                    className="brand-letter text-black dark:text-white"
+                  >
+                    {char}
+                  </span>
+                ))}
+              </span>
+              <br />
+              <span className="mt-1 inline-flex items-baseline justify-center text-3xl font-extrabold sm:text-4xl md:text-5xl lg:text-6xl">
+                {"Sports".split("").map((char, index) => (
+                  <span
+                    key={`sp-${index}`}
+                    className="brand-letter text-primary"
+                  >
+                    {char}
+                  </span>
+                ))}
+              </span>
             </h1>
             <p className="mb-6 text-sm text-muted-foreground sm:hidden">
               Live scores, standings &amp; stats.

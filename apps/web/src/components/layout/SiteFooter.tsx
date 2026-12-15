@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom"
-import { BrandLockup } from "@/components/brand/BrandCrest"
+import { BrandLogoMark } from "@/components/brand/BrandLogo"
 import { IS_STATIC_DEMO } from "@/lib/env"
 
 export function SiteFooter() {
@@ -10,13 +10,16 @@ export function SiteFooter() {
           <div className="md:col-span-2">
             <Link
               to="/"
-              className="pressable inline-flex rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Step Up Unity X Power Warriors home"
+              className="pressable inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Step Up Unity Sports home"
             >
-              <BrandLockup size="md" />
+              <BrandLogoMark size="md" />
+              <span className="text-lg font-semibold">
+                Step Up Unity <span className="text-primary">Sports</span>
+              </span>
             </Link>
             <p className="mt-4 max-w-md text-sm text-muted-foreground">
-              Follow every Step Up Unity X Power Warriors match with live scores, full
+              Follow every Step Up Unity Sports match with live scores, full
               scorecards, standings, leaderboards and team histories.
             </p>
           </div>

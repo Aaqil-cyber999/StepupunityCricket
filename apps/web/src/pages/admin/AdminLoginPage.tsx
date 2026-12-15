@@ -8,7 +8,7 @@ import {
   LockKeyhole,
   ShieldCheck,
 } from "lucide-react"
-import { BrandLockup } from "@/components/brand/BrandCrest"
+import { BrandLogoMark } from "@/components/brand/BrandLogo"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
@@ -92,11 +92,13 @@ export function AdminLoginPage() {
           to="/"
           className="pressable flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <BrandLockup size="sm" />
+          <BrandLogoMark size="sm" />
           <span className="hidden min-w-0 flex-col sm:flex">
-            <span className="text-sm font-semibold leading-tight">Admin Portal</span>
+            <span className="text-sm font-semibold leading-tight">
+              Step Up Unity <span className="text-primary">Sports</span>
+            </span>
             <span className="text-[11px] leading-tight text-muted-foreground">
-              Management console
+              Admin Portal
             </span>
           </span>
         </Link>

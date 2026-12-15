@@ -451,7 +451,7 @@ function toPublicPlayer(
       : 24,
     bio:
       player.bio ??
-      `${name} is a registered player on the Step Up Unity X Power Warriors platform.`,
+      `${name} is a registered player on the Step Up Unity Sports platform.`,
     photoUrl: player.photoUrl ?? undefined,
     isActive: player.isActive,
     stats: {

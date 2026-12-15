@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -7,9 +7,29 @@ import path from 'node:path'
 // GitHub Pages serves project sites from /<repo>/, so CI sets VITE_BASE_PATH.
 // Local dev and API-hosted deployments use the root path.
 const base = process.env.VITE_BASE_PATH || '/'
+const repoRoot = path.resolve(__dirname, '../..')
 
-export default defineConfig({
-  base,
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, repoRoot, '')
+  const rawApiBase = (
+    process.env.VITE_API_BASE_URL ||
+    env.VITE_API_BASE_URL ||
+    'http://localhost:4000/api/v1'
+  ).replace(/\/+$/, '')
+
+  let apiOrigin = 'http://localhost:4000'
+  let apiBasePath = '/api/v1'
+  try {
+    const parsed = new URL(rawApiBase)
+    apiOrigin = parsed.origin
+    apiBasePath = parsed.pathname.replace(/\/+$/, '') || '/api/v1'
+  } catch {
+    // Keep localhost defaults if VITE_API_BASE_URL is a relative path.
+  }
+
+  return {
+    base,
+    envDir: repoRoot,
   plugins: [
     react(),
     tailwindcss(),
@@ -98,17 +118,19 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  server: {
-    port: 5173,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:4000',
-        changeOrigin: true,
-      },
-      '/uploads': {
-        target: 'http://localhost:4000',
-        changeOrigin: true,
+    server: {
+      port: 5173,
+      proxy: {
+        '/api/v1': {
+          target: apiOrigin,
+          changeOrigin: true,
+          rewrite: (reqPath) => `${apiBasePath}${reqPath.slice('/api/v1'.length)}`,
+        },
+        '/uploads': {
+          target: apiOrigin,
+          changeOrigin: true,
+        },
       },
     },
-  },
+  }
 })

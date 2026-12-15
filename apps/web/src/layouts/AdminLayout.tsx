@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { BrandLockup } from "@/components/brand/BrandCrest"
+import { BrandLogoMark } from "@/components/brand/BrandLogo"
 import { BackButton } from "@/components/layout/BackButton"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { useAdminAuth } from "@/lib/adminAuth"
@@ -51,13 +51,18 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Link
           to="/"
           onClick={onNavigate}
-          className="flex min-w-0 flex-col items-start gap-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title="Return to the public website"
         >
-          <BrandLockup size="sm" />
-          <span className="flex items-center gap-1.5 text-[10px] font-medium uppercase leading-none tracking-wide text-muted-foreground">
-            <ShieldCheck className="h-3 w-3 text-primary" />
-            Admin Portal
+          <BrandLogoMark size="sm" />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate text-sm font-semibold leading-tight">
+              Step Up Unity
+            </span>
+            <span className="flex items-center gap-1 text-[10px] font-medium uppercase leading-none tracking-wide text-muted-foreground">
+              <ShieldCheck className="h-3 w-3 text-primary" />
+              Admin Portal
+            </span>
           </span>
         </Link>
       </div>
