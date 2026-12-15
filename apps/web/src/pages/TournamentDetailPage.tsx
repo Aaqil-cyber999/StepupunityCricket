@@ -52,6 +52,8 @@ type TournamentApi = {
   matches?: Array<{
     id: string
     matchNumber?: string
+    stage?: string
+    round?: number | null
     teamA: { name: string; shortName?: string | null }
     teamB: { name: string; shortName?: string | null }
     scheduledAt?: string | null
@@ -137,6 +139,18 @@ function StandingsTable({
       </Table>
     </div>
   )
+}
+
+const knockoutHeading = (stage?: string, round?: number | null) => {
+  if (stage === 'FINAL') return 'Final'
+  if (stage === 'SEMI' || stage === 'SEMI_FINAL') {
+    return round ? `Semi-Final ${round}` : 'Semi-Final'
+  }
+  if (stage === 'QUARTER' || stage === 'QUARTER_FINAL') {
+    return round ? `Quarter-Final ${round}` : 'Quarter-Final'
+  }
+  if (stage === 'ROUND_OF_16') return round ? `Round of 16 · ${round}` : 'Round of 16'
+  return null
 }
 
 export function TournamentDetailPage() {
@@ -292,7 +306,9 @@ export function TournamentDetailPage() {
                 </CardContent>
               </Card>
             ) : (
-              fixtures.map((m) => (
+              fixtures.map((m) => {
+                const heading = knockoutHeading(m.stage, m.round)
+                return (
                 <Card key={m.id}>
                   <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex flex-1 items-center gap-4">
@@ -302,6 +318,11 @@ export function TournamentDetailPage() {
                         </Badge>
                       ) : null}
                       <div className="flex flex-col gap-1">
+                        {heading ? (
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-primary">
+                            {heading}
+                          </span>
+                        ) : null}
                         <span className="font-semibold">
                           <TeamLink name={m.teamA.name} className="font-semibold" />
                         </span>
@@ -332,7 +353,8 @@ export function TournamentDetailPage() {
                     </Button>
                   </CardContent>
                 </Card>
-              ))
+                )
+              })
             )}
           </div>
         </TabsContent>

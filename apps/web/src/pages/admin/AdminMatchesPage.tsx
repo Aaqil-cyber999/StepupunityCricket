@@ -769,11 +769,31 @@ function buildQualifierSlotOptions(
   return options
 }
 
+function firstKnockoutStageForSize(size: number): MatchStage {
+  if (size === 2) return "FINAL"
+  if (size === 4) return "SEMI"
+  if (size === 8) return "QUARTER"
+  return "ROUND_OF_16"
+}
+
+function knockoutSlotHeading(stage: MatchStage | string, round?: number | null): string | null {
+  if (stage === "FINAL") return "Final"
+  if (stage === "SEMI" || stage === "SEMI_FINAL") {
+    return round ? `Semi-Final ${round}` : "Semi-Final"
+  }
+  if (stage === "QUARTER" || stage === "QUARTER_FINAL") {
+    return round ? `Quarter-Final ${round}` : "Quarter-Final"
+  }
+  if (stage === "ROUND_OF_16") return round ? `Round of 16 · ${round}` : "Round of 16"
+  return null
+}
+
 function KnockoutCard({
   tournamentId,
   knockoutTeams,
   groups,
   teams,
+  matches,
   customPairs,
   onCustomPairsChange,
   knockout,
@@ -787,6 +807,7 @@ function KnockoutCard({
   knockoutTeams: number
   groups: GroupRow[]
   teams: TeamOption[]
+  matches: MatchRow[]
   customPairs: CustomKnockoutPair[]
   onCustomPairsChange: (pairs: CustomKnockoutPair[]) => void
   knockout: KnockoutResponse | null
@@ -797,6 +818,7 @@ function KnockoutCard({
   setNotice: (value: string | null) => void
 }) {
   const [busy, setBusy] = useState(false)
+  const [creatingSlotIndex, setCreatingSlotIndex] = useState<number | null>(null)
   const [savingFormat, setSavingFormat] = useState(false)
   const [startAt, setStartAt] = useState(
     toDateTimeInput(new Date().toISOString()),
@@ -818,6 +840,7 @@ function KnockoutCard({
     () => buildQualifierSlotOptions(groupNames, teamNames, currentSize),
     [groupNames, teamNames, currentSize],
   )
+  const firstStage = firstKnockoutStageForSize(currentSize)
   const firstStageShort =
     currentSize === 2
       ? "Final"
@@ -826,6 +849,58 @@ function KnockoutCard({
         : currentSize === 8
           ? "QF"
           : "R16"
+
+  const createSlotMatch = async (index: number, pair: CustomKnockoutPair) => {
+    const slotLabel =
+      effectivePairs.length === 1 ? "Final" : `${firstStageShort} ${index + 1}`
+    const teamA = teams.find(
+      (t) => t.name.trim().toLowerCase() === pair.labelA.trim().toLowerCase(),
+    )
+    const teamB = teams.find(
+      (t) => t.name.trim().toLowerCase() === pair.labelB.trim().toLowerCase(),
+    )
+
+    if (!teamA || !teamB) {
+      setError(
+        `Select two registered teams for ${slotLabel} before creating the match.`,
+      )
+      return
+    }
+    if (teamA.id === teamB.id) {
+      setError(`${slotLabel} needs two different teams.`)
+      return
+    }
+
+    const scheduledAt = toIso(startAt) ?? new Date().toISOString()
+    setCreatingSlotIndex(index)
+    setError(null)
+    setNotice(null)
+    try {
+      await apiFetch("/admin/matches", {
+        method: "POST",
+        body: {
+          tournamentId,
+          teamAId: teamA.id,
+          teamBId: teamB.id,
+          stage: firstStage,
+          round: effectivePairs.length === 1 ? null : index + 1,
+          scheduledAt,
+          venue: venue.trim() || null,
+        },
+      })
+      const heading =
+        knockoutSlotHeading(
+          firstStage,
+          effectivePairs.length === 1 ? null : index + 1,
+        ) ?? slotLabel
+      setNotice(`Created ${heading}: ${teamA.name} vs ${teamB.name}.`)
+      onChanged()
+    } catch (caught) {
+      setError(errorMessage(caught))
+    } finally {
+      setCreatingSlotIndex(null)
+    }
+  }
 
   const updatePair = (
     index: number,
@@ -954,7 +1029,7 @@ function KnockoutCard({
           </div>
         </div>
 
-        {currentSize > 0 && !hasKnockoutRounds ? (
+        {currentSize > 0 ? (
           <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -962,7 +1037,7 @@ function KnockoutCard({
                   Edit Knockout Chart &amp; Matchups
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  Customize who plays whom in each knockout slot. Your selections appear in the downloaded chart report.
+                  Pick teams for each knockout slot and click Create Match to add it directly to Fixtures.
                 </p>
               </div>
               <Button
@@ -979,53 +1054,84 @@ function KnockoutCard({
 
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
               <div className="flex-1 space-y-2">
-                {effectivePairs.map((pair, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-lg border border-border bg-card p-2.5 space-y-1.5"
-                  >
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                      {effectivePairs.length === 1
-                        ? "Final"
-                        : `${firstStageShort} ${idx + 1}`}
+                {effectivePairs.map((pair, idx) => {
+                  const slotRound = effectivePairs.length === 1 ? null : idx + 1
+                  const slotLabel =
+                    effectivePairs.length === 1
+                      ? "Final"
+                      : `${firstStageShort} ${idx + 1}`
+                  const existingSlotMatch = matches.find(
+                    (m) =>
+                      m.stage === firstStage &&
+                      (slotRound === null ? true : m.round === slotRound),
+                  )
+                  const isCreating = creatingSlotIndex === idx
+
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-lg border border-border bg-card p-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                          {slotLabel}
+                        </div>
+                        {existingSlotMatch ? (
+                          <Badge variant="secondary" className="h-6 px-2 text-[10px]">
+                            Created{existingSlotMatch.matchNumber ? ` · ${existingSlotMatch.matchNumber}` : ""}
+                          </Badge>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={creatingSlotIndex !== null}
+                            onClick={() => void createSlotMatch(idx, pair)}
+                            className="h-6 px-2 text-[11px] font-semibold"
+                          >
+                            <Plus className="mr-1 h-3 w-3" />
+                            {isCreating ? "Creating…" : "Create Match"}
+                          </Button>
+                        )}
+                      </div>
+                      <div className="grid items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                        <AdminSelect
+                          value={pair.labelA}
+                          onChange={(e) => updatePair(idx, "labelA", e.target.value)}
+                          className="h-8 text-xs"
+                          aria-label={`${slotLabel} Team A`}
+                        >
+                          {!slotOptions.includes(pair.labelA) ? (
+                            <option value={pair.labelA}>{pair.labelA}</option>
+                          ) : null}
+                          {slotOptions.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </AdminSelect>
+                        <span className="text-center text-[10px] font-bold uppercase text-muted-foreground">
+                          vs
+                        </span>
+                        <AdminSelect
+                          value={pair.labelB}
+                          onChange={(e) => updatePair(idx, "labelB", e.target.value)}
+                          className="h-8 text-xs"
+                          aria-label={`${slotLabel} Team B`}
+                        >
+                          {!slotOptions.includes(pair.labelB) ? (
+                            <option value={pair.labelB}>{pair.labelB}</option>
+                          ) : null}
+                          {slotOptions.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </AdminSelect>
+                      </div>
                     </div>
-                    <div className="grid items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-                      <AdminSelect
-                        value={pair.labelA}
-                        onChange={(e) => updatePair(idx, "labelA", e.target.value)}
-                        className="h-8 text-xs"
-                        aria-label={`${firstStageShort} ${idx + 1} Team A`}
-                      >
-                        {!slotOptions.includes(pair.labelA) ? (
-                          <option value={pair.labelA}>{pair.labelA}</option>
-                        ) : null}
-                        {slotOptions.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </AdminSelect>
-                      <span className="text-center text-[10px] font-bold uppercase text-muted-foreground">
-                        vs
-                      </span>
-                      <AdminSelect
-                        value={pair.labelB}
-                        onChange={(e) => updatePair(idx, "labelB", e.target.value)}
-                        className="h-8 text-xs"
-                        aria-label={`${firstStageShort} ${idx + 1} Team B`}
-                      >
-                        {!slotOptions.includes(pair.labelB) ? (
-                          <option value={pair.labelB}>{pair.labelB}</option>
-                        ) : null}
-                        {slotOptions.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </AdminSelect>
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
 
               {currentSize >= 4 ? (
@@ -1806,9 +1912,16 @@ export function AdminMatchesPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {matches.map((match) => (
+                      {matches.map((match) => {
+                        const slotHeading = knockoutSlotHeading(match.stage, match.round)
+                        return (
                         <TableRow key={match.id}>
                           <TableCell>
+                            {slotHeading ? (
+                              <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-primary">
+                                {slotHeading}
+                              </div>
+                            ) : null}
                             <div className="flex items-center gap-2 font-medium">
                               {match.matchNumber ? (
                                 <Badge variant="outline" className="shrink-0 font-mono text-[11px]">
@@ -1831,11 +1944,15 @@ export function AdminMatchesPage() {
                             ) : null}
                           </TableCell>
                           <TableCell className="text-xs">
-                            <div>{matchStageLabels[match.stage]}</div>
+                            <div className="font-medium">
+                              {knockoutSlotHeading(match.stage, match.round) ??
+                                matchStageLabels[match.stage]}
+                            </div>
                             {match.group ? (
                               <div className="text-muted-foreground">{match.group.name}</div>
                             ) : null}
-                            {match.round ? (
+                            {match.round &&
+                            !knockoutSlotHeading(match.stage, match.round) ? (
                               <div className="text-muted-foreground">
                                 Round {match.round}
                               </div>
@@ -1892,7 +2009,8 @@ export function AdminMatchesPage() {
                             </div>
                           </TableCell>
                         </TableRow>
-                      ))}
+                        )
+                      })}
                     </TableBody>
                   </Table>
                 ) : null}
@@ -2094,6 +2212,7 @@ export function AdminMatchesPage() {
               knockoutTeams={knockoutSize}
               groups={groups}
               teams={teams}
+              matches={matches}
               customPairs={customKnockoutPairs}
               onCustomPairsChange={setCustomKnockoutPairs}
               knockout={knockoutQuery.data}
