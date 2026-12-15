@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom"
 import { PublicLayout } from "./layouts/PublicLayout"
 import { HomePage } from "./pages/HomePage"
 import { AdminGuestOnly, RequireAdmin } from "./components/admin/AdminRoute"
+import { PwaUpdatePrompt } from "./components/PwaUpdatePrompt"
 import { AdminAuthProvider } from "./lib/adminAuth"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
@@ -133,6 +134,7 @@ function App() {
             <Route path="/admin/*" element={<Navigate to="/admin/dashboard" replace />} />
             </Routes>
           </Suspense>
+          <PwaUpdatePrompt />
         </BrowserRouter>
       </AdminAuthProvider>
     </QueryClientProvider>
