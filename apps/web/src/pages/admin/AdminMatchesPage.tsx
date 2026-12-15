@@ -883,9 +883,9 @@ function KnockoutCard({
           teamAId: teamA.id,
           teamBId: teamB.id,
           stage: firstStage,
-          round: effectivePairs.length === 1 ? null : index + 1,
+          ...(effectivePairs.length === 1 ? {} : { round: index + 1 }),
           scheduledAt,
-          venue: venue.trim() || null,
+          ...(venue.trim() ? { venue: venue.trim() } : {}),
         },
       })
       const heading =
