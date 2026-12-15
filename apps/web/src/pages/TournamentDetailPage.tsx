@@ -153,6 +153,22 @@ const knockoutHeading = (stage?: string, round?: number | null) => {
   return null
 }
 
+const FIXTURE_STAGE_ORDER: Array<{ key: string; label: string }> = [
+  { key: 'LEAGUE', label: 'Group / League Stage' },
+  { key: 'ROUND_OF_16', label: 'Round of 16' },
+  { key: 'QUARTER', label: 'Quarter-Finals' },
+  { key: 'SEMI', label: 'Semi-Finals' },
+  { key: 'FINAL', label: 'Final' },
+  { key: 'OTHER', label: 'Other Matches' },
+]
+
+function normalizeStageKey(stage?: string) {
+  if (!stage) return 'LEAGUE'
+  if (stage === 'SEMI_FINAL') return 'SEMI'
+  if (stage === 'QUARTER_FINAL') return 'QUARTER'
+  return stage
+}
+
 export function TournamentDetailPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
@@ -306,53 +322,69 @@ export function TournamentDetailPage() {
                 </CardContent>
               </Card>
             ) : (
-              fixtures.map((m) => {
-                const heading = knockoutHeading(m.stage, m.round)
+              FIXTURE_STAGE_ORDER.map((section) => {
+                const sectionMatches = fixtures
+                  .filter((m) => normalizeStageKey(m.stage) === section.key)
+                  .sort((a, b) => (a.round ?? 0) - (b.round ?? 0))
+                if (sectionMatches.length === 0) return null
                 return (
-                <Card key={m.id}>
-                  <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex flex-1 items-center gap-4">
-                      {m.matchNumber ? (
-                        <Badge variant="outline" className="shrink-0 font-mono text-xs">
-                          {m.matchNumber}
-                        </Badge>
-                      ) : null}
-                      <div className="flex flex-col gap-1">
-                        {heading ? (
-                          <span className="text-[11px] font-bold uppercase tracking-wide text-primary">
-                            {heading}
-                          </span>
-                        ) : null}
-                        <span className="font-semibold">
-                          <TeamLink name={m.teamA.name} className="font-semibold" />
-                        </span>
-                        <span className="font-semibold">
-                          <TeamLink name={m.teamB.name} className="font-semibold" />
-                        </span>
-                      </div>
-                      <Badge variant={m.winner ? 'secondary' : 'warning'}>
-                        {m.winner ? 'Result' : 'Scheduled'}
-                      </Badge>
+                  <div key={section.key} className="space-y-3 pt-2">
+                    <div className="flex items-center gap-3">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-primary">
+                        {section.label}
+                      </h3>
+                      <div className="h-px flex-1 bg-border" />
                     </div>
-                    <div className="flex flex-col gap-1 text-sm text-muted-foreground sm:items-end">
-                      {m.resultNote ? (
-                        <span className="font-medium text-foreground">{m.resultNote}</span>
-                      ) : (
-                        <span className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4" />
-                          {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString() : 'TBD'}
-                        </span>
-                      )}
-                      <span className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4" />
-                        {m.venue ?? tournament.venue ?? 'Venue TBD'}
-                      </span>
-                    </div>
-                    <Button size="sm" variant="outline" asChild>
-                      <Link to={`/matches/${m.id}`}>Scorecard</Link>
-                    </Button>
-                  </CardContent>
-                </Card>
+                    {sectionMatches.map((m) => {
+                      const heading = knockoutHeading(m.stage, m.round)
+                      return (
+                        <Card key={m.id}>
+                          <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex flex-1 items-center gap-4">
+                              {m.matchNumber ? (
+                                <Badge variant="outline" className="shrink-0 font-mono text-xs">
+                                  {m.matchNumber}
+                                </Badge>
+                              ) : null}
+                              <div className="flex flex-col gap-1">
+                                {heading ? (
+                                  <span className="text-[11px] font-bold uppercase tracking-wide text-primary">
+                                    {heading}
+                                  </span>
+                                ) : null}
+                                <span className="font-semibold">
+                                  <TeamLink name={m.teamA.name} className="font-semibold" />
+                                </span>
+                                <span className="font-semibold">
+                                  <TeamLink name={m.teamB.name} className="font-semibold" />
+                                </span>
+                              </div>
+                              <Badge variant={m.winner ? 'secondary' : 'warning'}>
+                                {m.winner ? 'Result' : 'Scheduled'}
+                              </Badge>
+                            </div>
+                            <div className="flex flex-col gap-1 text-sm text-muted-foreground sm:items-end">
+                              {m.resultNote ? (
+                                <span className="font-medium text-foreground">{m.resultNote}</span>
+                              ) : (
+                                <span className="flex items-center gap-2">
+                                  <Calendar className="h-4 w-4" />
+                                  {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString() : 'TBD'}
+                                </span>
+                              )}
+                              <span className="flex items-center gap-2">
+                                <MapPin className="h-4 w-4" />
+                                {m.venue ?? tournament.venue ?? 'Venue TBD'}
+                              </span>
+                            </div>
+                            <Button size="sm" variant="outline" asChild>
+                              <Link to={`/matches/${m.id}`}>Scorecard</Link>
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      )
+                    })}
+                  </div>
                 )
               })
             )}

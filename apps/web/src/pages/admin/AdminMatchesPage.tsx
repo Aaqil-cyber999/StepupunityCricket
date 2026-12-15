@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import {
   ArrowRight,
@@ -786,6 +786,24 @@ function knockoutSlotHeading(stage: MatchStage | string, round?: number | null):
   }
   if (stage === "ROUND_OF_16") return round ? `Round of 16 · ${round}` : "Round of 16"
   return null
+}
+
+const FIXTURE_STAGE_SECTIONS: Array<{ stage: MatchStage; label: string }> = [
+  { stage: "LEAGUE", label: "Group / League Stage" },
+  { stage: "ROUND_OF_16", label: "Round of 16" },
+  { stage: "QUARTER", label: "Quarter-Finals" },
+  { stage: "SEMI", label: "Semi-Finals" },
+  { stage: "FINAL", label: "Final" },
+  { stage: "OTHER", label: "Other Matches" },
+]
+
+function groupMatchesByStage(items: MatchRow[]) {
+  return FIXTURE_STAGE_SECTIONS.map((section) => ({
+    ...section,
+    items: items
+      .filter((m) => m.stage === section.stage)
+      .sort((a, b) => (a.round ?? 0) - (b.round ?? 0)),
+  })).filter((section) => section.items.length > 0)
 }
 
 function KnockoutCard({
@@ -1912,105 +1930,117 @@ export function AdminMatchesPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {matches.map((match) => {
-                        const slotHeading = knockoutSlotHeading(match.stage, match.round)
-                        return (
-                        <TableRow key={match.id}>
-                          <TableCell>
-                            {slotHeading ? (
-                              <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-primary">
-                                {slotHeading}
-                              </div>
-                            ) : null}
-                            <div className="flex items-center gap-2 font-medium">
-                              {match.matchNumber ? (
-                                <Badge variant="outline" className="shrink-0 font-mono text-[11px]">
-                                  {match.matchNumber}
-                                </Badge>
-                              ) : null}
-                              <span
-                                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                                style={{ backgroundColor: match.teamA.colorHex }}
-                              />
-                              <span className="truncate">
-                                {match.teamA.name} vs {match.teamB.name}
-                              </span>
-                            </div>
-                            {match.venue ? (
-                              <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                                <MapPin className="h-3 w-3" />
-                                {match.venue}
-                              </div>
-                            ) : null}
-                          </TableCell>
-                          <TableCell className="text-xs">
-                            <div className="font-medium">
-                              {knockoutSlotHeading(match.stage, match.round) ??
-                                matchStageLabels[match.stage]}
-                            </div>
-                            {match.group ? (
-                              <div className="text-muted-foreground">{match.group.name}</div>
-                            ) : null}
-                            {match.round &&
-                            !knockoutSlotHeading(match.stage, match.round) ? (
-                              <div className="text-muted-foreground">
-                                Round {match.round}
-                              </div>
-                            ) : null}
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {formatDate(match.scheduledAt, true)}
-                          </TableCell>
-                          <TableCell>
-                            <div className="space-y-1.5">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <Badge variant={statusVariant(match.status)}>
-                                  {matchStatusLabels[match.status]}
-                                </Badge>
-                                {match.status === "SCHEDULED" && match.resultNote === "On Hold" ? (
-                                  <Badge variant="warning">On Hold</Badge>
-                                ) : null}
-                              </div>
-                              <MatchStatusControl
-                                match={match}
-                                onUpdated={refreshAll}
-                                onStartScorecard={(target) => {
-                                  openScorecard(target)
-                                  navigate(`/admin/matches/${target.id}/score`)
-                                }}
-                                setError={setFormError}
-                              />
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-1">
-                              <Button size="sm" variant="outline" asChild>
-                                <Link
-                                  to={`/admin/matches/${match.id}/score`}
-                                  onClick={() => openScorecard(match)}
-                                >
-                                  Enter
-                                </Link>
-                              </Button>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                onClick={() => void deleteMatch(match)}
-                                disabled={deletingId === match.id}
-                                aria-label={`Delete ${match.teamA.name} versus ${match.teamB.name}`}
-                                className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                              >
-                                {deletingId === match.id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                        )
-                      })}
+                      {groupMatchesByStage(matches).map((section) => (
+                        <Fragment key={section.stage}>
+                          <TableRow className="bg-muted/40 hover:bg-muted/40">
+                            <TableCell
+                              colSpan={5}
+                              className="py-2 text-xs font-bold uppercase tracking-wider text-primary"
+                            >
+                              {section.label}
+                            </TableCell>
+                          </TableRow>
+                          {section.items.map((match) => {
+                            const slotHeading = knockoutSlotHeading(match.stage, match.round)
+                            return (
+                              <TableRow key={match.id}>
+                                <TableCell>
+                                  {slotHeading ? (
+                                    <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-primary">
+                                      {slotHeading}
+                                    </div>
+                                  ) : null}
+                                  <div className="flex items-center gap-2 font-medium">
+                                    {match.matchNumber ? (
+                                      <Badge variant="outline" className="shrink-0 font-mono text-[11px]">
+                                        {match.matchNumber}
+                                      </Badge>
+                                    ) : null}
+                                    <span
+                                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                      style={{ backgroundColor: match.teamA.colorHex }}
+                                    />
+                                    <span className="truncate">
+                                      {match.teamA.name} vs {match.teamB.name}
+                                    </span>
+                                  </div>
+                                  {match.venue ? (
+                                    <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                                      <MapPin className="h-3 w-3" />
+                                      {match.venue}
+                                    </div>
+                                  ) : null}
+                                </TableCell>
+                                <TableCell className="text-xs">
+                                  <div className="font-medium">
+                                    {knockoutSlotHeading(match.stage, match.round) ??
+                                      matchStageLabels[match.stage]}
+                                  </div>
+                                  {match.group ? (
+                                    <div className="text-muted-foreground">{match.group.name}</div>
+                                  ) : null}
+                                  {match.round &&
+                                  !knockoutSlotHeading(match.stage, match.round) ? (
+                                    <div className="text-muted-foreground">
+                                      Round {match.round}
+                                    </div>
+                                  ) : null}
+                                </TableCell>
+                                <TableCell className="text-xs text-muted-foreground">
+                                  {formatDate(match.scheduledAt, true)}
+                                </TableCell>
+                                <TableCell>
+                                  <div className="space-y-1.5">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <Badge variant={statusVariant(match.status)}>
+                                        {matchStatusLabels[match.status]}
+                                      </Badge>
+                                      {match.status === "SCHEDULED" && match.resultNote === "On Hold" ? (
+                                        <Badge variant="warning">On Hold</Badge>
+                                      ) : null}
+                                    </div>
+                                    <MatchStatusControl
+                                      match={match}
+                                      onUpdated={refreshAll}
+                                      onStartScorecard={(target) => {
+                                        openScorecard(target)
+                                        navigate(`/admin/matches/${target.id}/score`)
+                                      }}
+                                      setError={setFormError}
+                                    />
+                                  </div>
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <div className="flex justify-end gap-1">
+                                    <Button size="sm" variant="outline" asChild>
+                                      <Link
+                                        to={`/admin/matches/${match.id}/score`}
+                                        onClick={() => openScorecard(match)}
+                                      >
+                                        Enter
+                                      </Link>
+                                    </Button>
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      onClick={() => void deleteMatch(match)}
+                                      disabled={deletingId === match.id}
+                                      aria-label={`Delete ${match.teamA.name} versus ${match.teamB.name}`}
+                                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                    >
+                                      {deletingId === match.id ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : (
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      )}
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            )
+                          })}
+                        </Fragment>
+                      ))}
                     </TableBody>
                   </Table>
                 ) : null}
