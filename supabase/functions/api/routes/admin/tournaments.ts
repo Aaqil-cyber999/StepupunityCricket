@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, asc, desc, eq, gte, isNotNull, lt, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, notInArray } from "drizzle-orm";
 import {
   canTransitionTournament,
   createTournamentInputSchema,
@@ -219,7 +219,7 @@ tournamentsRouter.patch("/:id", async (c) => {
       .where(
         and(
           eq(schema.matches.tournamentId, tournament!.id),
-          eq(schema.matches.status, "SCHEDULED"),
+          inArray(schema.matches.status, ["SCHEDULED", "LIVE"]),
         ),
       );
   }

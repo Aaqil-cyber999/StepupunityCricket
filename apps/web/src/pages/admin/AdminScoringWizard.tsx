@@ -373,11 +373,7 @@ export function AdminScoringWizard() {
               matchDefaults,
             )
             setDraft(serverDraft ?? createDraft(nextFixture, matchDefaults))
-          } else if (
-            localDraft &&
-            !isInningsStarted(localDraft.innings[0]) &&
-            !isInningsStarted(localDraft.innings[1])
-          ) {
+          } else if (localDraft) {
             const synced: Draft = {
               ...localDraft,
               setup: {
@@ -974,32 +970,31 @@ export function AdminScoringWizard() {
                       </p>
                     </div>
 
-                    <div>
-                      <div className="mb-2 flex flex-wrap gap-2">
-                        {[10, 20, 40, 50].map((overs) => (
-                          <button
-                            key={overs}
-                            type="button"
-                            onClick={() => updateSetup({ oversLimit: overs })}
-                            className={cn(
-                              "h-9 rounded-full border px-3 text-sm font-medium transition-colors",
-                              draft.setup.oversLimit === overs
-                                ? "border-primary bg-primary/10 text-primary"
-                                : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
-                            )}
-                          >
-                            {overs} overs
-                          </button>
-                        ))}
+                    <div className="rounded-xl border border-primary/25 bg-primary/5 p-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+                        Tournament rules applied
                       </div>
-                      <NumberField
-                        label="Overs per innings"
-                        value={draft.setup.oversLimit}
-                        onChange={(oversLimit) => updateSetup({ oversLimit })}
-                        min={1}
-                        max={50}
-                        hint="1–50"
-                      />
+                      <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
+                        <div className="rounded-lg border border-border/60 bg-background/80 px-3 py-2">
+                          <div className="text-[11px] text-muted-foreground">
+                            Overs per innings
+                          </div>
+                          <div className="text-base font-bold">
+                            {draft.setup.oversLimit} overs
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-border/60 bg-background/80 px-3 py-2">
+                          <div className="text-[11px] text-muted-foreground">
+                            Players per side
+                          </div>
+                          <div className="text-base font-bold">
+                            {draft.setup.playersPerSide} players
+                          </div>
+                        </div>
+                      </div>
+                      <p className="mt-2 text-[11px] text-muted-foreground">
+                        Inherited automatically from {fixture.tournament}. Update in Tournament settings if needed.
+                      </p>
                     </div>
 
                     <div>
@@ -1029,15 +1024,6 @@ export function AdminScoringWizard() {
                         hint="0–6"
                       />
                     </div>
-
-                    <NumberField
-                      label="Players per side"
-                      value={draft.setup.playersPerSide}
-                      onChange={(playersPerSide) => updateSetup({ playersPerSide })}
-                      min={2}
-                      max={15}
-                      hint="2–15"
-                    />
                   </CardContent>
                 </Card>
 

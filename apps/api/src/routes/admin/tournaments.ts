@@ -148,7 +148,10 @@ tournamentsRouter.patch("/:id", async (req, res, next) => {
       input.data.playersPerSide !== undefined
     ) {
       await prisma.match.updateMany({
-        where: { tournamentId: tournament.id, status: "SCHEDULED" },
+        where: {
+          tournamentId: tournament.id,
+          status: { in: ["SCHEDULED", "LIVE"] },
+        },
         data: {
           oversPerInnings: tournament.oversPerInnings,
           playersPerSide: tournament.playersPerSide,
