@@ -32,6 +32,7 @@ import {
 import { apiFetch } from "@/lib/api"
 import { errorMessage, useAdminQuery } from "@/lib/adminApi"
 import { playerName, playingRoleLabels } from "@/lib/adminLabels"
+import { partitionTournamentsByMode } from "@/lib/tournamentMode"
 
 interface TournamentOption {
   id: string
@@ -371,9 +372,15 @@ export function AdminTeamsPage() {
     "/admin/tournaments?pageSize=100",
   )
   const tournaments = tournamentsQuery.data?.items ?? []
+  const { liveTournaments, readOnlyTournaments, singleLiveTournament } = useMemo(
+    () => partitionTournamentsByMode(tournaments),
+    [tournaments],
+  )
 
-  // Keep selected ID valid if tournaments load
-  const tournamentId = selectedTournamentId || searchParams.get("tournamentId") || ""
+  // Keep selected ID valid if tournaments load; auto-select when 1 Live tournament exists
+  const tournamentId = singleLiveTournament
+    ? singleLiveTournament.id
+    : selectedTournamentId || searchParams.get("tournamentId") || ""
   const selectedTournament = tournaments.find((item) => item.id === tournamentId)
 
   const handleTournamentChange = (id: string) => {
@@ -474,23 +481,37 @@ export function AdminTeamsPage() {
         description="Select a tournament first to view, build squads, and manage teams for that tournament."
       >
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground whitespace-nowrap hidden sm:inline">
-            Tournament:
-          </span>
-          <AdminSelect
-            value={tournamentId}
-            onChange={(event) => handleTournamentChange(event.target.value)}
-            className="w-64"
-            aria-label="Select tournament"
-            disabled={tournaments.length === 0}
-          >
-            <option value="">Choose tournament…</option>
-            {tournaments.map((tournament) => (
-              <option key={tournament.id} value={tournament.id}>
-                {tournament.name} ({tournament.status})
-              </option>
-            ))}
-          </AdminSelect>
+          {singleLiveTournament ? (
+            <Badge variant="success" className="h-8 gap-1.5 px-3 text-xs">
+              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              Live: {singleLiveTournament.name}
+            </Badge>
+          ) : (
+            <>
+              <span className="text-xs text-muted-foreground whitespace-nowrap hidden sm:inline">
+                Tournament:
+              </span>
+              <AdminSelect
+                value={tournamentId}
+                onChange={(event) => handleTournamentChange(event.target.value)}
+                className="w-64"
+                aria-label="Select tournament"
+                disabled={tournaments.length === 0}
+              >
+                <option value="">Choose tournament…</option>
+                {liveTournaments.map((tournament) => (
+                  <option key={tournament.id} value={tournament.id}>
+                    {tournament.name} ({tournament.status})
+                  </option>
+                ))}
+                {readOnlyTournaments.map((tournament) => (
+                  <option key={tournament.id} value={tournament.id}>
+                    {tournament.name} (Read-only)
+                  </option>
+                ))}
+              </AdminSelect>
+            </>
+          )}
         </div>
       </AdminPageHeader>
 

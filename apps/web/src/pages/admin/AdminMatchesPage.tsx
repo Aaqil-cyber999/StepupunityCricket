@@ -59,6 +59,7 @@ import {
   matchStatusLabels,
   statusVariant,
 } from "@/lib/adminLabels"
+import { partitionTournamentsByMode } from "@/lib/tournamentMode"
 import {
   downloadTournamentReport,
   type CustomKnockoutPair,
@@ -1496,7 +1497,13 @@ export function AdminMatchesPage() {
     "/admin/tournaments?pageSize=100",
   )
   const tournaments = tournamentsQuery.data?.items ?? []
-  const tournamentId = selectedTournamentId || tournaments[0]?.id || ""
+  const { liveTournaments, readOnlyTournaments, singleLiveTournament } = useMemo(
+    () => partitionTournamentsByMode(tournaments),
+    [tournaments],
+  )
+  const tournamentId = singleLiveTournament
+    ? singleLiveTournament.id
+    : selectedTournamentId || liveTournaments[0]?.id || tournaments[0]?.id || ""
   const selectedTournament = tournaments.find((item) => item.id === tournamentId)
 
   const teamsQuery = useAdminQuery<TeamsResponse>(
@@ -1855,20 +1862,32 @@ export function AdminMatchesPage() {
           <Play className="mr-1.5 h-3.5 w-3.5" />
           Start New Match
         </Button>
-        <AdminSelect
-          value={tournamentId}
-          onChange={(event) => setSelectedTournamentId(event.target.value)}
-          className="w-56"
-          aria-label="Filter by tournament"
-          disabled={tournaments.length === 0}
-        >
-          {tournaments.length === 0 ? <option value="">No tournaments</option> : null}
-          {tournaments.map((tournament) => (
-            <option key={tournament.id} value={tournament.id}>
-              {tournament.name}
-            </option>
-          ))}
-        </AdminSelect>
+        {singleLiveTournament ? (
+          <Badge variant="success" className="h-8 gap-1.5 px-3 text-xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+            Live: {singleLiveTournament.name}
+          </Badge>
+        ) : (
+          <AdminSelect
+            value={tournamentId}
+            onChange={(event) => setSelectedTournamentId(event.target.value)}
+            className="w-56"
+            aria-label="Filter by tournament"
+            disabled={tournaments.length === 0}
+          >
+            {tournaments.length === 0 ? <option value="">No tournaments</option> : null}
+            {liveTournaments.map((tournament) => (
+              <option key={tournament.id} value={tournament.id}>
+                {tournament.name}
+              </option>
+            ))}
+            {readOnlyTournaments.map((tournament) => (
+              <option key={tournament.id} value={tournament.id}>
+                {tournament.name} (Read-only)
+              </option>
+            ))}
+          </AdminSelect>
+        )}
         <AdminSelect
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value)}

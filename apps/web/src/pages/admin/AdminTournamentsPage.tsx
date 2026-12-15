@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react"
 import { Link } from "react-router-dom"
-import { CheckCircle2, Loader2, Plus, Trophy, Users } from "lucide-react"
+import { CheckCircle2, Eye, Loader2, Plus, Radio, Trophy, Users } from "lucide-react"
 import { tournamentStatusTransitions } from "@stepup/shared"
 import type { TournamentStatus } from "@stepup/shared"
 import { Badge } from "@/components/ui/badge"
@@ -29,6 +29,11 @@ import {
   statusVariant,
   tournamentStatusLabels,
 } from "@/lib/adminLabels"
+import {
+  getTournamentAccessMode,
+  setTournamentAccessMode,
+  type TournamentAccessMode,
+} from "@/lib/tournamentMode"
 
 interface TournamentRow {
   id: string
@@ -196,6 +201,17 @@ export function AdminTournamentsPage() {
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [, setModeTick] = useState(0)
+
+  const changeAccessMode = (tournamentId: string, mode: TournamentAccessMode) => {
+    setTournamentAccessMode(tournamentId, mode)
+    setModeTick((t) => t + 1)
+    setNotice(
+      mode === "LIVE"
+        ? "Tournament set to Live. If it is the only Live tournament, admin pages select it automatically."
+        : "Tournament set to Read-only.",
+    )
+  }
 
   const path = useMemo(
     () =>
@@ -314,6 +330,17 @@ export function AdminTournamentsPage() {
                       <Badge variant={statusVariant(tournament.status)}>
                         {tournamentStatusLabels[tournament.status]}
                       </Badge>
+                      {getTournamentAccessMode(tournament) === "LIVE" ? (
+                        <Badge variant="success" className="gap-1">
+                          <Radio className="h-3 w-3" />
+                          Live
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="gap-1 text-muted-foreground">
+                          <Eye className="h-3 w-3" />
+                          Read-only
+                        </Badge>
+                      )}
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {tournament.venue} · {formatDate(tournament.startDate)}
@@ -360,6 +387,37 @@ export function AdminTournamentsPage() {
                   </p>
                 ) : null}
                 <StatusControl tournament={tournament} onUpdated={reload} />
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-secondary/20 px-3 py-2">
+                  <div className="text-xs text-muted-foreground">
+                    Admin mode: when only one tournament is <strong className="text-foreground">Live</strong>, scoring &amp; team pages select it automatically.
+                  </div>
+                  <div className="inline-flex rounded-lg border border-border bg-background p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => changeAccessMode(tournament.id, "LIVE")}
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                        getTournamentAccessMode(tournament) === "LIVE"
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <Radio className="h-3 w-3" />
+                      Live
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => changeAccessMode(tournament.id, "READ_ONLY")}
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                        getTournamentAccessMode(tournament) === "READ_ONLY"
+                          ? "bg-secondary text-foreground"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <Eye className="h-3 w-3" />
+                      Read-only
+                    </button>
+                  </div>
+                </div>
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/40">
                   <Button variant="outline" size="sm" asChild>
                     <Link to={`/admin/teams?tournamentId=${tournament.id}`}>
