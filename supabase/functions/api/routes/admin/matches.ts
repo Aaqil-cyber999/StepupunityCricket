@@ -268,7 +268,7 @@ matchesRouter.post("/", async (c) => {
   }
 
   const id = crypto.randomUUID();
-  const now = new Date().toISOString();
+  const now = new Date();
   await db.insert(schema.matches).values({
     id,
     tournamentId: tournament.id,
@@ -349,7 +349,7 @@ matchesRouter.patch("/:id", async (c) => {
   }
 
   const updateSet: Record<string, unknown> = {
-    updatedAt: new Date().toISOString(),
+    updatedAt: new Date(),
   };
   if (changes.stage !== undefined) updateSet.stage = changes.stage;
   if (changes.round !== undefined) updateSet.round = changes.round ?? null;

@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -8,8 +9,9 @@ import { PlayerLink } from "@/components/PlayerLink"
 import { TeamLink } from "@/components/TeamLink"
 import { PageSkeleton } from "@/components/ui/skeleton"
 import { ErrorState, StaleDataNotice } from "@/components/ui/error-state"
-import { Calendar, MapPin, Trophy, ArrowLeft, Users } from "lucide-react"
+import { Calendar, Download, MapPin, Trophy, ArrowLeft, Users } from "lucide-react"
 import { apiFetch, ApiError } from "@/lib/api"
+import { downloadTournamentReport } from "@/lib/tournamentReport"
 import { usePolledResource } from "@/lib/usePolledResource"
 
 type TournamentGroupStanding = {
@@ -139,6 +141,7 @@ function StandingsTable({
 export function TournamentDetailPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
+  const [exporting, setExporting] = useState(false)
   const { data: tournament, error, loading, refresh } = usePolledResource<TournamentApi>(
     `tournament:${slug ?? "none"}`,
     () => apiFetch<TournamentApi>(`/tournaments/${slug}`),
@@ -157,6 +160,16 @@ export function TournamentDetailPage() {
   const openTeamHistory = (teamName: string) => {
     const teamSlug = teamName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
     if (teamSlug) navigate(`/teams/${teamSlug}`)
+  }
+
+  const handleExportSummary = async () => {
+    if (!slug || exporting) return
+    setExporting(true)
+    try {
+      await downloadTournamentReport(slug)
+    } finally {
+      setExporting(false)
+    }
   }
 
   if (loading) {
@@ -206,7 +219,13 @@ export function TournamentDetailPage() {
             {(tournament.teams?.length ?? tournament._count?.teams ?? 0)} teams · {(tournament.matches?.length ?? tournament._count?.matches ?? 0)} matches
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {tournament.status === "COMPLETED" && (
+            <Button variant="outline" onClick={handleExportSummary} disabled={exporting}>
+              <Download className="mr-2 h-4 w-4" />
+              {exporting ? "Exporting..." : "Export Summary"}
+            </Button>
+          )}
           <Button variant="outline" asChild>
             <Link to={`/teams?tournament=${slug}`}>
               <Users className="mr-2 h-4 w-4" />

@@ -20,3 +20,7 @@ test-results/
 
 .DS_Store
 Thumbs.db
+
+.wrangler/
+.cloudflare/
+.dev.vars*

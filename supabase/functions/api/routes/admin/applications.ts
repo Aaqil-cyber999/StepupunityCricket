@@ -127,7 +127,7 @@ applicationsRouter.patch("/:id", async (c) => {
   const reviewer = c.get("admin")?.name ?? "Admin";
   const data = input.data;
   const approving = data.status === "APPROVED" && existing.status !== "APPROVED";
-  const now = new Date().toISOString();
+  const now = new Date();
 
   if (approving) {
     if (existing.playerId) {

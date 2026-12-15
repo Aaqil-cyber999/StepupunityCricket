@@ -101,10 +101,13 @@ export function RegisterTeamDialog({
   }
 
   const handlePlayerCountChange = (value: string) => {
-    setPlayerCount(value)
     const parsed = Number(value)
-    if (!Number.isInteger(parsed) || parsed < 1) return
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      setPlayerCount(value)
+      return
+    }
     const clamped = Math.min(tournament.maxSquadSize, parsed)
+    setPlayerCount(String(clamped)) // includes captain, capped at max squad
     const extraCount = Math.max(0, clamped - 1)
     setSquadPlayers((prev) => {
       if (prev.length === extraCount) return prev

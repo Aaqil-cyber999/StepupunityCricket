@@ -44,7 +44,7 @@ settingsRouter.put("/", async (c) => {
 
   const before = await db.select().from(schema.systemSettings);
   const admin = c.get("admin");
-  const now = new Date().toISOString();
+  const now = new Date();
 
   await db.transaction(async (tx) => {
     for (const [key, value] of Object.entries(input.data)) {

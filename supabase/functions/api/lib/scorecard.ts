@@ -184,7 +184,7 @@ async function buildNameResolver(
       let playerId = byName.get(key);
       if (!playerId) {
         const { firstName, lastName } = splitName(clean);
-        const now = new Date().toISOString();
+        const now = new Date();
         const [created] = await tx
           .insert(schema.players)
           .values({
@@ -344,7 +344,7 @@ async function persistScorecard(
     await tx.delete(schema.innings).where(eq(schema.innings.matchId, matchId));
     await tx.delete(schema.matchPlayers).where(eq(schema.matchPlayers.matchId, matchId));
 
-    const now = new Date().toISOString();
+    const now = new Date();
 
     for (const [index, inn] of inningsInput.entries()) {
       const battingTeamId = matchTeamId(index, cleanName(inn.team), teamA, teamB);
@@ -576,7 +576,7 @@ export async function clearScorecardFacts(matchId: string): Promise<void> {
       .set({
         dataCompleteness: "PARTIAL",
         playerOfMatchId: null,
-        updatedAt: new Date().toISOString(),
+        updatedAt: new Date(),
       })
       .where(eq(schema.matches.id, matchId));
 
@@ -688,7 +688,7 @@ export async function recomputePlayerStats(
     }
   }
 
-  const now = new Date().toISOString();
+  const now = new Date();
   const rows = unique.map((playerId) => {
     const playerSelections = selectionsByPlayer.get(playerId) ?? [];
     const playerBatting = battingByPlayer.get(playerId) ?? [];

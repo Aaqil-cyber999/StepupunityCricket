@@ -215,21 +215,12 @@ export function HomePage() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/5 via-transparent to-transparent" />
         <div className="container relative mx-auto px-4 pt-12 pb-20 sm:px-6 sm:pt-16 sm:pb-24 lg:px-8 lg:pt-20 lg:pb-28">
           {/* Left Floating Cricket Stat: Most Wicket Taker of All Time */}
-          {topBowler && (
-            <Link
-              to={`/players/${topBowler.slug}`}
-              className="hero-float-left group hidden lg:flex lg:absolute lg:left-4 lg:top-44 xl:left-10 xl:top-48 z-10 w-56 flex-col items-center text-center focus-visible:outline-none"
-            >
+          {(() => {
+            const cls = "hero-float-left group hidden lg:flex lg:absolute lg:left-4 lg:top-44 xl:left-10 xl:top-48 z-10 w-56 flex-col items-center text-center focus-visible:outline-none";
+            const inner = (
               <div className="relative flex flex-col items-center px-4 py-3">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-full bg-red-500/10 blur-2xl transition-opacity group-hover:bg-red-500/20"
-                />
-                <svg
-                  viewBox="0 0 140 140"
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 m-auto h-32 w-32 opacity-80 drop-shadow-[0_14px_24px_rgba(185,28,28,0.35)] transition-transform duration-300 group-hover:scale-110"
-                >
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full bg-red-500/10 blur-2xl transition-opacity group-hover:bg-red-500/20" />
+                <svg viewBox="0 0 140 140" aria-hidden="true" className="pointer-events-none absolute inset-0 m-auto h-32 w-32 opacity-80 drop-shadow-[0_14px_24px_rgba(185,28,28,0.35)] transition-transform duration-300 group-hover:scale-110">
                   <defs>
                     <radialGradient id="real-ball-grad" cx="32%" cy="28%" r="72%">
                       <stop offset="0%" stopColor="#f87171" />
@@ -244,39 +235,27 @@ export function HomePage() {
                   <path d="M25 40 C52 62, 84 74, 111 96" fill="none" stroke="#fef2f2" strokeWidth="2.4" strokeDasharray="4 4" strokeLinecap="round" />
                   <path d="M29 44 C56 66, 88 78, 115 100" fill="none" stroke="#fef2f2" strokeWidth="2.4" strokeDasharray="4 4" strokeLinecap="round" />
                 </svg>
-                <span className="relative z-10 rounded-full bg-black/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white backdrop-blur-sm">
-                  Most Wickets
-                </span>
+                <span className="relative z-10 rounded-full bg-black/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white backdrop-blur-sm">Most Wickets</span>
                 <div className="relative z-10 mt-1 max-w-[12rem] truncate text-base font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] group-hover:text-emerald-300 transition-colors">
-                  {topBowler.name}
+                  {topBowler?.name ?? "Pending"}
                 </div>
                 <div className="relative z-10 mt-1 inline-flex items-baseline gap-1 rounded-full bg-background/90 px-3 py-0.5 text-primary shadow-md ring-1 ring-primary/40">
-                  <span className="text-2xl font-black leading-tight">{topBowler.wickets}</span>
-                  <span className="text-xs font-bold uppercase">wkts</span>
+                  <span className="text-2xl font-black leading-tight">{topBowler?.wickets ?? "—"}</span>
+                  {topBowler && <span className="text-xs font-bold uppercase">wkts</span>}
                 </div>
-                <div className="relative z-10 mt-1 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-sm">
-                  {topBowler.team}
-                </div>
+                {topBowler && <div className="relative z-10 mt-1 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-sm">{topBowler.team}</div>}
               </div>
-            </Link>
-          )}
+            );
+            return topBowler ? <Link to={`/players/${topBowler.slug}`} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
+          })()}
 
           {/* Right Floating Cricket Stat: Top Scorer of All Time */}
-          {topBatter && (
-            <Link
-              to={`/players/${topBatter.slug}`}
-              className="hero-float-right group hidden lg:flex lg:absolute lg:right-4 lg:top-44 xl:right-10 xl:top-48 z-10 w-56 flex-col items-center text-center focus-visible:outline-none"
-            >
+          {(() => {
+            const cls = "hero-float-right group hidden lg:flex lg:absolute lg:right-4 lg:top-44 xl:right-10 xl:top-48 z-10 w-56 flex-col items-center text-center focus-visible:outline-none";
+            const inner = (
               <div className="relative flex flex-col items-center px-4 py-3">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-full bg-amber-500/10 blur-2xl transition-opacity group-hover:bg-amber-500/20"
-                />
-                <svg
-                  viewBox="0 0 140 140"
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 m-auto h-32 w-32 opacity-80 drop-shadow-[0_14px_24px_rgba(217,119,6,0.3)] transition-transform duration-300 group-hover:scale-110"
-                >
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full bg-amber-500/10 blur-2xl transition-opacity group-hover:bg-amber-500/20" />
+                <svg viewBox="0 0 140 140" aria-hidden="true" className="pointer-events-none absolute inset-0 m-auto h-32 w-32 opacity-80 drop-shadow-[0_14px_24px_rgba(217,119,6,0.3)] transition-transform duration-300 group-hover:scale-110">
                   <defs>
                     <linearGradient id="real-bat-willow" x1="0" y1="0" x2="1" y2="0">
                       <stop offset="0%" stopColor="#fde68a" />
@@ -291,43 +270,29 @@ export function HomePage() {
                     </linearGradient>
                   </defs>
                   <g transform="rotate(30 70 70)">
-                    {/* Rubber grip with ribs */}
                     <rect x="64" y="6" width="12" height="36" rx="4" fill="url(#real-bat-grip)" />
                     <path d="M64 14 H76 M64 20 H76 M64 26 H76 M64 32 H76" stroke="#86efac" strokeWidth="1.2" opacity="0.55" />
-                    {/* Splice / binding */}
                     <rect x="63" y="40" width="14" height="5" rx="1.5" fill="#1f2937" />
-                    {/* Willow blade */}
-                    <path
-                      d="M61 45 L50 55 L50 118 Q50 132 70 132 Q90 132 90 118 L90 55 L79 45 Z"
-                      fill="url(#real-bat-willow)"
-                      stroke="#fef3c7"
-                      strokeOpacity="0.6"
-                      strokeWidth="1.5"
-                    />
-                    {/* Raised spine & wood grain */}
+                    <path d="M61 45 L50 55 L50 118 Q50 132 70 132 Q90 132 90 118 L90 55 L79 45 Z" fill="url(#real-bat-willow)" stroke="#fef3c7" strokeOpacity="0.6" strokeWidth="1.5" />
                     <line x1="70" y1="47" x2="70" y2="124" stroke="#fffbeb" strokeOpacity="0.55" strokeWidth="2.4" strokeLinecap="round" />
                     <line x1="58" y1="62" x2="58" y2="118" stroke="#78350f" strokeOpacity="0.25" strokeWidth="1" />
                     <line x1="82" y1="62" x2="82" y2="118" stroke="#78350f" strokeOpacity="0.25" strokeWidth="1" />
-                    {/* Toe guard */}
                     <path d="M51 122 Q70 131 89 122 L89 125 Q70 134 51 125 Z" fill="#111827" opacity="0.85" />
                   </g>
                 </svg>
-                <span className="relative z-10 rounded-full bg-black/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white backdrop-blur-sm">
-                  Top Scorer
-                </span>
+                <span className="relative z-10 rounded-full bg-black/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white backdrop-blur-sm">Top Scorer</span>
                 <div className="relative z-10 mt-1 max-w-[12rem] truncate text-base font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] group-hover:text-amber-300 transition-colors">
-                  {topBatter.name}
+                  {topBatter?.name ?? "Pending"}
                 </div>
                 <div className="relative z-10 mt-1 inline-flex items-baseline gap-1 rounded-full bg-background/90 px-3 py-0.5 text-primary shadow-md ring-1 ring-primary/40">
-                  <span className="text-2xl font-black leading-tight">{topBatter.runs}</span>
-                  <span className="text-xs font-bold uppercase">runs</span>
+                  <span className="text-2xl font-black leading-tight">{topBatter?.runs ?? "—"}</span>
+                  {topBatter && <span className="text-xs font-bold uppercase">runs</span>}
                 </div>
-                <div className="relative z-10 mt-1 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-sm">
-                  {topBatter.team}
-                </div>
+                {topBatter && <div className="relative z-10 mt-1 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-sm">{topBatter.team}</div>}
               </div>
-            </Link>
-          )}
+            );
+            return topBatter ? <Link to={`/players/${topBatter.slug}`} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
+          })()}
 
           <div className="mx-auto max-w-2xl xl:max-w-3xl text-center">
             <Badge variant="success" className="mb-6">
@@ -378,24 +343,15 @@ export function HomePage() {
             </p>
 
             {/* Mobile / Tablet All-Time Leaders (Cardless Cricket Watermark) */}
-            {(topBowler || topBatter) && (
-              <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-6 lg:hidden">
-                {topBowler && (
-                  <Link
-                    to={`/players/${topBowler.slug}`}
-                    className="hero-float-left group relative flex flex-col items-center px-2 py-2 text-center"
-                  >
-                    <svg
-                      viewBox="0 0 140 140"
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 m-auto h-24 w-24 opacity-80 drop-shadow-md"
-                    >
+            <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-6 lg:hidden">
+              {(() => {
+                const cls = "hero-float-left group relative flex flex-col items-center px-2 py-2 text-center";
+                const inner = (
+                  <>
+                    <svg viewBox="0 0 140 140" aria-hidden="true" className="pointer-events-none absolute inset-0 m-auto h-24 w-24 opacity-80 drop-shadow-md">
                       <defs>
                         <radialGradient id="real-ball-grad-sm" cx="32%" cy="28%" r="72%">
-                          <stop offset="0%" stopColor="#f87171" />
-                          <stop offset="35%" stopColor="#dc2626" />
-                          <stop offset="75%" stopColor="#991b1b" />
-                          <stop offset="100%" stopColor="#450a0a" />
+                          <stop offset="0%" stopColor="#f87171" /><stop offset="35%" stopColor="#dc2626" /><stop offset="75%" stopColor="#991b1b" /><stop offset="100%" stopColor="#450a0a" />
                         </radialGradient>
                       </defs>
                       <circle cx="70" cy="70" r="58" fill="url(#real-ball-grad-sm)" />
@@ -403,65 +359,47 @@ export function HomePage() {
                       <path d="M25 40 C52 62, 84 74, 111 96" fill="none" stroke="#fef2f2" strokeWidth="2.4" strokeDasharray="4 4" strokeLinecap="round" />
                       <path d="M29 44 C56 66, 88 78, 115 100" fill="none" stroke="#fef2f2" strokeWidth="2.4" strokeDasharray="4 4" strokeLinecap="round" />
                     </svg>
-                    <span className="relative z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white backdrop-blur-sm">
-                      Most Wickets
-                    </span>
-                    <div className="relative z-10 mt-1 max-w-full truncate text-sm font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] group-hover:text-emerald-300">
-                      {topBowler.name}
-                    </div>
+                    <span className="relative z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white backdrop-blur-sm">Most Wickets</span>
+                    <div className="relative z-10 mt-1 max-w-full truncate text-sm font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] group-hover:text-emerald-300">{topBowler?.name ?? "Pending"}</div>
                     <div className="relative z-10 mt-1 inline-flex items-baseline gap-1 rounded-full bg-background/90 px-2.5 py-0.5 text-primary shadow-md ring-1 ring-primary/40">
-                      <span className="text-lg font-black leading-tight">{topBowler.wickets}</span>
-                      <span className="text-[10px] font-bold uppercase">wkts</span>
+                      <span className="text-lg font-black leading-tight">{topBowler?.wickets ?? "—"}</span>
+                      {topBowler && <span className="text-[10px] font-bold uppercase">wkts</span>}
                     </div>
-                  </Link>
-                )}
-                {topBatter && (
-                  <Link
-                    to={`/players/${topBatter.slug}`}
-                    className="hero-float-right group relative flex flex-col items-center px-2 py-2 text-center"
-                  >
-                    <svg
-                      viewBox="0 0 140 140"
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 m-auto h-24 w-24 opacity-80 drop-shadow-md"
-                    >
+                  </>
+                );
+                return topBowler ? <Link to={`/players/${topBowler.slug}`} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
+              })()}
+              {(() => {
+                const cls = "hero-float-right group relative flex flex-col items-center px-2 py-2 text-center";
+                const inner = (
+                  <>
+                    <svg viewBox="0 0 140 140" aria-hidden="true" className="pointer-events-none absolute inset-0 m-auto h-24 w-24 opacity-80 drop-shadow-md">
                       <defs>
                         <linearGradient id="real-bat-willow-sm" x1="0" y1="0" x2="1" y2="0">
-                          <stop offset="0%" stopColor="#fde68a" />
-                          <stop offset="48%" stopColor="#f59e0b" />
-                          <stop offset="52%" stopColor="#d97706" />
-                          <stop offset="100%" stopColor="#92400e" />
+                          <stop offset="0%" stopColor="#fde68a" /><stop offset="48%" stopColor="#f59e0b" /><stop offset="52%" stopColor="#d97706" /><stop offset="100%" stopColor="#92400e" />
                         </linearGradient>
                         <linearGradient id="real-bat-grip-sm" x1="0" y1="0" x2="1" y2="0">
-                          <stop offset="0%" stopColor="#22c55e" />
-                          <stop offset="50%" stopColor="#15803d" />
-                          <stop offset="100%" stopColor="#052e16" />
+                          <stop offset="0%" stopColor="#22c55e" /><stop offset="50%" stopColor="#15803d" /><stop offset="100%" stopColor="#052e16" />
                         </linearGradient>
                       </defs>
                       <g transform="rotate(30 70 70)">
                         <rect x="64" y="6" width="12" height="36" rx="4" fill="url(#real-bat-grip-sm)" />
                         <rect x="63" y="40" width="14" height="5" rx="1.5" fill="#1f2937" />
-                        <path
-                          d="M61 45 L50 55 L50 118 Q50 132 70 132 Q90 132 90 118 L90 55 L79 45 Z"
-                          fill="url(#real-bat-willow-sm)"
-                        />
+                        <path d="M61 45 L50 55 L50 118 Q50 132 70 132 Q90 132 90 118 L90 55 L79 45 Z" fill="url(#real-bat-willow-sm)" />
                         <line x1="70" y1="47" x2="70" y2="124" stroke="#fffbeb" strokeOpacity="0.55" strokeWidth="2.4" strokeLinecap="round" />
                       </g>
                     </svg>
-                    <span className="relative z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white backdrop-blur-sm">
-                      Top Scorer
-                    </span>
-                    <div className="relative z-10 mt-1 max-w-full truncate text-sm font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] group-hover:text-amber-300">
-                      {topBatter.name}
-                    </div>
+                    <span className="relative z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white backdrop-blur-sm">Top Scorer</span>
+                    <div className="relative z-10 mt-1 max-w-full truncate text-sm font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] group-hover:text-amber-300">{topBatter?.name ?? "Pending"}</div>
                     <div className="relative z-10 mt-1 inline-flex items-baseline gap-1 rounded-full bg-background/90 px-2.5 py-0.5 text-primary shadow-md ring-1 ring-primary/40">
-                      <span className="text-lg font-black leading-tight">{topBatter.runs}</span>
-                      <span className="text-[10px] font-bold uppercase">runs</span>
+                      <span className="text-lg font-black leading-tight">{topBatter?.runs ?? "—"}</span>
+                      {topBatter && <span className="text-[10px] font-bold uppercase">runs</span>}
                     </div>
-                  </Link>
-                )}
-              </div>
-            )}
+                  </>
+                );
+                return topBatter ? <Link to={`/players/${topBatter.slug}`} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
+              })()}
+            </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
               {registrationTournament ? (

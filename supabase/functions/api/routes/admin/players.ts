@@ -102,7 +102,7 @@ playersRouter.post("/", async (c) => {
   const input = createPlayerInputSchema.safeParse(body);
   if (!input.success) return invalidInput(c, input.error.issues);
 
-  const now = new Date().toISOString();
+  const now = new Date();
   const data = input.data;
   const [player] = await db
     .insert(schema.players)
@@ -144,7 +144,7 @@ playersRouter.patch("/:id", async (c) => {
     .update(schema.players)
     .set({
       ...data,
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date(),
     } as Partial<typeof schema.players.$inferInsert>)
     .where(eq(schema.players.id, existing.id))
     .returning();
@@ -177,7 +177,7 @@ playersRouter.post("/:id/photo", async (c) => {
 
   const [player] = await db
     .update(schema.players)
-    .set({ photoUrl: stored.url, updatedAt: new Date().toISOString() })
+    .set({ photoUrl: stored.url, updatedAt: new Date() })
     .where(eq(schema.players.id, existing.id))
     .returning();
 
@@ -210,7 +210,7 @@ playersRouter.delete("/:id/photo", async (c) => {
 
   const [player] = await db
     .update(schema.players)
-    .set({ photoUrl: null, updatedAt: new Date().toISOString() })
+    .set({ photoUrl: null, updatedAt: new Date() })
     .where(eq(schema.players.id, existing.id))
     .returning();
 

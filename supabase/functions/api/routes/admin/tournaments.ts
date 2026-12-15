@@ -49,7 +49,7 @@ tournamentsRouter.get("/", async (c) => {
     conditions.push(lt(schema.tournaments.startDate, new Date(Date.UTC(year + 1, 0, 1)).toISOString()));
   }
   if (upcoming === "true") {
-    conditions.push(gte(schema.tournaments.startDate, new Date().toISOString()));
+    conditions.push(gte(schema.tournaments.startDate, new Date()));
   }
 
   const where = conditions.length > 0 ? and(...conditions) : undefined;
@@ -127,7 +127,7 @@ tournamentsRouter.post("/", async (c) => {
   }
 
   const slug = await uniqueTournamentSlug(data.name);
-  const now = new Date().toISOString();
+  const now = new Date();
   const [tournament] = await db
     .insert(schema.tournaments)
     .values({
@@ -200,7 +200,7 @@ tournamentsRouter.patch("/:id", async (c) => {
     .update(schema.tournaments)
     .set({
       ...serializeTournamentDates(input.data as Record<string, unknown>),
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date(),
     } as Partial<typeof schema.tournaments.$inferInsert>)
     .where(eq(schema.tournaments.id, existing.id))
     .returning();
@@ -214,7 +214,7 @@ tournamentsRouter.patch("/:id", async (c) => {
       .set({
         oversPerInnings: tournament!.oversPerInnings,
         playersPerSide: tournament!.playersPerSide,
-        updatedAt: new Date().toISOString(),
+        updatedAt: new Date(),
       })
       .where(
         and(
@@ -268,7 +268,7 @@ tournamentsRouter.patch("/:id/status", async (c) => {
     .set({
       status: input.data.status,
       statusReason: input.data.reason ?? null,
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date(),
     })
     .where(eq(schema.tournaments.id, existing.id))
     .returning();

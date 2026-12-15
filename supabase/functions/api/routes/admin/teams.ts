@@ -388,7 +388,7 @@ teamsRouter.post("/", async (c) => {
   }
 
   const id = crypto.randomUUID();
-  const now = new Date().toISOString();
+  const now = new Date();
   await db.insert(schema.teams).values({
     id,
     tournamentId: data.tournamentId,
@@ -458,7 +458,7 @@ teamsRouter.patch("/:id", async (c) => {
     .set({
       ...data,
       shortName: data.shortName === undefined ? undefined : data.shortName || null,
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date(),
     })
     .where(eq(schema.teams.id, existing.id));
 
@@ -539,7 +539,7 @@ teamsRouter.post("/:id/members", async (c) => {
     ),
   });
 
-  const now = new Date().toISOString();
+  const now = new Date();
   const [membership] = previous
     ? await db
         .update(schema.teamMemberships)
@@ -580,7 +580,7 @@ teamsRouter.delete("/:id/members/:playerId", async (c) => {
     return fail(c, 404, "NOT_FOUND", "This player is not in the squad.");
   }
 
-  const now = new Date().toISOString();
+  const now = new Date();
   await db.transaction(async (tx) => {
     await tx
       .update(schema.teamMemberships)

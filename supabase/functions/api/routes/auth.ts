@@ -161,7 +161,7 @@ authRouter.post("/login", async (c) => {
         failedLoginCount >= MAX_FAILED_LOGINS
           ? {
               failedLoginCount: 0,
-              lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60 * 1000).toISOString(),
+              lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60 * 1000),
             }
           : { failedLoginCount },
       )
@@ -181,7 +181,7 @@ authRouter.post("/login", async (c) => {
     .set({
       failedLoginCount: 0,
       lockedUntil: null,
-      lastLoginAt: new Date().toISOString(),
+      lastLoginAt: new Date(),
     })
     .where(eq(schema.users.id, user.id));
 
@@ -250,7 +250,7 @@ authRouter.post("/change-password", requireAdmin, async (c) => {
     .set({
       passwordHash,
       mustChangePassword: false,
-      passwordChangedAt: new Date().toISOString(),
+      passwordChangedAt: new Date(),
     })
     .where(eq(schema.users.id, user.id));
 
