@@ -880,8 +880,21 @@ export function AdminScoringWizard() {
                 New match
               </Link>
             </Button>
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/admin/dashboard">Exit</Link>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const idx = (window.history.state as { idx?: number } | null)?.idx
+                if (typeof idx === "number" && idx > 0) {
+                  navigate(-1)
+                } else {
+                  navigate("/admin/matches")
+                }
+              }}
+            >
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back
             </Button>
           </div>
         </div>
