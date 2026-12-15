@@ -35,31 +35,35 @@ export default defineConfig(({ mode }) => {
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
+      manifestFilename: 'manifest.v2.webmanifest',
       includeAssets: ['icons/*.png'],
       manifest: {
+        id: 'stepup-unity-sports',
         name: 'Step Up Unity Sports',
         short_name: 'Step Up Unity Sports',
         description:
           'Live cricket scores, scorecards, standings, leaderboards and player statistics for Step Up Unity Sports.',
         theme_color: '#071011',
-        background_color: '#071011',
+        background_color: '#ffffff',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '.',
         scope: '.',
         icons: [
           {
-            src: 'icons/icon-192.png',
+            src: 'icons/stepup-icon-192.png',
             sizes: '192x192',
             type: 'image/png',
+            purpose: 'any',
           },
           {
-            src: 'icons/icon-512.png',
+            src: 'icons/stepup-icon-512.png',
             sizes: '512x512',
             type: 'image/png',
+            purpose: 'any',
           },
           {
-            src: 'icons/icon-maskable-512.png',
+            src: 'icons/stepup-icon-maskable-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',

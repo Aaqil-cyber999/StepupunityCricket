@@ -110,9 +110,11 @@ export function SiteHeader() {
               aria-label="Step Up Unity Sports home"
             >
               <BrandLogoMark size="md" className="brand-nav-icon" />
-              <div className="hidden flex-col sm:flex">
-                <span className="text-sm font-semibold leading-none">Step Up Unity</span>
-                <span className="mt-1 text-xs font-semibold leading-none text-primary">
+              <div className="flex flex-col">
+                <span className="whitespace-nowrap text-base font-bold leading-tight sm:text-lg">
+                  Step Up Unity
+                </span>
+                <span className="-mt-0.5 text-xs font-semibold leading-tight text-primary sm:text-sm">
                   Sports
                 </span>
               </div>

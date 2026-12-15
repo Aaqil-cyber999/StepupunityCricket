@@ -41,11 +41,11 @@ async function renderSquareIcon(size, paddingRatio, outFile) {
 }
 
 const targets = [
-  { name: "icon-192.png", size: 192, padding: 0.07 },
-  { name: "icon-512.png", size: 512, padding: 0.07 },
-  { name: "icon-maskable-512.png", size: 512, padding: 0.15 },
-  { name: "apple-touch-icon.png", size: 180, padding: 0.07 },
-  { name: "favicon-64.png", size: 64, padding: 0.04 },
+  { name: "stepup-icon-192.png", size: 192, padding: 0.07 },
+  { name: "stepup-icon-512.png", size: 512, padding: 0.07 },
+  { name: "stepup-icon-maskable-512.png", size: 512, padding: 0.15 },
+  { name: "stepup-apple-touch-icon.png", size: 180, padding: 0.07 },
+  { name: "stepup-favicon-64.png", size: 64, padding: 0.04 },
 ];
 
 for (const target of targets) {

@@ -334,8 +334,8 @@ export function HomePage() {
               <Activity className="mr-1 h-3 w-3" />
               Live Cricket Tournament Platform
             </Badge>
-            <h1 className="mb-6 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
-              <span className="inline-flex flex-wrap items-baseline justify-center px-4 py-2 font-extrabold">
+            <h1 className="mb-6 flex flex-col items-center font-bold tracking-tight">
+              <span className="inline-flex flex-wrap items-baseline justify-center px-1 pt-1 pb-0 text-[clamp(2.55rem,11.2vw,3.15rem)] leading-[1.06] font-extrabold sm:px-4 sm:py-1 sm:text-5xl md:text-6xl lg:text-7xl">
                 {"Step Up".split("").map((char, index) => (
                   <span
                     key={`su-${index}`}
@@ -358,8 +358,7 @@ export function HomePage() {
                   </span>
                 ))}
               </span>
-              <br />
-              <span className="mt-1 inline-flex items-baseline justify-center text-3xl font-extrabold sm:text-4xl md:text-5xl lg:text-6xl">
+              <span className="-mt-1 inline-flex items-baseline justify-center text-[clamp(2.1rem,9.2vw,2.6rem)] leading-tight font-extrabold sm:-mt-0.5 sm:text-4xl md:text-5xl lg:text-6xl">
                 {"Sports".split("").map((char, index) => (
                   <span
                     key={`sp-${index}`}
