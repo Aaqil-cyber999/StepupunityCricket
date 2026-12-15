@@ -413,22 +413,23 @@ async function persistScorecard(
         });
 
         const existingSelection = resolver.teamForPlayer.get(batter.id);
-        await tx
-          .insert(schema.matchPlayers)
-          .values({
-            id: crypto.randomUUID(),
-            matchId,
-            teamId: battingTeamId,
-            playerId: batter.id,
-            battingOrder: position + 1,
-          })
-          .onConflictDoUpdate({
+        const matchPlayerInsert = tx.insert(schema.matchPlayers).values({
+          id: crypto.randomUUID(),
+          matchId,
+          teamId: battingTeamId,
+          playerId: batter.id,
+          battingOrder: position + 1,
+        });
+        if (existingSelection === battingTeamId) {
+          await matchPlayerInsert.onConflictDoUpdate({
             target: [schema.matchPlayers.matchId, schema.matchPlayers.playerId],
-            set:
-              existingSelection === battingTeamId
-                ? { battingOrder: position + 1 }
-                : {},
+            set: { battingOrder: position + 1 },
           });
+        } else {
+          await matchPlayerInsert.onConflictDoNothing({
+            target: [schema.matchPlayers.matchId, schema.matchPlayers.playerId],
+          });
+        }
         resolver.teamForPlayer.set(batter.id, battingTeamId);
       }
 
