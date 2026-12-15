@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react"
 import { Link } from "react-router-dom"
-import { Loader2, Plus, Trophy, Users } from "lucide-react"
+import { CheckCircle2, Loader2, Plus, Trophy, Users } from "lucide-react"
 import { tournamentStatusTransitions } from "@stepup/shared"
 import type { TournamentStatus } from "@stepup/shared"
 import { Badge } from "@/components/ui/badge"
@@ -143,6 +143,20 @@ function StatusControl({
           >
             {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
             Close Registration
+          </Button>
+        ) : null}
+        {options.includes("COMPLETED") ? (
+          <Button
+            size="sm"
+            onClick={() => submit("COMPLETED")}
+            disabled={busy}
+          >
+            {busy ? (
+              <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+            )}
+            Finish Tournament
           </Button>
         ) : null}
         <AdminSelect
