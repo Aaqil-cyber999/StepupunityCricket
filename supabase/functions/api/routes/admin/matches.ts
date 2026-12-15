@@ -173,10 +173,10 @@ matchesRouter.get("/", async (c) => {
     );
   }
   if (from) {
-    conditions.push(gte(schema.matches.scheduledAt, from.toISOString()));
+    conditions.push(gte(schema.matches.scheduledAt, from));
   }
   if (to) {
-    conditions.push(lte(schema.matches.scheduledAt, to.toISOString()));
+    conditions.push(lte(schema.matches.scheduledAt, to));
   }
 
   const all = await db.query.matches.findMany({
@@ -289,8 +289,8 @@ matchesRouter.post("/", async (c) => {
     teamBId: data.teamBId,
     scheduledAt:
       data.scheduledAt instanceof Date
-        ? data.scheduledAt.toISOString()
-        : String(data.scheduledAt),
+        ? data.scheduledAt
+        : new Date(String(data.scheduledAt)),
     venue: data.venue || null,
     oversPerInnings: tournament.oversPerInnings,
     playersPerSide: tournament.playersPerSide,
@@ -364,7 +364,10 @@ matchesRouter.patch("/:id", async (c) => {
   if (changes.stage !== undefined) updateSet.stage = changes.stage;
   if (changes.round !== undefined) updateSet.round = changes.round ?? null;
   if (changes.scheduledAt !== undefined) {
-    updateSet.scheduledAt = changes.scheduledAt.toISOString();
+    updateSet.scheduledAt =
+      changes.scheduledAt instanceof Date
+        ? changes.scheduledAt
+        : new Date(String(changes.scheduledAt));
   }
   if (changes.venue !== undefined) updateSet.venue = changes.venue || null;
   if (clearsLiveDraft) updateSet.status = "SCHEDULED";
