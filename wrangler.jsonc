@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "stepupunity",
+  "name": "sports",
   "account_id": "ded7aa02a0a634696ec466c38772cec9",
   "main": "./cloudflare/worker.mjs",
   "compatibility_date": "2026-12-15",

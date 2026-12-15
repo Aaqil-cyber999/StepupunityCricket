@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Check,
   ClipboardList,
+  Loader2,
   Pause,
   Plus,
   Save,
@@ -266,6 +267,8 @@ export function AdminScoringWizard() {
   const [savingLive, setSavingLive] = useState(false)
   const [liveSavedAt, setLiveSavedAt] = useState<string | null>(null)
   const [liveSaveError, setLiveSaveError] = useState<string | null>(null)
+  const [finalizing, setFinalizing] = useState(false)
+  const [finalizeError, setFinalizeError] = useState<string | null>(null)
   const liveFlagRef = useRef(false)
   const finalizingRef = useRef(false)
   const livePayloadRef = useRef<string | null>(null)
@@ -646,13 +649,19 @@ export function AdminScoringWizard() {
 
   const goBack = () => {
     setShowIssues(false)
+    setFinalizeError(null)
     if (step > 0) setStep((step - 1) as Step)
   }
 
   const finalize = async () => {
+    if (finalizingRef.current) return
+    setFinalizeError(null)
     const issues = issuesForStep(3)
     if (issues.length > 0) {
       setShowIssues(true)
+      setFinalizeError(
+        `Fix ${issues.length} scorecard issue${issues.length === 1 ? "" : "s"} before finalizing: ${issues[0].message}`,
+      )
       window.scrollTo({ top: 0, behavior: "smooth" })
       return
     }
@@ -660,6 +669,7 @@ export function AdminScoringWizard() {
     // Stop the live autosave and let any in-flight write land before the
     // authoritative final submission so a late autosave cannot overwrite it.
     finalizingRef.current = true
+    setFinalizing(true)
     if (liveTimerRef.current) {
       clearTimeout(liveTimerRef.current)
       liveTimerRef.current = null
@@ -707,8 +717,14 @@ export function AdminScoringWizard() {
       }
     } catch (error) {
       finalizingRef.current = false
+      setFinalizing(false)
       console.warn("Failed to mark match as completed.", error)
-      window.alert("The match could not be finalized in the database. Please try again.")
+      setFinalizeError(
+        errorMessage(
+          error,
+          "The match could not be finalized in the database. Please try again.",
+        ),
+      )
       return
     }
 
@@ -717,6 +733,8 @@ export function AdminScoringWizard() {
     setCompleted(match)
     setStep(3)
     setShowIssues(false)
+    setFinalizeError(null)
+    setFinalizing(false)
     finalizingRef.current = false
 
     window.scrollTo({ top: 0, behavior: "smooth" })
@@ -1196,11 +1214,21 @@ export function AdminScoringWizard() {
 
       {!completed ? (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+          {finalizeError ? (
+            <div
+              role="alert"
+              className="mx-auto flex max-w-3xl items-center gap-2 border-b border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive sm:px-6"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{finalizeError}</span>
+            </div>
+          ) : null}
           <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 py-3 sm:px-6">
             {step > 0 ? (
               <Button
                 type="button"
                 variant="outline"
+                disabled={finalizing}
                 onClick={goBack}
                 className="h-12 flex-1"
               >
@@ -1208,12 +1236,24 @@ export function AdminScoringWizard() {
                 Back
               </Button>
             ) : null}
-            <Button type="button" onClick={step === 3 ? finalize : goNext} className="h-12 flex-[2]">
+            <Button
+              type="button"
+              disabled={finalizing}
+              onClick={step === 3 ? finalize : goNext}
+              className="h-12 flex-[2]"
+            >
               {step === 3 ? (
-                <>
-                  <Save className="mr-2 h-4 w-4" />
-                  Finalize match
-                </>
+                finalizing ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Finalizing…
+                  </>
+                ) : (
+                  <>
+                    <Save className="mr-2 h-4 w-4" />
+                    Finalize match
+                  </>
+                )
               ) : (
                 <>
                   {step === 2 ? "Review scorecard" : "Continue"}

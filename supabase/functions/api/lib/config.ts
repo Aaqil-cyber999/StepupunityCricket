@@ -36,7 +36,7 @@ export const config = {
   corsOrigins: Array.from(
     new Set([
       ...list(env("CORS_ORIGINS"), []),
-      "https://stepupunity.aaqils766.workers.dev",
+      "https://sports.stepupunity.workers.dev",
       "https://aaqil-cyber999.github.io",
       "http://localhost:5173",
       "http://localhost:5174",
