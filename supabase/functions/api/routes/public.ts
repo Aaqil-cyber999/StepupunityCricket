@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, schema } from "../lib/db/client.ts";
+import { loadMatchNumberMap } from "../lib/matchNumber.ts";
 import {
   computeTournamentTeamStandings,
   formatNrr,
@@ -757,7 +758,10 @@ publicRouter.get("/matches", async (c) => {
     return bDate - aDate;
   });
 
-  const settings = await loadSystemSettings();
+  const [settings, matchNumbers] = await Promise.all([
+    loadSystemSettings(),
+    loadMatchNumberMap(ordered.map((m) => m.tournament.id)),
+  ]);
 
   return c.json({
     items: ordered.map((match) => {
@@ -784,6 +788,7 @@ publicRouter.get("/matches", async (c) => {
 
       return {
         id: match.id,
+        matchNumber: matchNumbers.get(match.id) ?? "M-001",
         tournament: match.tournament.name,
         tournamentSlug: match.tournament.slug,
         teamA: {
@@ -971,13 +976,17 @@ publicRouter.get("/matches/:id", async (c) => {
     teamB,
   });
 
-  const settings = await loadSystemSettings();
+  const [settings, matchNumbers] = await Promise.all([
+    loadSystemSettings(),
+    loadMatchNumberMap([match.tournament.id]),
+  ]);
   const hideDraftScores =
     !settings.showLiveScoresPublicly &&
     (match.status === "LIVE" || match.status === "SCHEDULED");
 
   return c.json({
     id: match.id,
+    matchNumber: matchNumbers.get(match.id) ?? "M-001",
     tournament: match.tournament.name,
     tournamentSlug: match.tournament.slug,
     teamA: {

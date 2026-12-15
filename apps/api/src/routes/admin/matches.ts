@@ -11,6 +11,7 @@ import {
   resultTypeSchema,
 } from "@stepup/shared";
 import { prisma } from "../../lib/prisma.js";
+import { loadMatchNumberMap } from "../../lib/matchNumber.js";
 import {
   applyLiveScorecard,
   applyScorecard,
@@ -117,7 +118,11 @@ matchesRouter.get("/:id", async (req, res, next) => {
       include: matchInclude,
     });
     if (!match) return fail(res, 404, "NOT_FOUND", "Match not found.");
-    return res.json(match);
+    const matchNumbers = await loadMatchNumberMap([match.tournamentId]);
+    return res.json({
+      ...match,
+      matchNumber: matchNumbers.get(match.id) ?? "M-001",
+    });
   } catch (error) {
     next(error);
   }
@@ -153,8 +158,20 @@ matchesRouter.get("/", async (req, res, next) => {
       prisma.match.count({ where }),
     ]);
 
+    const matchNumbers = await loadMatchNumberMap(
+      items.map((m) => m.tournamentId),
+    );
+
     res.set("Cache-Control", "no-store");
-    return res.json({ items, page, pageSize, total });
+    return res.json({
+      items: items.map((m) => ({
+        ...m,
+        matchNumber: matchNumbers.get(m.id) ?? "M-001",
+      })),
+      page,
+      pageSize,
+      total,
+    });
   } catch (error) {
     next(error);
   }

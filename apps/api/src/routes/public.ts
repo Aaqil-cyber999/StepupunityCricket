@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
+import { loadMatchNumberMap } from "../lib/matchNumber.js";
 import { computeTournamentTeamStandings, formatNrr, loadSystemSettings, parseOversToBalls } from "../lib/standings.js";
 
 export const publicRouter = Router();
@@ -735,7 +736,10 @@ publicRouter.get("/matches", async (_req, res, next) => {
       return bDate - aDate;
     });
 
-    const settings = await loadSystemSettings();
+    const [settings, matchNumbers] = await Promise.all([
+      loadSystemSettings(),
+      loadMatchNumberMap(ordered.map((m) => m.tournament.id)),
+    ]);
 
     return res.json({
       items: ordered.map((match) => {
@@ -756,6 +760,7 @@ publicRouter.get("/matches", async (_req, res, next) => {
 
         return {
           id: match.id,
+          matchNumber: matchNumbers.get(match.id) ?? "M-001",
           tournament: match.tournament.name,
           tournamentSlug: match.tournament.slug,
           teamA: {
@@ -926,7 +931,10 @@ publicRouter.get("/matches/:id", async (req, res, next) => {
       teamB: match.teamB,
     });
 
-    const settings = await loadSystemSettings();
+    const [settings, matchNumbers] = await Promise.all([
+      loadSystemSettings(),
+      loadMatchNumberMap([match.tournament.id]),
+    ]);
     // Persisted live facts must not bypass the admin's privacy setting: hide
     // scores for any fixture that has not finished yet.
     const hideDraftScores =
@@ -935,6 +943,7 @@ publicRouter.get("/matches/:id", async (req, res, next) => {
 
     return res.json({
       id: match.id,
+      matchNumber: matchNumbers.get(match.id) ?? "M-001",
       tournament: match.tournament.name,
       tournamentSlug: match.tournament.slug,
       teamA: {

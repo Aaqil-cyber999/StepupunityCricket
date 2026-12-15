@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { computeStandings } from "@stepup/shared";
 import { prisma } from "../lib/prisma.js";
+import { loadMatchNumberMap } from "../lib/matchNumber.js";
 import { loadSystemSettings, toStandingsMatchFact } from "../lib/standings.js";
 
 const playerRegistrationEntrySchema = z.object({
@@ -278,9 +279,15 @@ publicTournamentsRouter.get("/:slug", async (req, res, next) => {
       .sort((a, b) => b.wickets - a.wickets)
       .slice(0, 5);
 
+    const matchNumbers = await loadMatchNumberMap([tournament.id]);
+
     res.set("Cache-Control", "no-store");
     return res.json({
       ...tournament,
+      matches: tournament.matches.map((m) => ({
+        ...m,
+        matchNumber: matchNumbers.get(m.id) ?? "M-001",
+      })),
       groups: groupsWithStandings,
       standings: leagueRows,
       stats: { topRunScorers, topWicketTakers },

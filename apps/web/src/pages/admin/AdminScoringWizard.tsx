@@ -260,6 +260,7 @@ export function AdminScoringWizard() {
   const [matchError, setMatchError] = useState<string | null>(null)
   const [matchTeams, setMatchTeams] = useState<{ teamAId: string; teamBId: string } | null>(null)
   const [matchStatus, setMatchStatus] = useState<string | null>(null)
+  const [matchNumber, setMatchNumber] = useState<string | null>(null)
   // The squad names come from the API. Until they arrive, createDraft() only
   // has the fixture skeleton, so autosaving it would persist an empty draft
   // and stop the real roster draft from replacing it.
@@ -280,6 +281,7 @@ export function AdminScoringWizard() {
     setLoadingMatch(Boolean(id))
     setMatchError(null)
     setMatchStatus(null)
+    setMatchNumber(null)
     setRostersReady(false)
     // Drop the previous fixture's squad until this match's roster arrives so
     // the reset draft cannot pick up players from the wrong teams.
@@ -305,6 +307,7 @@ export function AdminScoringWizard() {
       try {
         const response = await apiFetch<{
           id: string
+          matchNumber?: string
           status: string
           tournament: { name: string }
           teamA: { id: string; name: string }
@@ -321,6 +324,7 @@ export function AdminScoringWizard() {
         if (!active || !response) return
 
         setMatchStatus(response.status)
+        setMatchNumber(response.matchNumber ?? null)
 
         const nextFixture: Fixture = {
           id: response.id,
@@ -952,8 +956,15 @@ export function AdminScoringWizard() {
                 <Card>
                   <CardContent className="space-y-4 p-4 sm:p-6">
                     <div className="rounded-xl border border-border bg-accent/20 p-3">
-                      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                        Fixture
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          Fixture
+                        </span>
+                        {matchNumber ? (
+                          <span className="rounded border border-border px-1.5 py-0.5 font-mono text-[11px] font-semibold">
+                            {matchNumber}
+                          </span>
+                        ) : null}
                       </div>
                       <div className="mt-1 text-base font-semibold">
                         {fixture.teamA} vs {fixture.teamB}

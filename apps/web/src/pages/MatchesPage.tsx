@@ -11,6 +11,7 @@ import { usePolledResource } from "@/lib/usePolledResource"
 
 type MatchItem = {
   id: string
+  matchNumber?: string
   tournament: string
   tournamentSlug: string
   teamA: { name: string; short: string }
@@ -91,7 +92,16 @@ export function MatchesPage() {
               <Card key={match.id} className="overflow-hidden">
                 <CardHeader className="pb-4">
                   <div className="flex items-center justify-between gap-3">
-                    <CardTitle className="text-base font-medium text-muted-foreground">{match.tournament}</CardTitle>
+                    <div className="flex min-w-0 items-center gap-2">
+                      {match.matchNumber ? (
+                        <Badge variant="outline" className="shrink-0 font-mono text-xs">
+                          {match.matchNumber}
+                        </Badge>
+                      ) : null}
+                      <CardTitle className="truncate text-base font-medium text-muted-foreground">
+                        {match.tournament}
+                      </CardTitle>
+                    </div>
                     {isLive && <Badge variant="success" className="animate-pulse">● LIVE</Badge>}
                     {isScheduled && <Badge variant="warning">Scheduled</Badge>}
                     {isCompleted && <Badge variant="secondary">Completed</Badge>}

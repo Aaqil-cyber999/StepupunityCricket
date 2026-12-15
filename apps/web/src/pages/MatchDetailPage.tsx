@@ -14,6 +14,7 @@ import { usePolledResource } from "@/lib/usePolledResource"
 
 type MatchApi = {
   id: string
+  matchNumber?: string
   tournament: string
   tournamentSlug: string
   teamA: { name: string; short: string }
@@ -201,7 +202,9 @@ export function MatchDetailPage() {
         <CardContent className="p-6 sm:p-8">
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <Badge variant={match.status === 'COMPLETED' ? 'secondary' : 'success'}>{match.status}</Badge>
-            <Badge variant="outline">Match #{id}</Badge>
+            <Badge variant="outline" className="font-mono">
+              {match.matchNumber ?? `Match #${id}`}
+            </Badge>
             <Badge variant="outline">{match.tournament}</Badge>
           </div>
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">

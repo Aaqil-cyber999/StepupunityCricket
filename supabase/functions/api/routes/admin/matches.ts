@@ -11,6 +11,7 @@ import {
   resultTypeSchema,
 } from "@stepup/shared";
 import { db, schema } from "../../lib/db/client.ts";
+import { loadMatchNumberMap } from "../../lib/matchNumber.ts";
 import type { AppVariables } from "../../lib/requireAdmin.ts";
 import {
   applyLiveScorecard,
@@ -140,7 +141,11 @@ matchesRouter.get("/:id/squads", async (c) => {
 matchesRouter.get("/:id", async (c) => {
   const match = await loadMatchById(c.req.param("id"));
   if (!match) return fail(c, 404, "NOT_FOUND", "Match not found.");
-  return c.json(match);
+  const matchNumbers = await loadMatchNumberMap([match.tournament.id]);
+  return c.json({
+    ...match,
+    matchNumber: matchNumbers.get(match.id) ?? "M-001",
+  });
 });
 
 matchesRouter.get("/", async (c) => {
@@ -191,9 +196,14 @@ matchesRouter.get("/", async (c) => {
   });
 
   const total = all.length;
-  const items = all
-    .slice((page - 1) * pageSize, page * pageSize)
-    .map(mapMatchRow);
+  const pageRows = all.slice((page - 1) * pageSize, page * pageSize);
+  const matchNumbers = await loadMatchNumberMap(
+    pageRows.map((m) => m.tournament.id),
+  );
+  const items = pageRows.map((row) => ({
+    ...mapMatchRow(row),
+    matchNumber: matchNumbers.get(row.id) ?? "M-001",
+  }));
 
   c.header("Cache-Control", "no-store");
   return c.json({ items, page, pageSize, total });

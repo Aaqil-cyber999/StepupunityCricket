@@ -51,6 +51,7 @@ type TournamentApi = {
   }
   matches?: Array<{
     id: string
+    matchNumber?: string
     teamA: { name: string; shortName?: string | null }
     teamB: { name: string; shortName?: string | null }
     scheduledAt?: string | null
@@ -295,6 +296,11 @@ export function TournamentDetailPage() {
                 <Card key={m.id}>
                   <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex flex-1 items-center gap-4">
+                      {m.matchNumber ? (
+                        <Badge variant="outline" className="shrink-0 font-mono text-xs">
+                          {m.matchNumber}
+                        </Badge>
+                      ) : null}
                       <div className="flex flex-col gap-1">
                         <span className="font-semibold">
                           <TeamLink name={m.teamA.name} className="font-semibold" />

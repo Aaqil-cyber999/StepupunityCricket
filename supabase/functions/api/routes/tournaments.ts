@@ -3,6 +3,7 @@ import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { computeStandings } from "@stepup/shared";
 import { db, schema } from "../lib/db/client.ts";
+import { loadMatchNumberMap } from "../lib/matchNumber.ts";
 import { loadSystemSettings, toStandingsMatchFact } from "../lib/standings.ts";
 
 const playerRegistrationEntrySchema = z.object({
@@ -133,8 +134,10 @@ publicTournamentsRouter.get("/:slug", async (c) => {
     return c.json({ error: "NOT_FOUND", message: "Tournament not found." }, 404);
   }
 
+  const matchNumbers = await loadMatchNumberMap([tournament.id]);
   const mappedMatches = tournament.matches.map((m) => ({
     ...m,
+    matchNumber: matchNumbers.get(m.id) ?? "M-001",
     teamA: m.team_teamAId,
     teamB: m.team_teamBId,
     winner: m.team_winnerTeamId,

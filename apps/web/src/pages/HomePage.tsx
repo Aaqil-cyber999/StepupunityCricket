@@ -38,6 +38,7 @@ type ChaseInfo = {
 
 type MatchItem = {
   id: string
+  matchNumber?: string
   tournament: string
   tournamentSlug: string
   teamA: { name: string; short: string; score?: string; overs?: string }
@@ -54,6 +55,7 @@ type MatchItem = {
 
 type LiveMatchCard = {
   id: string
+  matchNumber?: string
   tournament: string
   tournamentSlug: string
   teamA: { name: string; short: string; score: string; overs: string }
@@ -152,6 +154,7 @@ export function HomePage() {
 
     return {
       id: currentLive.id,
+      matchNumber: currentLive.matchNumber,
       tournament: currentLive.tournament,
       tournamentSlug: currentLive.tournamentSlug,
       teamA: {
@@ -499,10 +502,17 @@ export function HomePage() {
                 <Card className="overflow-hidden border-primary/30 bg-card/80 shadow-2xl shadow-primary/10 backdrop-blur">
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between gap-3">
-                      <Badge variant="success" className="gap-1.5">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
-                        LIVE NOW
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="success" className="gap-1.5">
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+                          LIVE NOW
+                        </Badge>
+                        {liveMatch.matchNumber ? (
+                          <Badge variant="outline" className="font-mono text-xs">
+                            {liveMatch.matchNumber}
+                          </Badge>
+                        ) : null}
+                      </div>
                       <span className="truncate text-xs text-muted-foreground">
                         {liveMatch.tournament}
                       </span>
@@ -614,9 +624,16 @@ export function HomePage() {
               <div className="mx-auto mt-10 max-w-3xl text-left">
                 <Card className="overflow-hidden border-border/80 bg-card/95 backdrop-blur-sm">
                   <CardContent className="p-6">
-                    <div className="flex items-center justify-between">
-                      <Badge variant="secondary">Last Match</Badge>
-                      <span className="text-xs text-muted-foreground">{lastMatch.tournament}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="secondary">Last Match</Badge>
+                        {lastMatch.matchNumber ? (
+                          <Badge variant="outline" className="font-mono text-xs">
+                            {lastMatch.matchNumber}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <span className="truncate text-xs text-muted-foreground">{lastMatch.tournament}</span>
                     </div>
                     <div className="mt-5 flex items-center justify-between gap-4 sm:gap-6">
                       <div className="flex min-w-0 flex-1 items-center gap-3">

@@ -84,6 +84,7 @@ interface TeamOption {
 
 interface MatchRow {
   id: string
+  matchNumber?: string
   status: MatchStatus
   stage: MatchStage
   round: number | null
@@ -1809,8 +1810,13 @@ export function AdminMatchesPage() {
                         <TableRow key={match.id}>
                           <TableCell>
                             <div className="flex items-center gap-2 font-medium">
+                              {match.matchNumber ? (
+                                <Badge variant="outline" className="shrink-0 font-mono text-[11px]">
+                                  {match.matchNumber}
+                                </Badge>
+                              ) : null}
                               <span
-                                className="h-2.5 w-2.5 rounded-full"
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
                                 style={{ backgroundColor: match.teamA.colorHex }}
                               />
                               <span className="truncate">
