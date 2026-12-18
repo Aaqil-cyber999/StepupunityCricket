@@ -29,6 +29,8 @@ const createAdminMatchSchema = createMatchInputSchema.extend({
 });
 
 const updateMatchSchema = z.object({
+  teamAId: z.string().min(1).optional(),
+  teamBId: z.string().min(1).optional(),
   stage: matchStageSchema.optional(),
   round: z.number().int().min(1).max(100).nullable().optional(),
   scheduledAt: z.coerce.date().optional(),
@@ -375,6 +377,40 @@ matchesRouter.patch("/:id", async (c) => {
   const updateSet: Record<string, unknown> = {
     updatedAt: new Date(),
   };
+  if (changes.teamAId !== undefined || changes.teamBId !== undefined) {
+    if (existing.status !== "SCHEDULED") {
+      return fail(
+        c,
+        409,
+        "MATCH_STARTED",
+        "Teams can only be changed before the match starts.",
+      );
+    }
+    const nextTeamAId = changes.teamAId ?? existing.teamAId;
+    const nextTeamBId = changes.teamBId ?? existing.teamBId;
+    if (nextTeamAId === nextTeamBId) {
+      return fail(c, 400, "SAME_TEAM", "Team A and Team B must be different.");
+    }
+    const validTeams = await db
+      .select({ id: schema.teams.id })
+      .from(schema.teams)
+      .where(
+        and(
+          eq(schema.teams.tournamentId, existing.tournamentId),
+          inArray(schema.teams.id, [nextTeamAId, nextTeamBId]),
+        ),
+      );
+    if (validTeams.length !== 2) {
+      return fail(
+        c,
+        400,
+        "INVALID_TEAMS",
+        "Both teams must belong to this tournament.",
+      );
+    }
+    updateSet.teamAId = nextTeamAId;
+    updateSet.teamBId = nextTeamBId;
+  }
   if (changes.stage !== undefined) updateSet.stage = changes.stage;
   if (changes.round !== undefined) updateSet.round = changes.round ?? null;
   if (changes.scheduledAt !== undefined) {

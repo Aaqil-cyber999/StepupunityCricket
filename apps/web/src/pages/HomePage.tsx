@@ -465,6 +465,14 @@ export function HomePage() {
                     </Button>
                   )
                 })()
+              ) : liveTournament ? (
+                <Button size="lg" asChild className="group">
+                  <Link to={`/tournaments/${liveTournament.slug}`}>
+                    <span className="mr-2 h-2 w-2 animate-pulse rounded-full bg-current" />
+                    Live Tournament
+                    <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </Link>
+                </Button>
               ) : (
                 <Button size="lg" asChild className="group">
                   <Link to="/tournaments">

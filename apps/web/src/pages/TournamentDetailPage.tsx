@@ -184,9 +184,8 @@ export function TournamentDetailPage() {
     () => apiFetch<CustomFixtureState>(`/tournaments/${slug}/custom-fixture`),
     { intervalMs: 30_000, enabled: Boolean(slug) },
   )
-  const [fixtureModeOverride, setFixtureModeOverride] = useState<"KNOCKOUT" | "CUSTOM" | null>(null)
   const effectiveFixtureMode =
-    fixtureModeOverride ?? customFixture.data?.fixtureMode ?? "KNOCKOUT"
+    customFixture.data?.fixtureMode === "CUSTOM" ? "CUSTOM" : "KNOCKOUT"
 
   if (!slug) {
     return null
@@ -289,62 +288,127 @@ export function TournamentDetailPage() {
         </TabsList>
 
         <TabsContent value="standings">
-          <div className="grid gap-6 xl:grid-cols-2">
-            {(tournament.groups ?? []).length === 0 ? (
-              <Card className="min-w-0 xl:col-span-2">
-                <CardHeader>
-                  <CardTitle>League table</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0 sm:p-6">
-                  <StandingsTable
-                    rows={tournament.standings ?? []}
-                    keyPrefix="league"
-                    onSelectTeam={openTeamHistory}
-                  />
-                </CardContent>
-              </Card>
-            ) : (
-              (tournament.groups ?? []).map((group) => (
-                <Card key={group.id} className="min-w-0">
+          {effectiveFixtureMode === "CUSTOM" && customFixture.data ? (
+            <div className="space-y-6">
+              {customFixture.data.round2.groups.length > 0 ? (
+                <div className="space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-primary">
+                    Round 2 Standings
+                  </h3>
+                  <div className="grid gap-6 xl:grid-cols-2">
+                    {customFixture.data.round2.groups.map((group) => (
+                      <Card key={`r2-${group.groupCode}`} className="min-w-0">
+                        <CardHeader>
+                          <CardTitle>Round 2 · Group {group.groupCode}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0 sm:p-6">
+                          <StandingsTable
+                            rows={group.standings.map((r) => ({
+                              teamId: r.teamId,
+                              teamName: r.teamName,
+                              team: r.teamName,
+                              played: r.played,
+                              wins: r.won,
+                              won: r.won,
+                              losses: r.lost,
+                              lost: r.lost,
+                              tied: r.tied,
+                              nr: r.noResult,
+                              points: r.points,
+                              pts: r.points,
+                              nrr: Number.isFinite(Number(r.nrr)) ? Number(r.nrr) : 0,
+                            }))}
+                            keyPrefix={`r2-${group.groupCode}`}
+                            onSelectTeam={openTeamHistory}
+                          />
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {customFixture.data.round1.groups.length > 0 ? (
+                <div className="space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-primary">
+                    Round 1 Standings
+                  </h3>
+                  <div className="grid gap-6 xl:grid-cols-2">
+                    {customFixture.data.round1.groups.map((group) => (
+                      <Card key={`r1-${group.groupCode}`} className="min-w-0">
+                        <CardHeader>
+                          <CardTitle>Group {group.groupCode}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0 sm:p-6">
+                          <StandingsTable
+                            rows={group.standings.map((r) => ({
+                              teamId: r.teamId,
+                              teamName: r.teamName,
+                              team: r.teamName,
+                              played: r.played,
+                              wins: r.won,
+                              won: r.won,
+                              losses: r.lost,
+                              lost: r.lost,
+                              tied: r.tied,
+                              nr: r.noResult,
+                              points: r.points,
+                              pts: r.points,
+                              nrr: Number.isFinite(Number(r.nrr)) ? Number(r.nrr) : 0,
+                            }))}
+                            keyPrefix={`r1-${group.groupCode}`}
+                            onSelectTeam={openTeamHistory}
+                          />
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <Card>
+                  <CardContent className="p-8 text-center text-muted-foreground">
+                    Group standings will appear once Round 1 groups are created.
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-6 xl:grid-cols-2">
+              {(tournament.groups ?? []).length === 0 ? (
+                <Card className="min-w-0 xl:col-span-2">
                   <CardHeader>
-                    <CardTitle>{group.name}</CardTitle>
+                    <CardTitle>League table</CardTitle>
                   </CardHeader>
                   <CardContent className="p-0 sm:p-6">
                     <StandingsTable
-                      rows={group.standings ?? []}
-                      keyPrefix={group.id}
+                      rows={tournament.standings ?? []}
+                      keyPrefix="league"
                       onSelectTeam={openTeamHistory}
                     />
                   </CardContent>
                 </Card>
-              ))
-            )}
-          </div>
+              ) : (
+                (tournament.groups ?? []).map((group) => (
+                  <Card key={group.id} className="min-w-0">
+                    <CardHeader>
+                      <CardTitle>{group.name}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-0 sm:p-6">
+                      <StandingsTable
+                        rows={group.standings ?? []}
+                        keyPrefix={group.id}
+                        onSelectTeam={openTeamHistory}
+                      />
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="fixtures">
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card p-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={effectiveFixtureMode === "KNOCKOUT" ? "default" : "ghost"}
-                onClick={() => setFixtureModeOverride("KNOCKOUT")}
-                className="flex-1 sm:flex-initial"
-              >
-                Knockout Stage
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={effectiveFixtureMode === "CUSTOM" ? "default" : "ghost"}
-                onClick={() => setFixtureModeOverride("CUSTOM")}
-                className="flex-1 sm:flex-initial"
-              >
-                My Own Fixture
-              </Button>
-            </div>
-
             {effectiveFixtureMode === "CUSTOM" ? (
               <MyOwnFixturePanel
                 mode="public"

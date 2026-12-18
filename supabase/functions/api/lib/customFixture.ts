@@ -359,7 +359,13 @@ export async function loadCustomFixtureState(
       );
 
       const rawStandings = computeStandings(facts, slotIds, standingsCfg, names);
-      const standings: CustomStandingRow[] = rawStandings.map((row, idx) => ({
+      const anyPlayed = rawStandings.some((row) => row.played > 0);
+      const orderedStandings = anyPlayed
+        ? rawStandings
+        : [...rawStandings].sort(
+          (a, b) => slotIds.indexOf(a.teamId) - slotIds.indexOf(b.teamId),
+        );
+      const standings: CustomStandingRow[] = orderedStandings.map((row, idx) => ({
         position: idx + 1,
         teamId: row.teamId,
         teamName: row.teamName,

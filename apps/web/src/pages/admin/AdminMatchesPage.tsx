@@ -2115,25 +2115,59 @@ export function AdminMatchesPage() {
               </CardContent>
             </Card>
 
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card p-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={effectiveFixtureMode === "KNOCKOUT" ? "default" : "ghost"}
-                onClick={() => void handleSwitchFixtureMode("KNOCKOUT")}
-                className="flex-1 sm:flex-initial"
-              >
-                Knockout Stage
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={effectiveFixtureMode === "CUSTOM" ? "default" : "ghost"}
-                onClick={() => void handleSwitchFixtureMode("CUSTOM")}
-                className="flex-1 sm:flex-initial"
-              >
-                My Own Fixture
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-4 py-3">
+              <div className="min-w-0">
+                <div className="text-sm font-semibold">Fixture Mode</div>
+                <p className="text-xs text-muted-foreground">
+                  {effectiveFixtureMode === "CUSTOM"
+                    ? "My Own Fixture is ON (3-round manual groups)."
+                    : "Knockout Stage is ON (standard groups & knockout bracket)."}
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={`text-xs font-semibold ${
+                    effectiveFixtureMode === "KNOCKOUT"
+                      ? "text-primary"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  Knockout Stage
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={effectiveFixtureMode === "CUSTOM"}
+                  aria-label="Toggle between Knockout Stage and My Own Fixture"
+                  onClick={() =>
+                    void handleSwitchFixtureMode(
+                      effectiveFixtureMode === "CUSTOM" ? "KNOCKOUT" : "CUSTOM",
+                    )
+                  }
+                  className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    effectiveFixtureMode === "CUSTOM"
+                      ? "bg-primary"
+                      : "bg-secondary"
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-background shadow-sm transition-transform ${
+                      effectiveFixtureMode === "CUSTOM"
+                        ? "translate-x-5"
+                        : "translate-x-0.5"
+                    }`}
+                  />
+                </button>
+                <span
+                  className={`text-xs font-semibold ${
+                    effectiveFixtureMode === "CUSTOM"
+                      ? "text-primary"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  My Own Fixture
+                </span>
+              </div>
             </div>
 
             {effectiveFixtureMode === "CUSTOM" ? (
