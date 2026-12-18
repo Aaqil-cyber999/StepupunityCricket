@@ -691,3 +691,62 @@ export const playerStatCache = pgTable("player_stat_cache", {
 	check("stat_cache_nonnegative", sql`(matches_played >= 0) AND (wins >= 0) AND (player_of_match_count >= 0) AND (batting_innings >= 0) AND (runs >= 0) AND (balls_faced >= 0) AND (not_outs >= 0) AND (fours >= 0) AND (sixes >= 0) AND (high_score >= 0) AND (fifties >= 0) AND (hundreds >= 0) AND (bowling_innings >= 0) AND (bowling_balls >= 0) AND (maidens >= 0) AND (runs_conceded >= 0) AND (wickets >= 0) AND (best_wickets >= 0) AND (best_runs_conceded >= 0) AND (catches >= 0) AND (stumpings >= 0) AND (run_outs_direct >= 0) AND (run_outs_assisted >= 0)`),
 	check("stat_cache_wins_le_matches", sql`wins <= matches_played`),
 ]);
+
+export const teamAccounts = pgTable("team_accounts", {
+	id: text().primaryKey().notNull(),
+	teamId: text("team_id").notNull(),
+	username: varchar({ length: 80 }).notNull(),
+	passwordHash: text("password_hash").notNull(),
+	isActive: boolean("is_active").default(true).notNull(),
+	lastLoginAt: timestamp("last_login_at", { precision: 3, withTimezone: true, mode: 'date' }),
+	createdAt: timestamp("created_at", { precision: 3, withTimezone: true, mode: 'date' }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+	updatedAt: timestamp("updated_at", { precision: 3, withTimezone: true, mode: 'date' }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+	uniqueIndex("team_accounts_team_id_key").using("btree", table.teamId.asc().nullsLast().op("text_ops")),
+	uniqueIndex("team_accounts_username_lower_key").using("btree", sql`lower((username)::text)`),
+	foreignKey({
+			columns: [table.teamId],
+			foreignColumns: [teams.id],
+			name: "team_accounts_team_id_fkey"
+		}).onUpdate("cascade").onDelete("cascade"),
+]);
+
+export const customFixtureConfigs = pgTable("custom_fixture_configs", {
+	id: text().primaryKey().notNull(),
+	tournamentId: text("tournament_id").notNull(),
+	fixtureMode: varchar("fixture_mode", { length: 30 }).default('KNOCKOUT').notNull(),
+	round2Unlocked: boolean("round2_unlocked").default(false).notNull(),
+	round3Confirmed: boolean("round3_confirmed").default(false).notNull(),
+	createdAt: timestamp("created_at", { precision: 3, withTimezone: true, mode: 'date' }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+	updatedAt: timestamp("updated_at", { precision: 3, withTimezone: true, mode: 'date' }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+	uniqueIndex("custom_fixture_configs_tournament_id_key").using("btree", table.tournamentId.asc().nullsLast().op("text_ops")),
+]);
+
+export const customFixtureGroups = pgTable("custom_fixture_groups", {
+	id: text().primaryKey().notNull(),
+	tournamentId: text("tournament_id").notNull(),
+	roundNumber: integer("round_number").notNull(),
+	groupCode: varchar("group_code", { length: 4 }).notNull(),
+	slot1TeamId: text("slot1_team_id").notNull(),
+	slot2TeamId: text("slot2_team_id").notNull(),
+	slot3TeamId: text("slot3_team_id").notNull(),
+	createdAt: timestamp("created_at", { precision: 3, withTimezone: true, mode: 'date' }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+	updatedAt: timestamp("updated_at", { precision: 3, withTimezone: true, mode: 'date' }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+	uniqueIndex("custom_fixture_groups_tournament_round_group_key").using("btree", table.tournamentId.asc().nullsLast().op("text_ops"), table.roundNumber.asc().nullsLast().op("int4_ops"), table.groupCode.asc().nullsLast().op("text_ops")),
+]);
+
+export const customFixtureMatches = pgTable("custom_fixture_matches", {
+	id: text().primaryKey().notNull(),
+	tournamentId: text("tournament_id").notNull(),
+	matchId: text("match_id").notNull(),
+	roundNumber: integer("round_number").notNull(),
+	groupCode: varchar("group_code", { length: 4 }),
+	matchCode: varchar("match_code", { length: 30 }).notNull(),
+	title: varchar({ length: 80 }).notNull(),
+	createdAt: timestamp("created_at", { precision: 3, withTimezone: true, mode: 'date' }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+	uniqueIndex("custom_fixture_matches_match_id_key").using("btree", table.matchId.asc().nullsLast().op("text_ops")),
+	uniqueIndex("custom_fixture_matches_tournament_code_key").using("btree", table.tournamentId.asc().nullsLast().op("text_ops"), table.matchCode.asc().nullsLast().op("text_ops")),
+]);

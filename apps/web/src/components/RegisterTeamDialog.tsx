@@ -5,16 +5,34 @@ import {
   ChevronUp,
   Loader2,
   Phone,
+  Plus,
+  Save,
   Shield,
   User,
   Users,
-  X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+  ResponsiveModal,
+  ResponsiveModalBody,
+  ResponsiveModalFooter,
+  ResponsiveModalHeader,
+} from "@/components/ui/responsive-modal"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { PlayerPhotoUpload } from "@/components/PlayerPhotoUpload"
+import {
+  battingStyles,
+  type BattingStyle,
+  type BowlingStyle,
+} from "@stepup/shared"
+import {
+  battingStyleLabels,
+  bowlingStyleChoices,
+  bowlingStyleLabels,
+} from "@/lib/adminLabels"
 import { ApiError, apiFetch } from "@/lib/api"
+import { saveMyTeam } from "@/lib/myTeams"
 
 type PlayingRole = "BATTER" | "BOWLER" | "ALL_ROUNDER" | "WICKET_KEEPER"
 
@@ -23,6 +41,8 @@ interface SquadPlayerDraft {
   displayName: string
   contactNumber: string
   playingRole: PlayingRole
+  battingStyle: BattingStyle
+  bowlingStyle: BowlingStyle
   photoUrl: string
 }
 
@@ -32,6 +52,8 @@ function emptyPlayerDraft(): SquadPlayerDraft {
     displayName: "",
     contactNumber: "",
     playingRole: "ALL_ROUNDER",
+    battingStyle: "RIGHT_HAND",
+    bowlingStyle: "RIGHT_ARM",
     photoUrl: "",
   }
 }
@@ -64,6 +86,8 @@ export function RegisterTeamDialog({
   const [captainDisplayName, setCaptainDisplayName] = useState("")
   const [contactNumber, setContactNumber] = useState("")
   const [captainRole, setCaptainRole] = useState<PlayingRole>("ALL_ROUNDER")
+  const [captainBattingStyle, setCaptainBattingStyle] = useState<BattingStyle>("RIGHT_HAND")
+  const [captainBowlingStyle, setCaptainBowlingStyle] = useState<BowlingStyle>("RIGHT_ARM")
   const [captainPhotoUrl, setCaptainPhotoUrl] = useState("")
 
   // Remaining squad players (Players 2..N)
@@ -73,7 +97,10 @@ export function RegisterTeamDialog({
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [draftNotice, setDraftNotice] = useState<string | null>(null)
   const [submittedTeam, setSubmittedTeam] = useState<string | null>(null)
+
+  const draftKey = (tournamentId: string) => `stepup:register-team-draft:v1:${tournamentId}`
 
   useEffect(() => {
     if (tournament) {
@@ -81,10 +108,60 @@ export function RegisterTeamDialog({
         1,
         Math.min(tournament.maxSquadSize, tournament.playersPerSide || 11),
       )
-      setPlayerCount(String(initialCount))
-      setSquadPlayers(
-        Array.from({ length: Math.max(0, initialCount - 1) }, emptyPlayerDraft),
-      )
+      let restored = false
+      try {
+        const raw = window.localStorage.getItem(draftKey(tournament.id))
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            teamName?: string
+            shortName?: string
+            playerCount?: string
+            captainName?: string
+            captainDisplayName?: string
+            contactNumber?: string
+            captainRole?: PlayingRole
+            captainBattingStyle?: BattingStyle
+            captainBowlingStyle?: BowlingStyle
+            captainPhotoUrl?: string
+            squadPlayers?: SquadPlayerDraft[]
+          }
+          setTeamName(parsed.teamName ?? "")
+          setShortName(parsed.shortName ?? "")
+          setPlayerCount(parsed.playerCount ?? String(initialCount))
+          setCaptainName(parsed.captainName ?? "")
+          setCaptainDisplayName(parsed.captainDisplayName ?? "")
+          setContactNumber(parsed.contactNumber ?? "")
+          setCaptainRole(parsed.captainRole ?? "ALL_ROUNDER")
+          setCaptainBattingStyle(parsed.captainBattingStyle ?? "RIGHT_HAND")
+          setCaptainBowlingStyle(parsed.captainBowlingStyle ?? "RIGHT_ARM")
+          setCaptainPhotoUrl(parsed.captainPhotoUrl ?? "")
+          setSquadPlayers(
+            Array.isArray(parsed.squadPlayers) && parsed.squadPlayers.length > 0
+              ? parsed.squadPlayers
+              : Array.from({ length: Math.max(0, initialCount - 1) }, emptyPlayerDraft),
+          )
+          setDraftNotice("Saved draft restored from this device.")
+          restored = true
+        }
+      } catch {
+        // Ignore storage / parse errors.
+      }
+      if (!restored) {
+        setTeamName("")
+        setShortName("")
+        setCaptainName("")
+        setCaptainDisplayName("")
+        setContactNumber("")
+        setCaptainRole("ALL_ROUNDER")
+        setCaptainBattingStyle("RIGHT_HAND")
+        setCaptainBowlingStyle("RIGHT_ARM")
+        setCaptainPhotoUrl("")
+        setPlayerCount(String(initialCount))
+        setSquadPlayers(
+          Array.from({ length: Math.max(0, initialCount - 1) }, emptyPlayerDraft),
+        )
+        setDraftNotice(null)
+      }
       setExpandedIndex(0)
       setUploadingMap({})
       setError(null)
@@ -138,12 +215,67 @@ export function RegisterTeamDialog({
     setCaptainDisplayName("")
     setContactNumber("")
     setCaptainRole("ALL_ROUNDER")
+    setCaptainBattingStyle("RIGHT_HAND")
+    setCaptainBowlingStyle("RIGHT_ARM")
     setCaptainPhotoUrl("")
     setSquadPlayers([])
     setUploadingMap({})
     setError(null)
+    setDraftNotice(null)
     setSubmittedTeam(null)
     onClose()
+  }
+
+  const handleSaveDraft = () => {
+    setError(null)
+    try {
+      window.localStorage.setItem(
+        draftKey(tournament.id),
+        JSON.stringify({
+          teamName,
+          shortName,
+          playerCount,
+          captainName,
+          captainDisplayName,
+          contactNumber,
+          captainRole,
+          captainBattingStyle,
+          captainBowlingStyle,
+          captainPhotoUrl,
+          squadPlayers,
+        }),
+      )
+      setDraftNotice("Draft saved on this device. You can finish registering later.")
+    } catch {
+      setError("Could not save draft on this device.")
+    }
+  }
+
+  const handleClearDraft = () => {
+    try {
+      window.localStorage.removeItem(draftKey(tournament.id))
+    } catch {
+      // Ignore storage errors.
+    }
+    const initialCount = Math.max(
+      1,
+      Math.min(tournament.maxSquadSize, tournament.playersPerSide || 11),
+    )
+    setTeamName("")
+    setShortName("")
+    setPlayerCount(String(initialCount))
+    setCaptainName("")
+    setCaptainDisplayName("")
+    setContactNumber("")
+    setCaptainRole("ALL_ROUNDER")
+    setCaptainBattingStyle("RIGHT_HAND")
+    setCaptainBowlingStyle("RIGHT_ARM")
+    setCaptainPhotoUrl("")
+    setSquadPlayers(
+      Array.from({ length: Math.max(0, initialCount - 1) }, emptyPlayerDraft),
+    )
+    setDraftNotice(null)
+    setError(null)
   }
 
   const handleSubmit = async (event: FormEvent) => {
@@ -167,23 +299,25 @@ export function RegisterTeamDialog({
       return
     }
 
+    const minRequired = Math.min(6, tournament.maxSquadSize)
     const parsedCount = Number(playerCount)
     if (
       !Number.isInteger(parsedCount) ||
-      parsedCount < 1 ||
+      parsedCount < minRequired ||
       parsedCount > tournament.maxSquadSize
     ) {
       setError(
-        `Number of players must be between 1 and ${tournament.maxSquadSize}.`,
+        `Number of players must be between ${minRequired} and ${tournament.maxSquadSize}.`,
       )
       return
     }
 
     const expectedExtra = Math.max(0, parsedCount - 1)
     const activePlayers = squadPlayers.slice(0, expectedExtra)
-    const missingIndex = activePlayers.findIndex(
-      (p) => p.fullName.trim().length < 2,
-    )
+    const compulsoryCount = Math.max(0, Math.min(5, expectedExtra))
+    const missingIndex = activePlayers
+      .slice(0, compulsoryCount)
+      .findIndex((p) => p.fullName.trim().length < 2)
     if (missingIndex !== -1) {
       setExpandedIndex(missingIndex)
       setError(
@@ -192,9 +326,32 @@ export function RegisterTeamDialog({
       return
     }
 
+    const invalidOptionalIndex = activePlayers.findIndex(
+      (p, idx) => idx >= compulsoryCount && p.fullName.trim().length === 1,
+    )
+    if (invalidOptionalIndex !== -1) {
+      setExpandedIndex(invalidOptionalIndex)
+      setError(
+        `Player ${invalidOptionalIndex + 2}'s name must be at least 2 characters, or leave it blank.`,
+      )
+      return
+    }
+
+    const submittedPlayers = activePlayers.filter(
+      (p) => p.fullName.trim().length >= 2,
+    )
+
     setSubmitting(true)
     try {
-      await apiFetch(`/tournaments/${tournament.slug}/register-team`, {
+      const response = await apiFetch<{
+        ok: true
+        application: {
+          id: string
+          teamName: string
+          shortName?: string | null
+          editToken?: string
+        }
+      }>(`/tournaments/${tournament.slug}/register-team`, {
         method: "POST",
         body: {
           teamName: teamName.trim(),
@@ -203,17 +360,40 @@ export function RegisterTeamDialog({
           captainDisplayName: captainDisplayName.trim() || undefined,
           contactNumber: contactNumber.trim(),
           captainRole,
+          captainBattingStyle,
+          captainBowlingStyle,
           captainPhotoUrl: captainPhotoUrl.trim() || undefined,
-          playerCount: parsedCount,
-          players: activePlayers.map((p) => ({
+          playerCount: 1 + submittedPlayers.length,
+          players: submittedPlayers.map((p) => ({
             fullName: p.fullName.trim(),
             displayName: p.displayName.trim() || undefined,
             contactNumber: p.contactNumber.trim() || undefined,
             playingRole: p.playingRole,
+            battingStyle: p.battingStyle,
+            bowlingStyle: p.bowlingStyle,
             photoUrl: p.photoUrl.trim() || undefined,
           })),
         },
       })
+      if (response.application?.id && response.application?.editToken) {
+        saveMyTeam({
+          applicationId: response.application.id,
+          editToken: response.application.editToken,
+          teamName: response.application.teamName,
+          shortName: response.application.shortName,
+          tournamentId: tournament.id,
+          tournamentSlug: tournament.slug,
+          tournamentName: tournament.name,
+          status: "PENDING",
+          savedAt: new Date().toISOString(),
+        })
+      }
+      try {
+        window.localStorage.removeItem(draftKey(tournament.id))
+      } catch {
+        // Ignore storage errors.
+      }
+      setDraftNotice(null)
       setSubmittedTeam(teamName.trim())
       onRegistered?.()
     } catch (caught) {
@@ -228,64 +408,74 @@ export function RegisterTeamDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div
-        className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl transition-all sm:p-8"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="register-team-title"
-      >
-        <button
-          type="button"
-          onClick={resetAndClose}
-          className="absolute right-4 top-4 rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-          aria-label="Close dialog"
-        >
-          <X className="h-5 w-5" />
-        </button>
-
-        {submittedTeam ? (
-          <div className="py-4 text-center space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/15 text-primary ring-8 ring-primary/5">
-              <CheckCircle2 className="h-8 w-8" />
-            </div>
-            <div>
-              <div className="mb-2 flex items-center justify-center">
-                <Badge variant="warning" className="px-2.5 py-0.5 text-xs font-semibold">
-                  Pending Approval
-                </Badge>
+    <ResponsiveModal
+      open={true}
+      onClose={resetAndClose}
+      labelledBy="register-team-title"
+      maxWidthClassName="sm:max-w-2xl"
+    >
+      {submittedTeam ? (
+        <>
+          <ResponsiveModalHeader onClose={resetAndClose}>
+            <Badge variant="warning" className="px-2.5 py-0.5 text-xs font-semibold">
+              Pending Approval
+            </Badge>
+          </ResponsiveModalHeader>
+          <ResponsiveModalBody>
+            <div className="py-2 text-center space-y-4">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/15 text-primary ring-8 ring-primary/5">
+                <CheckCircle2 className="h-8 w-8" />
               </div>
-              <h2 id="register-team-title" className="text-2xl font-bold text-foreground">
-                Application Submitted!
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground max-w-sm mx-auto">
-                <strong>{submittedTeam}</strong> has been submitted for{" "}
-                <strong>{tournament.name}</strong> and is awaiting admin acceptance.
-              </p>
+              <div>
+                <h2 id="register-team-title" className="text-2xl font-bold text-foreground">
+                  Application Submitted!
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground max-w-sm mx-auto">
+                  <strong>{submittedTeam}</strong> has been submitted for{" "}
+                  <strong>{tournament.name}</strong> and is awaiting admin acceptance.
+                </p>
+              </div>
             </div>
-            <Button onClick={resetAndClose} className="w-full sm:w-auto">
+          </ResponsiveModalBody>
+          <ResponsiveModalFooter>
+            <Button onClick={resetAndClose} className="w-full h-11">
               Done
             </Button>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <Badge variant="success" className="mb-2">
-                Registration Open
-              </Badge>
-              <h2 id="register-team-title" className="text-xl font-bold text-foreground">
-                Register Your Team
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {tournament.name} &middot; Max squad {tournament.maxSquadSize} players
-              </p>
-            </div>
+          </ResponsiveModalFooter>
+        </>
+      ) : (
+        <>
+          <ResponsiveModalHeader onClose={resetAndClose}>
+            <Badge variant="success" className="mb-2">
+              Registration Open
+            </Badge>
+            <h2 id="register-team-title" className="text-xl font-bold text-foreground">
+              Register Your Team
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {tournament.name} &middot; Max squad {tournament.maxSquadSize} players
+            </p>
+          </ResponsiveModalHeader>
 
-            {error ? (
-              <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
-              </div>
-            ) : null}
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <ResponsiveModalBody className="space-y-5">
+              {error ? (
+                <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {error}
+                </div>
+              ) : null}
+              {draftNotice ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-primary">
+                  <span>{draftNotice}</span>
+                  <button
+                    type="button"
+                    onClick={handleClearDraft}
+                    className="font-semibold underline underline-offset-2 hover:opacity-80"
+                  >
+                    Clear draft
+                  </button>
+                </div>
+              ) : null}
 
             {/* Team Information */}
             <div className="space-y-3 rounded-xl border border-border/80 bg-secondary/20 p-4">
@@ -423,6 +613,43 @@ export function RegisterTeamDialog({
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-foreground" htmlFor="rt-cap-bat">
+                    Batting
+                  </label>
+                  <select
+                    id="rt-cap-bat"
+                    value={captainBattingStyle}
+                    onChange={(e) => setCaptainBattingStyle(e.target.value as BattingStyle)}
+                    className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {battingStyles.map((style) => (
+                      <option key={style} value={style}>
+                        {battingStyleLabels[style]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-foreground" htmlFor="rt-cap-bowl">
+                    Bowling
+                  </label>
+                  <select
+                    id="rt-cap-bowl"
+                    value={captainBowlingStyle}
+                    onChange={(e) => setCaptainBowlingStyle(e.target.value as BowlingStyle)}
+                    className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {bowlingStyleChoices.map((style) => (
+                      <option key={style} value={style}>
+                        {bowlingStyleLabels[style]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-foreground">
                   Captain Photo <span className="text-muted-foreground">(optional)</span>
@@ -445,13 +672,14 @@ export function RegisterTeamDialog({
                     Squad Players ({squadPlayers.length})
                   </span>
                   <span className="text-[11px] text-muted-foreground">
-                    Enter details &amp; photo for each player
+                    First 6 players (Captain + 5) required · rest optional
                   </span>
                 </div>
 
                 {squadPlayers.map((player, idx) => {
                   const isExpanded = expandedIndex === idx
                   const playerNum = idx + 2
+                  const isCompulsory = playerNum <= 6
                   const filled = player.fullName.trim().length >= 2
                   return (
                     <div
@@ -474,9 +702,13 @@ export function RegisterTeamDialog({
                             <Badge variant="success" className="text-[10px]">
                               Ready
                             </Badge>
-                          ) : (
+                          ) : isCompulsory ? (
                             <Badge variant="outline" className="text-[10px]">
                               Required
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-[10px]">
+                              Optional
                             </Badge>
                           )}
                         </div>
@@ -495,7 +727,12 @@ export function RegisterTeamDialog({
                                 className="text-xs font-medium text-foreground"
                                 htmlFor={`p-name-${idx}`}
                               >
-                                Full Name <span className="text-destructive">*</span>
+                                Full Name{" "}
+                                {isCompulsory ? (
+                                  <span className="text-destructive">*</span>
+                                ) : (
+                                  <span className="text-muted-foreground">(optional)</span>
+                                )}
                               </label>
                               <Input
                                 id={`p-name-${idx}`}
@@ -573,6 +810,61 @@ export function RegisterTeamDialog({
                             </div>
                           </div>
 
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1.5">
+                              <label
+                                className="text-xs font-medium text-foreground"
+                                htmlFor={`p-bat-${idx}`}
+                              >
+                                Batting
+                              </label>
+                              <select
+                                id={`p-bat-${idx}`}
+                                value={player.battingStyle}
+                                onChange={(e) =>
+                                  updateSquadPlayer(
+                                    idx,
+                                    "battingStyle",
+                                    e.target.value as BattingStyle,
+                                  )
+                                }
+                                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                {battingStyles.map((style) => (
+                                  <option key={style} value={style}>
+                                    {battingStyleLabels[style]}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="space-y-1.5">
+                              <label
+                                className="text-xs font-medium text-foreground"
+                                htmlFor={`p-bowl-${idx}`}
+                              >
+                                Bowling
+                              </label>
+                              <select
+                                id={`p-bowl-${idx}`}
+                                value={player.bowlingStyle}
+                                onChange={(e) =>
+                                  updateSquadPlayer(
+                                    idx,
+                                    "bowlingStyle",
+                                    e.target.value as BowlingStyle,
+                                  )
+                                }
+                                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                {bowlingStyleChoices.map((style) => (
+                                  <option key={style} value={style}>
+                                    {bowlingStyleLabels[style]}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
                           <div className="space-y-1.5">
                             <label className="text-xs font-medium text-foreground">
                               Profile Photo{" "}
@@ -595,28 +887,61 @@ export function RegisterTeamDialog({
                     </div>
                   )
                 })}
+
+                {1 + squadPlayers.length < tournament.maxSquadSize ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      const nextCount = Math.min(
+                        tournament.maxSquadSize,
+                        1 + squadPlayers.length + 1,
+                      )
+                      handlePlayerCountChange(String(nextCount))
+                      setExpandedIndex(squadPlayers.length)
+                    }}
+                    className="w-full h-11 border-dashed"
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Add Player ({1 + squadPlayers.length}/{tournament.maxSquadSize} slots used)
+                  </Button>
+                ) : null}
               </div>
             ) : null}
 
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={resetAndClose}
-                disabled={submitting || anyPhotoUploading}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={submitting || anyPhotoUploading}>
-                {submitting || anyPhotoUploading ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : null}
-                Register Team
-              </Button>
-            </div>
+            </ResponsiveModalBody>
+            <ResponsiveModalFooter>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={resetAndClose}
+                  disabled={submitting || anyPhotoUploading}
+                  className="h-11"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleSaveDraft}
+                  disabled={submitting || anyPhotoUploading}
+                  className="h-11"
+                >
+                  <Save className="mr-1.5 h-4 w-4" />
+                  Save Draft
+                </Button>
+                <Button type="submit" disabled={submitting || anyPhotoUploading} className="h-11">
+                  {submitting || anyPhotoUploading ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : null}
+                  Register Team
+                </Button>
+              </div>
+            </ResponsiveModalFooter>
           </form>
-        )}
-      </div>
-    </div>
+        </>
+      )}
+    </ResponsiveModal>
   )
 }

@@ -8,8 +8,11 @@ import { TeamLink } from "@/components/TeamLink"
 import { PlayerAvatar } from "@/components/PlayerAvatar"
 import { PageSkeleton } from "@/components/ui/skeleton"
 import { ErrorState, StaleDataNotice } from "@/components/ui/error-state"
-import { ArrowLeft, BarChart3, Shield, TrendingUp, Trophy, Users } from "lucide-react"
-import type { ReactNode } from "react"
+import { ArrowLeft, BarChart3, Pencil, Shield, TrendingUp, Trophy, Users } from "lucide-react"
+import { useState, type ReactNode } from "react"
+import { PlayerPhotoUpload } from "@/components/PlayerPhotoUpload"
+import { useAdminAuth } from "@/lib/adminAuth"
+import { useTeamAuth } from "@/lib/teamAuth"
 import { roleLabels } from "@/lib/playerPresentation"
 import { apiFetch, ApiError } from "@/lib/api"
 import { usePolledResource } from "@/lib/usePolledResource"
@@ -20,10 +23,10 @@ type TeamDetail = {
   name: string
   short: string
   color: string
+  logoUrl?: string | null
   founded: number
   homeGround: string
   captain: string
-  coach: string
   about: string
   tournaments: number
   squadSize: number
@@ -38,7 +41,7 @@ type TeamDetail = {
     nrr: string
     titles: number
   }
-  squad: Array<{ id: string; name: string; role: string; teamColor?: string; stats?: { runs?: number; wickets?: number } }>
+  squad: Array<{ id: string; name: string; role: string; photoUrl?: string | null; teamColor?: string; stats?: { runs?: number; wickets?: number } }>
   matches?: Array<{ id: string; date: string; tournament: string; teamA: string; teamB: string; status: string; result?: string; venue: string }>
 }
 
@@ -77,6 +80,10 @@ function HeaderHighlight({ label, value }: { label: string; value: string | numb
 
 export function TeamHistoryPage() {
   const { slug } = useParams()
+  const { user: adminUser } = useAdminAuth()
+  const { team: loggedInTeam } = useTeamAuth()
+  const [logoSaving, setLogoSaving] = useState(false)
+  const [logoError, setLogoError] = useState<string | null>(null)
   const { data: team, error, loading, refresh } = usePolledResource<TeamDetail>(
     `team:${slug ?? "none"}`,
     () => apiFetch<TeamDetail>(`/teams/${slug}`),
@@ -126,12 +133,22 @@ export function TeamHistoryPage() {
 
   return (
     <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
-      <Button variant="ghost" size="sm" asChild className="mb-6">
-        <Link to="/teams">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          All teams
-        </Link>
-      </Button>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Button variant="ghost" size="sm" asChild>
+          <Link to="/teams">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            All teams
+          </Link>
+        </Button>
+        {loggedInTeam?.id === team.id ? (
+          <Button size="sm" asChild className="gap-1.5">
+            <Link to="/my-team">
+              <Pencil className="h-3.5 w-3.5" />
+              Edit My Team
+            </Link>
+          </Button>
+        ) : null}
+      </div>
 
       {error ? <StaleDataNotice onRetry={refresh} className="mb-6" /> : null}
 
@@ -139,8 +156,16 @@ export function TeamHistoryPage() {
         <div className="h-2 w-full" style={{ backgroundImage: `linear-gradient(to right, ${team.color}, #34d399)` }} />
         <CardContent className="p-6 sm:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-            <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl text-3xl font-bold text-white shadow-lg" style={{ backgroundColor: team.color }} aria-hidden="true">
-              {team.short}
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-3xl font-bold text-white shadow-lg" style={{ backgroundColor: team.color }} aria-hidden="true">
+              {team.logoUrl ? (
+                <img
+                  src={team.logoUrl}
+                  alt={`${team.name} logo`}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                team.short
+              )}
             </div>
             <div className="min-w-0 flex-1">
               <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -150,10 +175,45 @@ export function TeamHistoryPage() {
               </div>
               <div className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
                 <span>Captain <PlayerLink name={team.captain} className="text-foreground" /></span>
-                <span>Coach {team.coach}</span>
                 <span>{team.tournaments} tournament{team.tournaments === 1 ? '' : 's'}</span>
               </div>
               <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">{team.about}</p>
+              {adminUser ? (
+                <div className="mt-4 rounded-xl border border-border/60 bg-secondary/20 p-3">
+                  <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Team profile photo (Admin)
+                  </div>
+                  <PlayerPhotoUpload
+                    value={team.logoUrl || undefined}
+                    name={team.name}
+                    scope="admin"
+                    onBusyChange={setLogoSaving}
+                    onChange={async (url) => {
+                      setLogoError(null)
+                      setLogoSaving(true)
+                      try {
+                        await apiFetch(`/admin/teams/${team.id}`, {
+                          method: "PATCH",
+                          body: { logoUrl: url ?? null },
+                        })
+                        await refresh()
+                      } catch (caught) {
+                        setLogoError(
+                          caught instanceof Error ? caught.message : "Could not update team photo.",
+                        )
+                      } finally {
+                        setLogoSaving(false)
+                      }
+                    }}
+                  />
+                  {logoSaving ? (
+                    <p className="mt-1 text-xs text-muted-foreground">Saving team photo...</p>
+                  ) : null}
+                  {logoError ? (
+                    <p className="mt-1 text-xs text-destructive">{logoError}</p>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -191,10 +251,7 @@ export function TeamHistoryPage() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-lg">Club information</CardTitle></CardHeader>
           <CardContent className="pt-2">
-            <InfoRow label="Founded" value={team.founded} />
-            <InfoRow label="Home ground" value={team.homeGround} />
             <InfoRow label="Captain" value={<PlayerLink name={team.captain} />} />
-            <InfoRow label="Coach" value={team.coach} />
             <InfoRow label="Squad size" value={team.squadSize} />
             <InfoRow label="Tournaments" value={`${team.tournaments} entered`} />
           </CardContent>
@@ -207,16 +264,20 @@ export function TeamHistoryPage() {
               {team.squad.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No player profiles have been recorded for this team yet.</p>
               ) : team.squad.map((player) => (
-                <div key={player.id} className="flex items-center gap-4 rounded-xl border border-border/60 bg-accent/20 p-3">
-                  <PlayerAvatar name={player.name} className="h-12 w-12 rounded-full text-sm" style={{ backgroundColor: team.color }} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate"><PlayerLink name={player.name} /></div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <Badge variant="secondary" className="text-xs">{(roleLabels as Record<string, string>)[player.role] ?? player.role}</Badge>
-                      <span className="text-xs text-muted-foreground">{player.stats?.runs ?? 0} runs · {player.stats?.wickets ?? 0} wkts</span>
+                  <Link
+                    key={player.id}
+                    to={`/players/${player.id}`}
+                    className="pressable flex items-center gap-4 rounded-xl border border-border/60 bg-accent/20 p-3 transition-colors hover:border-primary/40 hover:bg-accent/40"
+                  >
+                    <PlayerAvatar name={player.name} photoUrl={player.photoUrl} className="h-12 w-12 rounded-full text-sm" style={{ backgroundColor: team.color }} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium text-foreground">{player.name}</div>
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
+                        <Badge variant="secondary" className="text-xs">{(roleLabels as Record<string, string>)[player.role] ?? player.role}</Badge>
+                        <span className="text-xs text-muted-foreground">{player.stats?.runs ?? 0} runs · {player.stats?.wickets ?? 0} wkts</span>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  </Link>
               ))}
             </div>
           </CardContent>

@@ -9,8 +9,8 @@ import {
 } from "./photoUpload";
 
 describe("photoUpload configuration & error types", () => {
-  it("enforces a maximum file size limit of 5 MB", () => {
-    expect(PHOTO_MAX_BYTES).toBe(5 * 1024 * 1024);
+  it("enforces a maximum file size limit of 1 MB", () => {
+    expect(PHOTO_MAX_BYTES).toBe(1 * 1024 * 1024);
   });
 
   it("contains all required validation error messages matching specifications", () => {
@@ -18,7 +18,7 @@ describe("photoUpload configuration & error types", () => {
       "Invalid file format. Please upload JPG, JPEG, PNG, or WEBP.",
     );
     expect(PHOTO_VALIDATION_MESSAGES.tooLarge).toBe(
-      "Image exceeds the 5 MB limit. Please choose a smaller image.",
+      "Image exceeds the 1 MB limit. Please reduce the image size and try again.",
     );
     expect(PHOTO_VALIDATION_MESSAGES.invalid).toBe(
       "This file is not a valid image. Please select another photo.",
@@ -64,7 +64,7 @@ describe("photoUpload configuration & error types", () => {
 
     const errTooLarge = new PhotoValidationError("tooLarge");
     expect(errTooLarge.message).toBe(
-      "Image exceeds the 5 MB limit. Please choose a smaller image.",
+      "Image exceeds the 1 MB limit. Please reduce the image size and try again.",
     );
     expect(errTooLarge.code).toBe("tooLarge");
   });

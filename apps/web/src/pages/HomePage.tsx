@@ -13,6 +13,13 @@ import {
   RegisterTeamDialog,
   type RegisterTeamTournament,
 } from "@/components/RegisterTeamDialog"
+import { MyTeamDialog } from "@/components/MyTeamDialog"
+import {
+  listApprovedMyTeams,
+  MY_TEAMS_CHANGED_EVENT,
+  syncMyTeamsStatus,
+  type SavedMyTeam,
+} from "@/lib/myTeams"
 
 const HERO_BACKGROUNDS = [
   "https://jjdxrulwmktdrkkxufgb.supabase.co/storage/v1/object/public/hero-backgrounds/hero-1.jpg",
@@ -133,6 +140,27 @@ export function HomePage() {
 
   const [registeringTournament, setRegisteringTournament] =
     useState<RegisterTeamTournament | null>(null)
+  const [approvedTeams, setApprovedTeams] = useState<SavedMyTeam[]>(() => listApprovedMyTeams())
+  const [myTeamDialogId, setMyTeamDialogId] = useState<string | null>(null)
+
+  useEffect(() => {
+    const syncLocal = () => setApprovedTeams(listApprovedMyTeams())
+    const syncRemote = () => {
+      void syncMyTeamsStatus().then(() => setApprovedTeams(listApprovedMyTeams()))
+    }
+    syncRemote()
+    window.addEventListener(MY_TEAMS_CHANGED_EVENT, syncLocal)
+    window.addEventListener("storage", syncLocal)
+    window.addEventListener("focus", syncRemote)
+    return () => {
+      window.removeEventListener(MY_TEAMS_CHANGED_EVENT, syncLocal)
+      window.removeEventListener("storage", syncLocal)
+      window.removeEventListener("focus", syncRemote)
+    }
+  }, [])
+
+  const approvedTeamFor = (t: { id: string; slug: string }) =>
+    approvedTeams.find((m) => m.tournamentId === t.id || m.tournamentSlug === t.slug) ?? null
 
   const topBatter = leaderboards.data?.batting[0] ?? null
   const topBowler = leaderboards.data?.bowling[0] ?? null
@@ -177,6 +205,13 @@ export function HomePage() {
   const liveScoresUnavailable = Boolean(matches.error && !matches.data)
 
   const tournamentItems = tournaments.data?.items ?? []
+  const liveTournament = useMemo(
+    () =>
+      tournamentItems.find(
+        (t) => t.status === "IN_PROGRESS" || t.status === "TEAMS_CONFIRMED",
+      ) ?? null,
+    [tournamentItems],
+  )
   const registrationTournament = useMemo(
     () => tournamentItems.find((t) => t.status === "REGISTRATION_OPEN") ?? null,
     [tournamentItems],
@@ -406,15 +441,30 @@ export function HomePage() {
 
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
               {registrationTournament ? (
-                <Button
-                  size="lg"
-                  className="group"
-                  onClick={() => setRegisteringTournament(registrationTournament)}
-                >
-                  <UserPlus className="mr-2 h-4 w-4" />
-                  Register Your Team
-                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Button>
+                (() => {
+                  const myApproved = approvedTeamFor(registrationTournament)
+                  return myApproved ? (
+                    <Button
+                      size="lg"
+                      className="group"
+                      onClick={() => setMyTeamDialogId(myApproved.applicationId)}
+                    >
+                      <Users className="mr-2 h-4 w-4" />
+                      My Team
+                      <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                    </Button>
+                  ) : (
+                    <Button
+                      size="lg"
+                      className="group"
+                      onClick={() => setRegisteringTournament(registrationTournament)}
+                    >
+                      <UserPlus className="mr-2 h-4 w-4" />
+                      Register Your Team
+                      <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                    </Button>
+                  )
+                })()
               ) : (
                 <Button size="lg" asChild className="group">
                   <Link to="/tournaments">
@@ -498,7 +548,7 @@ export function HomePage() {
                 />
               </div>
             ) : liveMatch ? (
-              <div className="mx-auto mt-10 max-w-3xl text-left">
+              <div className="mx-auto mt-10 max-w-3xl space-y-4 text-left">
                 <Card className="overflow-hidden border-primary/30 bg-card/80 shadow-2xl shadow-primary/10 backdrop-blur">
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between gap-3">
@@ -576,6 +626,78 @@ export function HomePage() {
                     </div>
                   </CardContent>
                 </Card>
+
+                {liveTournament ? (
+                  <Card className="overflow-hidden border-primary/40 bg-card/95 backdrop-blur-sm">
+                    <CardContent className="p-5 sm:p-6">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Badge variant="success" className="gap-1.5">
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-current" />
+                          Live Tournament
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">
+                          {TOURNAMENT_STATUS_LABELS[liveTournament.status] ?? liveTournament.status}
+                        </span>
+                      </div>
+                      <h3 className="mt-3 text-lg font-bold text-foreground sm:text-xl">
+                        {liveTournament.name}
+                      </h3>
+                      <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground sm:text-sm">
+                        <span className="flex items-center gap-1.5">
+                          <MapPin className="h-3.5 w-3.5" />
+                          {liveTournament.venue}
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <Users className="h-3.5 w-3.5" />
+                          {liveTournament._count?.teams ?? 0} teams · {liveTournament._count?.matches ?? 0} matches
+                        </span>
+                      </div>
+                      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                        <Button size="sm" asChild>
+                          <Link to={`/tournaments/${liveTournament.slug}`}>
+                            View Live Tournament
+                          </Link>
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ) : null}
+              </div>
+            ) : liveTournament ? (
+              <div className="mx-auto mt-10 max-w-3xl text-left">
+                <Card className="overflow-hidden border-primary/40 bg-card/95 backdrop-blur-sm">
+                  <CardContent className="p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Badge variant="success" className="gap-1.5">
+                        <span className="h-2 w-2 animate-pulse rounded-full bg-current" />
+                        Live Tournament
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {TOURNAMENT_STATUS_LABELS[liveTournament.status] ?? liveTournament.status}
+                      </span>
+                    </div>
+                    <h3 className="mt-4 text-xl font-bold text-foreground sm:text-2xl">
+                      {liveTournament.name}
+                    </h3>
+                    <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground sm:text-sm">
+                      <span className="flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {liveTournament.venue}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5" />
+                        {liveTournament._count?.teams ?? 0} teams · {liveTournament._count?.matches ?? 0} matches
+                      </span>
+                    </div>
+                    <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                      <Button size="sm" asChild>
+                        <Link to={`/tournaments/${liveTournament.slug}`}>
+                          View Live Tournament
+                        </Link>
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
               </div>
             ) : registrationTournament ? (
               <div className="mx-auto mt-10 max-w-3xl text-left">
@@ -586,9 +708,6 @@ export function HomePage() {
                         <span className="h-2 w-2 animate-pulse rounded-full bg-current" />
                         Registration Open
                       </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        {registrationTournament.oversPerInnings} overs &middot; {registrationTournament.playersPerSide} per side
-                      </span>
                     </div>
                     <h3 className="mt-4 text-xl font-bold text-foreground sm:text-2xl">
                       {registrationTournament.name}
@@ -609,13 +728,26 @@ export function HomePage() {
                           Tournament Details
                         </Link>
                       </Button>
-                      <Button
-                        size="sm"
-                        onClick={() => setRegisteringTournament(registrationTournament)}
-                      >
-                        <UserPlus className="mr-1.5 h-4 w-4" />
-                        Register Your Team
-                      </Button>
+                      {(() => {
+                        const myApproved = approvedTeamFor(registrationTournament)
+                        return myApproved ? (
+                          <Button
+                            size="sm"
+                            onClick={() => setMyTeamDialogId(myApproved.applicationId)}
+                          >
+                            <Users className="mr-1.5 h-4 w-4" />
+                            My Team
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            onClick={() => setRegisteringTournament(registrationTournament)}
+                          >
+                            <UserPlus className="mr-1.5 h-4 w-4" />
+                            Register Your Team
+                          </Button>
+                        )
+                      })()}
                     </div>
                   </CardContent>
                 </Card>
@@ -736,9 +868,6 @@ export function HomePage() {
                       <Badge variant={isOpen ? "success" : "secondary"}>
                         {TOURNAMENT_STATUS_LABELS[t.status] ?? t.status}
                       </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        {t.oversPerInnings} ov &middot; {t.playersPerSide} players
-                      </span>
                     </div>
                     <CardTitle className="mt-2 text-lg">{t.name}</CardTitle>
                     <CardDescription className="flex items-center gap-1.5">
@@ -754,17 +883,34 @@ export function HomePage() {
                       <Button size="sm" variant="outline" asChild>
                         <Link to={`/tournaments/${t.slug}`}>View</Link>
                       </Button>
-                      {isOpen ? (
-                        <Button size="sm" onClick={() => setRegisteringTournament(t)}>
-                          <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-                          Register Your Team
-                        </Button>
-                      ) : (
-                        <Button size="sm" variant="secondary" disabled>
-                          <Lock className="mr-1.5 h-3.5 w-3.5" />
-                          Closed
-                        </Button>
-                      )}
+                      {(() => {
+                        const myApproved = approvedTeamFor(t)
+                        if (myApproved) {
+                          return (
+                            <Button
+                              size="sm"
+                              onClick={() => setMyTeamDialogId(myApproved.applicationId)}
+                            >
+                              <Users className="mr-1.5 h-3.5 w-3.5" />
+                              My Team
+                            </Button>
+                          )
+                        }
+                        if (isOpen) {
+                          return (
+                            <Button size="sm" onClick={() => setRegisteringTournament(t)}>
+                              <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                              Register Your Team
+                            </Button>
+                          )
+                        }
+                        return (
+                          <Button size="sm" variant="secondary" disabled>
+                            <Lock className="mr-1.5 h-3.5 w-3.5" />
+                            Closed
+                          </Button>
+                        )
+                      })()}
                     </div>
                   </CardContent>
                 </Card>
@@ -894,6 +1040,12 @@ export function HomePage() {
           tournaments.refresh()
           summary.refresh()
         }}
+      />
+      <MyTeamDialog
+        open={Boolean(myTeamDialogId)}
+        teams={approvedTeams}
+        initialApplicationId={myTeamDialogId}
+        onClose={() => setMyTeamDialogId(null)}
       />
     </div>
   )

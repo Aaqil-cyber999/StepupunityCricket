@@ -1,10 +1,10 @@
+import { useEffect, useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ArrowLeft, Award, BarChart3, Target, TrendingUp, UserCheck } from "lucide-react"
-import type { ReactNode } from "react"
+import { ArrowLeft, Award, BarChart3, Target, TrendingUp, UserCheck, X } from "lucide-react"
 import { TeamLink } from "@/components/TeamLink"
 import { PlayerAvatar } from "@/components/PlayerAvatar"
 import { PageSkeleton } from "@/components/ui/skeleton"
@@ -43,6 +43,7 @@ type PublicPlayerProfile = {
     highScore: string | number
     average: number | null
     strikeRate: number | null
+    thirties?: number
     fifties: number
     hundreds: number
     fours: number
@@ -103,6 +104,16 @@ function HeaderHighlight({ label, value }: { label: string; value: number | stri
 
 export function PlayerProfilePage() {
   const { slug } = useParams()
+  const [photoOpen, setPhotoOpen] = useState(false)
+
+  useEffect(() => {
+    if (!photoOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPhotoOpen(false)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [photoOpen])
   const { data: player, error, loading, refresh } = usePolledResource<PublicPlayerProfile>(
     `player:${slug ?? "none"}`,
     () => apiFetch<PublicPlayerProfile>(`/players/${slug}`),
@@ -164,7 +175,28 @@ export function PlayerProfilePage() {
         <div className="h-2 w-full" style={{ backgroundImage: `linear-gradient(to right, ${player.teamColor || '#3b82f6'}, #34d399)` }} />
         <CardContent className="p-6 sm:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-            <PlayerAvatar name={player.name} photoUrl={player.photoUrl} className="h-24 w-24 rounded-2xl text-3xl shadow-lg ring-2 ring-border" style={{ backgroundColor: player.teamColor || '#3b82f6' }} />
+            {player.photoUrl ? (
+              <button
+                type="button"
+                onClick={() => setPhotoOpen(true)}
+                aria-label={`View larger photo of ${player.name}`}
+                className="group relative w-fit cursor-zoom-in rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <PlayerAvatar
+                  name={player.name}
+                  photoUrl={player.photoUrl}
+                  className="h-24 w-24 rounded-2xl text-3xl shadow-lg ring-2 ring-border transition-transform group-hover:scale-105"
+                  style={{ backgroundColor: player.teamColor || '#3b82f6' }}
+                />
+              </button>
+            ) : (
+              <PlayerAvatar
+                name={player.name}
+                photoUrl={player.photoUrl}
+                className="h-24 w-24 rounded-2xl text-3xl shadow-lg ring-2 ring-border"
+                style={{ backgroundColor: player.teamColor || '#3b82f6' }}
+              />
+            )}
 
             <div className="min-w-0 flex-1">
               <div className="mb-3 flex flex-wrap items-center gap-2 sm:gap-3">
@@ -187,8 +219,6 @@ export function PlayerProfilePage() {
                 <span>{player.battingStyle}</span>
                 <span>•</span>
                 <span>{player.bowlingStyle}</span>
-                <span>•</span>
-                <span>Age {player.age}</span>
                 <span>•</span>
                 <span className="flex items-center gap-1 text-success font-medium">
                   <UserCheck className="h-3.5 w-3.5" />
@@ -226,8 +256,8 @@ export function PlayerProfilePage() {
             <CareerRow label="High score" value={s.highScore} />
             <CareerRow label="Batting average" value={format(s.average)} />
             <CareerRow label="Strike rate" value={format(s.strikeRate, 1)} />
-            <CareerRow label="Fifties" value={s.fifties} />
-            <CareerRow label="Hundreds" value={s.hundreds} />
+            <CareerRow label="30s" value={s.thirties ?? 0} />
+            <CareerRow label="50s" value={s.fifties} />
             <CareerRow label="Fours / Sixes" value={`${s.fours} / ${s.sixes}`} />
           </CardContent>
         </Card>
@@ -237,12 +267,10 @@ export function PlayerProfilePage() {
           <CardContent className="pt-2">
             <CareerRow label="Bowling innings" value={s.bowlingInnings} />
             <CareerRow label="Overs bowled" value={s.overs} />
-            <CareerRow label="Runs conceded" value={s.runsConceded} />
             <CareerRow label="Wickets taken" value={s.wickets} />
             <CareerRow label="Best figures" value={s.bestFigures} />
             <CareerRow label="Bowling average" value={format(s.bowlingAverage)} />
             <CareerRow label="Economy rate" value={format(s.economy)} />
-            <CareerRow label="Strike rate" value={format(s.bowlingStrikeRate, 1)} />
           </CardContent>
         </Card>
 
@@ -294,6 +322,36 @@ export function PlayerProfilePage() {
           )}
         </CardContent>
       </Card>
+
+      {photoOpen && player.photoUrl ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${player.name} profile photo`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          onClick={() => setPhotoOpen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setPhotoOpen(false)}
+            aria-label="Close photo preview"
+            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-background/90 text-foreground shadow-lg hover:bg-background"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <div
+            className="flex max-h-[90vh] max-w-2xl flex-col items-center gap-3"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <img
+              src={player.photoUrl}
+              alt={player.name}
+              className="max-h-[80vh] w-auto max-w-full rounded-2xl object-contain shadow-2xl ring-1 ring-white/15"
+            />
+            <p className="text-sm font-medium text-white">{player.name}</p>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

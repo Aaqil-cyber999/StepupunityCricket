@@ -233,7 +233,7 @@ function renderStandingsTable(rows: PublicTournamentStandingRow[]): string {
         <tr>
           <th>#</th>
           <th>Team</th>
-          <th class="num">P</th>
+          <th class="num">M</th>
           <th class="num">W</th>
           <th class="num">L</th>
           <th class="num">T</th>

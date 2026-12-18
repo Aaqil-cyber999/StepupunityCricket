@@ -15,13 +15,14 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { NumberField } from "@/components/admin/NumberField"
 import { InningsEditor } from "@/pages/admin/scoring/InningsEditor"
 import { LiveScoringPanel } from "@/pages/admin/scoring/LiveScoringPanel"
 import { CompletedView, ReviewStep } from "@/pages/admin/scoring/ReviewStep"
 import { cn } from "@/lib/utils"
-import { apiFetch } from "@/lib/api"
+import { ApiError, apiFetch } from "@/lib/api"
 import { errorMessage } from "@/lib/adminApi"
 import {
   battingTeams,
@@ -268,6 +269,7 @@ export function AdminScoringWizard() {
   const [savingLive, setSavingLive] = useState(false)
   const [liveSavedAt, setLiveSavedAt] = useState<string | null>(null)
   const [liveSaveError, setLiveSaveError] = useState<string | null>(null)
+  const [conflictDetected, setConflictDetected] = useState(false)
   const [finalizing, setFinalizing] = useState(false)
   const [finalizeError, setFinalizeError] = useState<string | null>(null)
   const liveFlagRef = useRef(false)
@@ -276,6 +278,8 @@ export function AdminScoringWizard() {
   const liveSavedRef = useRef<string | null>(null)
   const liveSavingRef = useRef<Promise<void> | null>(null)
   const liveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const serverUpdatedAtRef = useRef<string | null>(null)
+  const conflictRef = useRef(false)
 
   useEffect(() => {
     setLoadingMatch(Boolean(id))
@@ -288,6 +292,9 @@ export function AdminScoringWizard() {
     setLiveRosters([])
     setLiveSavedAt(null)
     setLiveSaveError(null)
+    setConflictDetected(false)
+    conflictRef.current = false
+    serverUpdatedAtRef.current = null
     liveFlagRef.current = false
     finalizingRef.current = false
     livePayloadRef.current = null
@@ -318,11 +325,13 @@ export function AdminScoringWizard() {
           playersPerSide: number
           tossWonByTeamId: string | null
           tossDecision: "BAT" | "BOWL" | null
+          updatedAt?: string
           draftData?: unknown
         }>(`/admin/matches/${id}`)
 
         if (!active || !response) return
 
+        serverUpdatedAtRef.current = response.updatedAt ?? null
         setMatchStatus(response.status)
         setMatchNumber(response.matchNumber ?? null)
 
@@ -353,26 +362,30 @@ export function AdminScoringWizard() {
           setLiveRosters([squads.teamA, squads.teamB])
           setRostersReady(true)
           const localDraft = loadDraft(response.id)
-          if (!localDraft && !loadCompleted(response.id)) {
-            const matchDefaults = {
-              oversLimit: response.oversPerInnings,
-              playersPerSide: response.playersPerSide,
-              tossWinner:
-                response.tossWonByTeamId === response.teamB.id
-                  ? nextFixture.teamB
-                  : nextFixture.teamA,
-              tossDecision: (response.tossDecision === "BOWL" ? "BOWL" : "BAT") as
-                | "BAT"
-                | "BOWL",
-            }
-            // localStorage is per-device, so fall back to the scorecard the
-            // server already stored for this match before starting a blank one.
-            const serverDraft = draftFromScorecard(
-              nextFixture,
-              response.draftData,
-              matchDefaults,
-            )
-            setDraft(serverDraft ?? createDraft(nextFixture, matchDefaults))
+          const matchDefaults = {
+            oversLimit: response.oversPerInnings,
+            playersPerSide: response.playersPerSide,
+            tossWinner:
+              response.tossWonByTeamId === response.teamB.id
+                ? nextFixture.teamB
+                : nextFixture.teamA,
+            tossDecision: (response.tossDecision === "BOWL" ? "BOWL" : "BAT") as
+              | "BAT"
+              | "BOWL",
+          }
+          const serverDraft = draftFromScorecard(
+            nextFixture,
+            response.draftData,
+            matchDefaults,
+          )
+          const serverUpdatedMs = response.updatedAt ? new Date(response.updatedAt).getTime() : 0
+          const localUpdatedMs = localDraft?.updatedAt ? new Date(localDraft.updatedAt).getTime() : 0
+          const serverIsNewer = Boolean(serverDraft) && serverUpdatedMs > localUpdatedMs + 2000
+
+          if ((!localDraft || serverIsNewer) && !loadCompleted(response.id)) {
+            const chosen = serverDraft ?? createDraft(nextFixture, matchDefaults)
+            saveDraft(chosen)
+            setDraft(chosen)
           } else if (localDraft) {
             const synced: Draft = {
               ...localDraft,
@@ -400,12 +413,18 @@ export function AdminScoringWizard() {
           response.status !== "NO_RESULT"
         ) {
           liveFlagRef.current = true
-          void apiFetch(`/admin/matches/${id}`, {
+          void apiFetch<{ updatedAt?: string }>(`/admin/matches/${id}`, {
             method: "PATCH",
             body: { status: "LIVE" },
-          }).catch((error: unknown) => {
-            console.warn("Failed to mark match as live.", error)
           })
+            .then((updated) => {
+              if (active && updated?.updatedAt) {
+                serverUpdatedAtRef.current = updated.updatedAt
+              }
+            })
+            .catch((error: unknown) => {
+              console.warn("Failed to mark match as live.", error)
+            })
         }
       } catch (error) {
         if (!active) return
@@ -468,8 +487,9 @@ export function AdminScoringWizard() {
     )
   }, [draft, fixture.id, fixture.teamA, fixture.teamB, rostersReady])
 
-  const flushLiveDraft = useCallback(async () => {
+  const flushLiveDraft = useCallback(async (forceOverwrite = false) => {
     if (!id || finalizingRef.current) return
+    if (conflictRef.current && !forceOverwrite) return
     if (liveSavingRef.current) {
       await liveSavingRef.current
       return
@@ -481,28 +501,47 @@ export function AdminScoringWizard() {
         !failed &&
         !finalizingRef.current &&
         livePayloadRef.current !== null &&
-        livePayloadRef.current !== liveSavedRef.current
+        (livePayloadRef.current !== liveSavedRef.current || forceOverwrite)
       ) {
         const serialized = livePayloadRef.current
         setSavingLive(true)
         try {
-          await apiFetch(`/admin/matches/${id}`, {
+          const updated = await apiFetch<{ updatedAt?: string }>(`/admin/matches/${id}`, {
             method: "PATCH",
-            body: { draftData: JSON.parse(serialized) as unknown },
+            body: {
+              draftData: JSON.parse(serialized) as unknown,
+              ...(!forceOverwrite && serverUpdatedAtRef.current
+                ? { expectedUpdatedAt: serverUpdatedAtRef.current }
+                : {}),
+            },
           })
+          if (updated?.updatedAt) {
+            serverUpdatedAtRef.current = updated.updatedAt
+          }
           liveSavedRef.current = serialized
+          conflictRef.current = false
+          setConflictDetected(false)
           setLiveSaveError(null)
           setLiveSavedAt(
             new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           )
+          if (forceOverwrite) break
         } catch (error) {
           failed = true
-          setLiveSaveError(
-            errorMessage(
-              error,
-              "Live scores could not be saved to the server. They are still saved in this browser.",
-            ),
-          )
+          if (error instanceof ApiError && error.status === 409) {
+            conflictRef.current = true
+            setConflictDetected(true)
+            setLiveSaveError(
+              "Another admin updated this match on another device. Load the latest score or overwrite with yours.",
+            )
+          } else {
+            setLiveSaveError(
+              errorMessage(
+                error,
+                "Live scores could not be saved to the server. They are still saved in this browser.",
+              ),
+            )
+          }
         } finally {
           setSavingLive(false)
         }
@@ -516,6 +555,42 @@ export function AdminScoringWizard() {
       if (liveSavingRef.current === run) liveSavingRef.current = null
     }
   }, [id])
+
+  const loadLatestFromServer = useCallback(async () => {
+    if (!id) return
+    try {
+      const latest = await apiFetch<{
+        updatedAt?: string
+        oversPerInnings: number
+        playersPerSide: number
+        tossWonByTeamId: string | null
+        tossDecision: "BAT" | "BOWL" | null
+        teamA: { id: string; name: string }
+        teamB: { id: string; name: string }
+        draftData?: unknown
+      }>(`/admin/matches/${id}`)
+      serverUpdatedAtRef.current = latest.updatedAt ?? null
+      const matchDefaults = {
+        oversLimit: latest.oversPerInnings,
+        playersPerSide: latest.playersPerSide,
+        tossWinner:
+          latest.tossWonByTeamId === latest.teamB.id
+            ? latest.teamB.name
+            : latest.teamA.name,
+        tossDecision: (latest.tossDecision === "BOWL" ? "BOWL" : "BAT") as "BAT" | "BOWL",
+      }
+      const serverDraft = draftFromScorecard(fixture, latest.draftData, matchDefaults)
+      const nextDraft = serverDraft ?? createDraft(fixture, matchDefaults)
+      saveDraft(nextDraft)
+      setDraft(nextDraft)
+      liveSavedRef.current = JSON.stringify(buildScorecardPayload(fixture, nextDraft))
+      conflictRef.current = false
+      setConflictDetected(false)
+      setLiveSaveError(null)
+    } catch (error) {
+      setLiveSaveError(errorMessage(error, "Could not load the latest score from the server."))
+    }
+  }, [fixture, id])
 
   // Push the in-progress scorecard to the database so the public live page
   // updates without the scorer having to finalise the match. Debounced to keep
@@ -573,13 +648,18 @@ export function AdminScoringWizard() {
     updateSetup(patch, true)
   }
 
-  const resetDraft = async () => {
-    const confirmed = window.confirm("Clear the saved draft for this fixture?")
-    if (!confirmed) return
+  const [confirmClearDraft, setConfirmClearDraft] = useState(false)
+  const [clearingDraft, setClearingDraft] = useState(false)
 
+  const resetDraft = () => {
+    setConfirmClearDraft(true)
+  }
+
+  const performResetDraft = async () => {
     // The draft may also exist on the server: clearing only localStorage would
     // leave synced innings totals on the public scorecard. The API ignores this
     // for finalised matches, so completed scorecards are never touched.
+    setClearingDraft(true)
     if (fixture.id) {
       try {
         await apiFetch(`/admin/matches/${fixture.id}`, {
@@ -587,6 +667,7 @@ export function AdminScoringWizard() {
           body: { draftData: null },
         })
       } catch (error) {
+        setClearingDraft(false)
         window.alert(
           errorMessage(error, "The saved draft could not be cleared. Please try again."),
         )
@@ -605,6 +686,8 @@ export function AdminScoringWizard() {
     setCompleted(null)
     setStep(0)
     setShowIssues(false)
+    setClearingDraft(false)
+    setConfirmClearDraft(false)
   }
 
   const issuesForStep = (target: Step): Issue[] => {
@@ -907,15 +990,40 @@ export function AdminScoringWizard() {
             className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-foreground"
           >
             <span>{liveSaveError}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 text-warning-foreground hover:bg-warning/10 hover:text-warning-foreground"
-              onClick={() => void flushLiveDraft()}
-            >
-              Retry sync
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {conflictDetected ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7"
+                    onClick={() => void loadLatestFromServer()}
+                  >
+                    Load latest score
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-warning-foreground hover:bg-warning/10 hover:text-warning-foreground"
+                    onClick={() => void flushLiveDraft(true)}
+                  >
+                    Keep my changes
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-warning-foreground hover:bg-warning/10 hover:text-warning-foreground"
+                  onClick={() => void flushLiveDraft()}
+                >
+                  Retry sync
+                </Button>
+              )}
+            </div>
           </div>
         ) : null}
         {completed ? (
@@ -1277,6 +1385,16 @@ export function AdminScoringWizard() {
           </p>
         </div>
       ) : null}
+
+      <ConfirmDeleteDialog
+        open={confirmClearDraft}
+        title="Clear saved draft?"
+        description="Clear the saved draft for this fixture? All unsaved balls in this draft will be removed."
+        confirmLabel="Clear draft"
+        busy={clearingDraft}
+        onCancel={() => setConfirmClearDraft(false)}
+        onConfirm={() => void performResetDraft()}
+      />
     </div>
   )
 }

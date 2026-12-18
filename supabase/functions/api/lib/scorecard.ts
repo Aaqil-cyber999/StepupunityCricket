@@ -106,7 +106,7 @@ interface ResolvedPlayer {
 
 interface NameResolver {
   resolve: (name: string, teamId: string, hint: RoleHint) => Promise<ResolvedPlayer | null>;
-  lookup: (name: string) => ResolvedPlayer | null;
+  lookup: (name: string, preferredTeamIds?: string[]) => ResolvedPlayer | null;
   teamForPlayer: Map<string, string>;
   playerNames: Map<string, string>;
 }
@@ -142,7 +142,9 @@ async function buildNameResolver(
   ]);
 
   const byName = new Map<string, string>();
+  const byTeamAndName = new Map<string, string>();
   const playerNames = new Map<string, string>();
+  const playerKeys = new Map<string, string[]>();
   const teamForActivePlayer = new Map<string, string>();
 
   for (const player of playerRows) {
@@ -151,8 +153,17 @@ async function buildNameResolver(
     const name = display || legal;
     if (!name) continue;
     playerNames.set(player.id, name);
+    const keys: string[] = [];
     const displayKey = nameKey(display);
-    if (displayKey && !byName.has(displayKey)) byName.set(displayKey, player.id);
+    if (displayKey) {
+      keys.push(displayKey);
+      if (!byName.has(displayKey)) byName.set(displayKey, player.id);
+    }
+    const legalKey = nameKey(legal);
+    if (legalKey && legalKey !== displayKey) {
+      keys.push(legalKey);
+    }
+    playerKeys.set(player.id, keys);
   }
   for (const player of playerRows) {
     const legal = [player.firstName, player.lastName].filter(Boolean).join(" ").trim();
@@ -166,13 +177,27 @@ async function buildNameResolver(
     if (!teamForPlayer.has(membership.playerId)) {
       teamForPlayer.set(membership.playerId, membership.teamId);
     }
+    for (const key of playerKeys.get(membership.playerId) ?? []) {
+      const scoped = `${membership.teamId}:${key}`;
+      if (!byTeamAndName.has(scoped)) byTeamAndName.set(scoped, membership.playerId);
+    }
   }
 
   return {
     teamForPlayer,
     playerNames,
-    lookup(name) {
-      const playerId = byName.get(nameKey(cleanName(name)));
+    lookup(name, preferredTeamIds) {
+      const key = nameKey(cleanName(name));
+      if (!key) return null;
+      if (preferredTeamIds) {
+        for (const tid of preferredTeamIds) {
+          const scopedId = byTeamAndName.get(`${tid}:${key}`);
+          if (scopedId) {
+            return { id: scopedId, name: playerNames.get(scopedId) ?? cleanName(name) };
+          }
+        }
+      }
+      const playerId = byName.get(key);
       if (!playerId) return null;
       return { id: playerId, name: playerNames.get(playerId) ?? cleanName(name) };
     },
@@ -181,7 +206,13 @@ async function buildNameResolver(
       const key = nameKey(clean);
       if (!key || isPlaceholderName(clean)) return null;
 
-      let playerId = byName.get(key);
+      let playerId = byTeamAndName.get(`${teamId}:${key}`);
+      if (!playerId) {
+        const candidateId = byName.get(key);
+        if (candidateId && teamForActivePlayer.get(candidateId) === undefined) {
+          playerId = candidateId;
+        }
+      }
       if (!playerId) {
         const { firstName, lastName } = splitName(clean);
         const now = new Date();
@@ -200,7 +231,8 @@ async function buildNameResolver(
           })
           .returning({ id: schema.players.id });
         playerId = created!.id;
-        byName.set(key, playerId);
+        if (!byName.has(key)) byName.set(key, playerId);
+        byTeamAndName.set(`${teamId}:${key}`, playerId);
         playerNames.set(playerId, clean);
         await tx.insert(schema.teamMemberships).values({
           id: crypto.randomUUID(),
@@ -229,6 +261,7 @@ async function buildNameResolver(
             set: { leftAt: null },
           });
         teamForActivePlayer.set(playerId, teamId);
+        byTeamAndName.set(`${teamId}:${key}`, playerId);
       }
       if (!teamForPlayer.has(playerId)) teamForPlayer.set(playerId, teamId);
       return { id: playerId, name: display };
@@ -472,7 +505,7 @@ async function persistScorecard(
     const pomName = cleanName(draft.playerOfMatch);
     let playerOfMatchId: string | null = null;
     if (pomName) {
-      const resolved = resolver.lookup(pomName);
+      const resolved = resolver.lookup(pomName, [match.teamAId, match.teamBId]);
       if (resolved) {
         playerOfMatchId = resolved.id;
         touched.add(resolved.id);

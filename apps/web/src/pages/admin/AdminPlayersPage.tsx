@@ -22,6 +22,13 @@ import {
 import type { BattingStyle, BowlingStyle, PlayingRole } from "@stepup/shared"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import {
+  ResponsiveModal,
+  ResponsiveModalBody,
+  ResponsiveModalFooter,
+  ResponsiveModalHeader,
+} from "@/components/ui/responsive-modal"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
@@ -72,6 +79,7 @@ interface PlayerRow {
   battingStyle: BattingStyle
   bowlingStyle: BowlingStyle
   dateOfBirth: string | null
+  bio?: string | null
   photoUrl?: string | null
   isActive: boolean
   memberships: Array<{
@@ -136,6 +144,11 @@ export function AdminPlayersPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [editingPlayer, setEditingPlayer] = useState<PlayerRow | null>(null)
+  const [editForm, setEditForm] = useState<PlayerForm>(emptyForm)
+  const [editSaving, setEditSaving] = useState(false)
+  const [editPhotoUploading, setEditPhotoUploading] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
 
   // Registration state
   const [registrations, setRegistrations] = useState<PlayerRegistration[]>([])
@@ -208,15 +221,30 @@ export function AdminPlayersPage() {
     void reloadRegistrations()
   }
 
-  const handleDelete = async (regId: string, name: string) => {
-    if (!window.confirm(`Delete registration submission for ${name}?`)) return
-    const result = await deletePlayerRegistration(regId)
-    if (!result.ok) {
-      setFormError(result.error || "Delete failed.")
-      return
+  const [confirmDeleteReg, setConfirmDeleteReg] = useState<{ id: string; name: string } | null>(
+    null,
+  )
+  const [deletingReg, setDeletingReg] = useState(false)
+
+  const handleDelete = (regId: string, name: string) => {
+    setConfirmDeleteReg({ id: regId, name })
+  }
+
+  const performDeleteRegistration = async () => {
+    if (!confirmDeleteReg) return
+    setDeletingReg(true)
+    try {
+      const result = await deletePlayerRegistration(confirmDeleteReg.id)
+      if (!result.ok) {
+        setFormError(result.error || "Delete failed.")
+        return
+      }
+      setNotice(`Registration for ${confirmDeleteReg.name} removed.`)
+      setConfirmDeleteReg(null)
+      void reloadRegistrations()
+    } finally {
+      setDeletingReg(false)
     }
-    setNotice(`Registration for ${name} removed.`)
-    void reloadRegistrations()
   }
 
   const handleSaveEdit = async (e: FormEvent) => {
@@ -288,7 +316,9 @@ export function AdminPlayersPage() {
     }
   }
 
-  const toggleActive = async (player: PlayerRow) => {
+  const [confirmDeactivate, setConfirmDeactivate] = useState<PlayerRow | null>(null)
+
+  const performToggleActive = async (player: PlayerRow) => {
     setBusyId(player.id)
     setNotice(null)
     setFormError(null)
@@ -297,12 +327,21 @@ export function AdminPlayersPage() {
         method: "PATCH",
         body: { isActive: !player.isActive },
       })
+      setConfirmDeactivate(null)
       reload()
     } catch (caught) {
       setFormError(errorMessage(caught))
     } finally {
       setBusyId(null)
     }
+  }
+
+  const toggleActive = async (player: PlayerRow) => {
+    if (player.isActive) {
+      setConfirmDeactivate(player)
+      return
+    }
+    await performToggleActive(player)
   }
 
   // The official register is the API's player list only - no local demo rows.
@@ -846,17 +885,43 @@ export function AdminPlayersPage() {
                             </TableCell>
 
                             <TableCell className="text-right">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => toggleActive(player)}
-                                disabled={busyId === player.id}
-                              >
-                                {busyId === player.id ? (
-                                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-                                ) : null}
-                                {player.isActive ? "Deactivate" : "Reactivate"}
-                              </Button>
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setEditError(null)
+                                    setEditForm({
+                                      firstName: player.firstName,
+                                      lastName: player.lastName,
+                                      displayName: player.displayName ?? "",
+                                      playingRole: player.playingRole,
+                                      battingStyle: player.battingStyle,
+                                      bowlingStyle: player.bowlingStyle,
+                                      dateOfBirth: player.dateOfBirth
+                                        ? player.dateOfBirth.slice(0, 10)
+                                        : "",
+                                      bio: player.bio ?? "",
+                                      photoUrl: player.photoUrl ?? "",
+                                    })
+                                    setEditingPlayer(player)
+                                  }}
+                                >
+                                  <Edit2 className="mr-1 h-3.5 w-3.5" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => toggleActive(player)}
+                                  disabled={busyId === player.id}
+                                >
+                                  {busyId === player.id ? (
+                                    <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                                  ) : null}
+                                  {player.isActive ? "Deactivate" : "Reactivate"}
+                                </Button>
+                              </div>
                             </TableCell>
                           </TableRow>
                         )
@@ -917,7 +982,7 @@ export function AdminPlayersPage() {
 
                 <AdminField
                   label="Profile photo"
-                  hint="Optional; JPG, PNG or WEBP up to 5 MB"
+                  hint="Optional; JPG, PNG or WEBP up to 2 MB"
                 >
                   <PlayerPhotoUpload
                     value={form.photoUrl || undefined}
@@ -1008,6 +1073,262 @@ export function AdminPlayersPage() {
           </Card>
         </div>
       )}
+
+      <ResponsiveModal
+        open={Boolean(editingPlayer)}
+        onClose={() => setEditingPlayer(null)}
+        labelledBy="edit-player-title"
+      >
+        <ResponsiveModalHeader
+          onClose={() => setEditingPlayer(null)}
+          closeLabel="Close edit player dialog"
+        >
+          <h2 id="edit-player-title" className="text-lg font-bold">
+            Edit Player Profile
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Update player name, photo, playing role, batting/bowling styles, or bio.
+          </p>
+        </ResponsiveModalHeader>
+
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (!editingPlayer) return
+            setEditError(null)
+            if (editPhotoUploading) {
+              setEditError("Please wait for the photo to finish uploading.")
+              return
+            }
+            if (!editForm.firstName.trim() || !editForm.lastName.trim()) {
+              setEditError("First name and last name are required.")
+              return
+            }
+            setEditSaving(true)
+            try {
+              await apiFetch(`/admin/players/${editingPlayer.id}`, {
+                method: "PATCH",
+                body: {
+                  firstName: editForm.firstName.trim(),
+                  lastName: editForm.lastName.trim(),
+                  displayName: editForm.displayName.trim() || null,
+                  playingRole: editForm.playingRole,
+                  battingStyle: editForm.battingStyle,
+                  bowlingStyle: editForm.bowlingStyle,
+                  dateOfBirth: editForm.dateOfBirth || null,
+                  bio: editForm.bio.trim() || null,
+                  photoUrl: editForm.photoUrl.trim() || null,
+                },
+              })
+              setNotice(`Updated ${editForm.firstName.trim()} ${editForm.lastName.trim()}.`)
+              setEditingPlayer(null)
+              reload()
+            } catch (caught) {
+              setEditError(errorMessage(caught, "Could not update player."))
+            } finally {
+              setEditSaving(false)
+            }
+          }}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <ResponsiveModalBody className="space-y-4">
+            {editError ? <AdminAlert>{editError}</AdminAlert> : null}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <AdminField label="First name" htmlFor="ep-first">
+                <Input
+                  id="ep-first"
+                  value={editForm.firstName}
+                  onChange={(e) => setEditForm((p) => ({ ...p, firstName: e.target.value }))}
+                  maxLength={60}
+                  required
+                />
+              </AdminField>
+              <AdminField label="Last name" htmlFor="ep-last">
+                <Input
+                  id="ep-last"
+                  value={editForm.lastName}
+                  onChange={(e) => setEditForm((p) => ({ ...p, lastName: e.target.value }))}
+                  maxLength={60}
+                  required
+                />
+              </AdminField>
+            </div>
+
+            <AdminField label="Display name" htmlFor="ep-display" hint="Optional scorecard name">
+              <Input
+                id="ep-display"
+                value={editForm.displayName}
+                onChange={(e) => setEditForm((p) => ({ ...p, displayName: e.target.value }))}
+                maxLength={80}
+              />
+            </AdminField>
+
+            <AdminField label="Photo" htmlFor="ep-photo" hint="Optional; JPG, PNG or WEBP up to 2 MB">
+              <PlayerPhotoUpload
+                value={editForm.photoUrl || undefined}
+                name={`${editForm.firstName} ${editForm.lastName}`.trim()}
+                scope="admin"
+                onChange={(url) => setEditForm((p) => ({ ...p, photoUrl: url ?? "" }))}
+                onBusyChange={setEditPhotoUploading}
+              />
+            </AdminField>
+
+            <AdminField label="Playing role" htmlFor="ep-role">
+              <AdminSelect
+                id="ep-role"
+                value={editForm.playingRole}
+                onChange={(e) =>
+                  setEditForm((p) => ({ ...p, playingRole: e.target.value as PlayingRole }))
+                }
+              >
+                {playingRoles.map((role) => (
+                  <option key={role} value={role}>
+                    {playingRoleLabels[role]}
+                  </option>
+                ))}
+              </AdminSelect>
+            </AdminField>
+
+            <div className="grid grid-cols-2 gap-3">
+              <AdminField label="Batting" htmlFor="ep-bat">
+                <AdminSelect
+                  id="ep-bat"
+                  value={editForm.battingStyle}
+                  onChange={(e) =>
+                    setEditForm((p) => ({ ...p, battingStyle: e.target.value as BattingStyle }))
+                  }
+                >
+                  {battingStyles.map((style) => (
+                    <option key={style} value={style}>
+                      {battingStyleLabels[style]}
+                    </option>
+                  ))}
+                </AdminSelect>
+              </AdminField>
+              <AdminField label="Bowling" htmlFor="ep-bowl">
+                <AdminSelect
+                  id="ep-bowl"
+                  value={editForm.bowlingStyle}
+                  onChange={(e) =>
+                    setEditForm((p) => ({ ...p, bowlingStyle: e.target.value as BowlingStyle }))
+                  }
+                >
+                  {bowlingStyleChoices.map((style) => (
+                    <option key={style} value={style}>
+                      {bowlingStyleLabels[style]}
+                    </option>
+                  ))}
+                </AdminSelect>
+              </AdminField>
+            </div>
+
+            <AdminField label="Date of birth" htmlFor="ep-dob" hint="Optional">
+              <DatePicker
+                id="ep-dob"
+                value={editForm.dateOfBirth}
+                onChange={(e) => setEditForm((p) => ({ ...p, dateOfBirth: e.target.value }))}
+              />
+            </AdminField>
+
+            <AdminField label="Bio" htmlFor="ep-bio" hint="Optional, max 2000 chars">
+              <AdminTextarea
+                id="ep-bio"
+                value={editForm.bio}
+                onChange={(e) => setEditForm((p) => ({ ...p, bio: e.target.value }))}
+                rows={3}
+                maxLength={2000}
+              />
+            </AdminField>
+          </ResponsiveModalBody>
+
+          <ResponsiveModalFooter>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingPlayer(null)}
+                disabled={editSaving}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={editSaving || editPhotoUploading}>
+                {editSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Save changes
+              </Button>
+            </div>
+          </ResponsiveModalFooter>
+        </form>
+      </ResponsiveModal>
+
+      <ResponsiveModal
+        open={Boolean(confirmDeactivate)}
+        onClose={() => {
+          if (!busyId) setConfirmDeactivate(null)
+        }}
+        labelledBy="deactivate-player-title"
+        maxWidthClassName="max-w-md"
+      >
+        <ResponsiveModalHeader
+          onClose={() => {
+            if (!busyId) setConfirmDeactivate(null)
+          }}
+          closeLabel="Close deactivate confirmation"
+        >
+          <h2 id="deactivate-player-title" className="text-lg font-bold">
+            Deactivate player?
+          </h2>
+        </ResponsiveModalHeader>
+        <ResponsiveModalBody>
+          <p className="text-sm text-muted-foreground">
+            Are you sure you want to deactivate{" "}
+            <span className="font-medium text-foreground">
+              {confirmDeactivate
+                ? confirmDeactivate.displayName ||
+                  `${confirmDeactivate.firstName} ${confirmDeactivate.lastName}`.trim()
+                : ""}
+            </span>
+            ? They will be hidden from active player lists until reactivated.
+          </p>
+        </ResponsiveModalBody>
+        <ResponsiveModalFooter>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmDeactivate(null)}
+              disabled={Boolean(busyId)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!confirmDeactivate || Boolean(busyId)}
+              onClick={() => {
+                if (confirmDeactivate) void performToggleActive(confirmDeactivate)
+              }}
+            >
+              {busyId && busyId === confirmDeactivate?.id ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : null}
+              Deactivate
+            </Button>
+          </div>
+        </ResponsiveModalFooter>
+      </ResponsiveModal>
+      <ConfirmDeleteDialog
+        open={Boolean(confirmDeleteReg)}
+        title="Delete registration?"
+        description={
+          confirmDeleteReg
+            ? `Delete registration submission for ${confirmDeleteReg.name}?`
+            : ""
+        }
+        busy={deletingReg}
+        onCancel={() => setConfirmDeleteReg(null)}
+        onConfirm={() => void performDeleteRegistration()}
+      />
     </div>
   )
 }

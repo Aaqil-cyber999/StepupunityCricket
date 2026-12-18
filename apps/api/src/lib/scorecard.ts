@@ -125,7 +125,7 @@ interface ResolvedPlayer {
 
 interface NameResolver {
   resolve: (name: string, teamId: string, hint: RoleHint) => Promise<ResolvedPlayer | null>;
-  lookup: (name: string) => ResolvedPlayer | null;
+  lookup: (name: string, preferredTeamIds?: string[]) => ResolvedPlayer | null;
   teamForPlayer: Map<string, string>;
   playerNames: Map<string, string>;
 }
@@ -151,12 +151,9 @@ async function buildNameResolver(
   ]);
 
   const byName = new Map<string, string>();
+  const byTeamAndName = new Map<string, string>();
   const playerNames = new Map<string, string>();
-  // The database enforces one *active* squad per player per tournament, keyed
-  // on (tournament_id, player_id) with `left_at IS NULL`. Tracking only the
-  // (teamId, playerId) pair is not enough: a scorecard name can resolve to a
-  // player who already plays for the other team in this same tournament, and
-  // inserting a second membership would abort the whole save.
+  const playerKeys = new Map<string, string[]>();
   const teamForActivePlayer = new Map<string, string>();
 
   for (const player of players) {
@@ -165,11 +162,17 @@ async function buildNameResolver(
     const name = display || legal;
     if (!name) continue;
     playerNames.set(player.id, name);
-    // Register the preferred name first, then the legal name as an alias so a
-    // scorecard typed before a display-name edit still resolves to this player
-    // instead of auto-provisioning a duplicate.
+    const keys: string[] = [];
     const displayKey = nameKey(display);
-    if (displayKey && !byName.has(displayKey)) byName.set(displayKey, player.id);
+    if (displayKey) {
+      keys.push(displayKey);
+      if (!byName.has(displayKey)) byName.set(displayKey, player.id);
+    }
+    const legalKey = nameKey(legal);
+    if (legalKey && legalKey !== displayKey) {
+      keys.push(legalKey);
+    }
+    playerKeys.set(player.id, keys);
   }
   for (const player of players) {
     const legal = [player.firstName, player.lastName].filter(Boolean).join(" ").trim();
@@ -183,13 +186,27 @@ async function buildNameResolver(
     if (!teamForPlayer.has(membership.playerId)) {
       teamForPlayer.set(membership.playerId, membership.teamId);
     }
+    for (const key of playerKeys.get(membership.playerId) ?? []) {
+      const scoped = `${membership.teamId}:${key}`;
+      if (!byTeamAndName.has(scoped)) byTeamAndName.set(scoped, membership.playerId);
+    }
   }
 
   return {
     teamForPlayer,
     playerNames,
-    lookup(name) {
-      const playerId = byName.get(nameKey(cleanName(name)));
+    lookup(name, preferredTeamIds) {
+      const key = nameKey(cleanName(name));
+      if (!key) return null;
+      if (preferredTeamIds) {
+        for (const tid of preferredTeamIds) {
+          const scopedId = byTeamAndName.get(`${tid}:${key}`);
+          if (scopedId) {
+            return { id: scopedId, name: playerNames.get(scopedId) ?? cleanName(name) };
+          }
+        }
+      }
+      const playerId = byName.get(key);
       if (!playerId) return null;
       return { id: playerId, name: playerNames.get(playerId) ?? cleanName(name) };
     },
@@ -198,7 +215,13 @@ async function buildNameResolver(
       const key = nameKey(clean);
       if (!key || isPlaceholderName(clean)) return null;
 
-      let playerId = byName.get(key);
+      let playerId = byTeamAndName.get(`${teamId}:${key}`);
+      if (!playerId) {
+        const candidateId = byName.get(key);
+        if (candidateId && teamForActivePlayer.get(candidateId) === undefined) {
+          playerId = candidateId;
+        }
+      }
       if (!playerId) {
         const { firstName, lastName } = splitName(clean);
         const created = await tx.player.create({
@@ -213,7 +236,8 @@ async function buildNameResolver(
           select: { id: true },
         });
         playerId = created.id;
-        byName.set(key, playerId);
+        if (!byName.has(key)) byName.set(key, playerId);
+        byTeamAndName.set(`${teamId}:${key}`, playerId);
         playerNames.set(playerId, clean);
         await tx.teamMembership.create({
           data: { teamId, tournamentId, playerId },
@@ -226,20 +250,14 @@ async function buildNameResolver(
       const display = playerNames.get(playerId) ?? clean;
       const activeTeam = teamForActivePlayer.get(playerId);
       if (activeTeam === undefined) {
-        // No active squad row in this tournament yet. Upsert on the
-        // (teamId, playerId) unique pair so a previously left membership is
-        // revived instead of colliding with the old row.
         await tx.teamMembership.upsert({
           where: { teamId_playerId: { teamId, playerId } },
           create: { teamId, tournamentId, playerId },
           update: { leftAt: null },
         });
         teamForActivePlayer.set(playerId, teamId);
+        byTeamAndName.set(`${teamId}:${key}`, playerId);
       }
-      // If the player already has an active squad elsewhere in this tournament,
-      // keep it. The career tables only need the player id; rewriting their
-      // squad here would violate the one-active-squad constraint and fail the
-      // entire live save.
       if (!teamForPlayer.has(playerId)) teamForPlayer.set(playerId, teamId);
       return { id: playerId, name: display };
     },
@@ -483,7 +501,7 @@ async function persistScorecard(
       const pomName = cleanName(draft.playerOfMatch);
       let playerOfMatchId: string | null = null;
       if (pomName) {
-        const resolved = resolver.lookup(pomName);
+        const resolved = resolver.lookup(pomName, [match.teamAId, match.teamBId]);
         if (resolved) {
           playerOfMatchId = resolved.id;
           touched.add(resolved.id);

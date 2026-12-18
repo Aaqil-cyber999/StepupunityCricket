@@ -14,7 +14,7 @@ import { config } from "../config.js";
 
 export const PHOTO_MESSAGES = {
   format: "Invalid file format. Please upload JPG, JPEG, PNG, or WEBP.",
-  tooLarge: "Image exceeds the 5 MB limit. Please choose a smaller image.",
+  tooLarge: "Image exceeds the 1 MB limit. Please reduce the image size and try again.",
   invalid: "This file is not a valid image. Please select another photo.",
   dimensions: "Image dimensions are too large. Please select a smaller image.",
   uploadFailed: "Photo upload failed. Please try again.",

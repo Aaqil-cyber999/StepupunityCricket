@@ -10,6 +10,7 @@ import { statsRouter } from "./admin/stats.js";
 import { settingsRouter } from "./admin/settings.js";
 import { adminUploadsRouter } from "./admin/uploads.js";
 import { applicationsRouter } from "./admin/applications.js";
+import { usersRouter } from "./admin/users.js";
 
 export const adminRouter = Router();
 
@@ -34,6 +35,7 @@ adminRouter.get("/summary", async (_req, res, next) => {
       liveMatches,
       completedMatches,
       pendingApplications,
+      pendingTeamApplications,
     ] = await Promise.all([
       prisma.tournament.count(),
       prisma.team.count(),
@@ -42,6 +44,7 @@ adminRouter.get("/summary", async (_req, res, next) => {
       prisma.match.count({ where: { status: "LIVE" } }),
       prisma.match.count({ where: { status: "COMPLETED" } }),
       prisma.playerApplication.count({ where: { status: "PENDING" } }),
+      prisma.teamApplication.count({ where: { status: "PENDING" } }),
     ]);
 
     res.set("Cache-Control", "no-store");
@@ -53,6 +56,7 @@ adminRouter.get("/summary", async (_req, res, next) => {
       liveMatches,
       completedMatches,
       pendingApplications,
+      pendingTeamApplications,
     });
   } catch (error) {
     next(error);
@@ -67,3 +71,4 @@ adminRouter.use("/groups", groupsRouter);
 adminRouter.use("/matches", matchesRouter);
 adminRouter.use("/stats", statsRouter);
 adminRouter.use("/settings", settingsRouter);
+adminRouter.use("/users", usersRouter);

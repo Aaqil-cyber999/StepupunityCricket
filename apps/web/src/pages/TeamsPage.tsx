@@ -24,9 +24,9 @@ type TeamRecord = {
   name: string
   short: string
   color: string
+  logoUrl?: string | null
   homeGround: string
   captain: string
-  coach: string
   about: string
   founded: number
   tournaments: number
@@ -159,7 +159,7 @@ export function TeamsPage() {
               id="tournament-select"
               value={selectedSlug || (tournaments[0]?.slug ?? '')}
               onChange={(e) => handleSelectTournament(e.target.value)}
-              className="flex h-10 min-w-[240px] rounded-lg border border-input bg-background px-3 py-2 text-sm"
+              className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm sm:min-w-[240px]"
             >
               {tournaments.map((t) => (
                 <option key={t.slug} value={t.slug}>{t.name}</option>
@@ -190,12 +190,21 @@ export function TeamsPage() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {displayedTeams.map((team) => (
-            <Link key={team.id} to={`/teams/${team.slug}`} className="pressable group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+            <Link key={team.id} to={`/teams/${team.slug}`} className="pressable group block min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
               <Card className="h-full transition-all group-hover:border-primary/40 group-hover:shadow-primary/10 group-hover:shadow-xl">
                 <CardHeader>
                   <div className="flex items-center gap-4">
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl text-2xl font-bold text-white shadow-sm" style={{ backgroundColor: team.color }} aria-hidden="true">
-                      {team.short}
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl text-2xl font-bold text-white shadow-sm" style={{ backgroundColor: team.color }} aria-hidden="true">
+                      {team.logoUrl ? (
+                        <img
+                          src={team.logoUrl}
+                          alt={`${team.name} logo`}
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        team.short
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <CardTitle className="flex items-center gap-1 group-hover:text-primary truncate">

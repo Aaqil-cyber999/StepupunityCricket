@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import sharp from "sharp";
+import { config } from "../config.js";
 import {
   PHOTO_MESSAGES,
   PhotoValidationError,
@@ -32,8 +33,8 @@ describe("playerPhoto validation & processing", () => {
     );
   });
 
-  it("rejects oversized buffers (> 5 MB)", async () => {
-    const hugeBuffer = Buffer.alloc(5 * 1024 * 1024 + 10);
+  it("rejects oversized buffers (> maxUploadBytes)", async () => {
+    const hugeBuffer = Buffer.alloc(config.maxUploadBytes + 10);
     await expect(processPlayerPhoto(hugeBuffer)).rejects.toThrow(
       new PhotoValidationError("FILE_TOO_LARGE", PHOTO_MESSAGES.tooLarge),
     );

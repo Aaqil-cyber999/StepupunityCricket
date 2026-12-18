@@ -1,10 +1,11 @@
 import { useMemo, useState, type FormEvent } from "react"
 import { Link } from "react-router-dom"
-import { CheckCircle2, Eye, Loader2, Plus, Radio, Trophy, Users } from "lucide-react"
+import { CheckCircle2, Eye, Loader2, Pencil, Plus, Radio, Trophy, Users } from "lucide-react"
 import { tournamentStatusTransitions } from "@stepup/shared"
 import type { TournamentStatus } from "@stepup/shared"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
@@ -16,6 +17,12 @@ import {
   AdminSelect,
   AdminTextarea,
 } from "@/components/admin/AdminUI"
+import {
+  ResponsiveModal,
+  ResponsiveModalBody,
+  ResponsiveModalFooter,
+  ResponsiveModalHeader,
+} from "@/components/ui/responsive-modal"
 import { DatePicker } from "@/components/admin/DatePicker"
 import { apiFetch } from "@/lib/api"
 import {
@@ -46,6 +53,7 @@ interface TournamentRow {
   oversPerInnings: number
   playersPerSide: number
   maxSquadSize: number
+  maxTeams?: number | null
   pointsForWin: number
   pointsForTie: number
   pointsForNoResult: number
@@ -68,6 +76,7 @@ interface TournamentForm {
   oversPerInnings: string
   playersPerSide: string
   maxSquadSize: string
+  maxTeams: string
   pointsForWin: string
   pointsForTie: string
   pointsForNoResult: string
@@ -84,12 +93,191 @@ function emptyForm(): TournamentForm {
     oversPerInnings: "20",
     playersPerSide: "11",
     maxSquadSize: "15",
+    maxTeams: "",
     pointsForWin: "2",
     pointsForTie: "1",
     pointsForNoResult: "0",
     status: "REGISTRATION_OPEN",
     notes: "",
   }
+}
+
+function tournamentToForm(tournament: TournamentRow): TournamentForm {
+  return {
+    name: tournament.name,
+    venue: tournament.venue,
+    startDate: toDateInput(tournament.startDate),
+    endDate: tournament.endDate ? toDateInput(tournament.endDate) : "",
+    oversPerInnings: String(tournament.oversPerInnings),
+    playersPerSide: String(tournament.playersPerSide),
+    maxSquadSize: String(tournament.maxSquadSize),
+    maxTeams: tournament.maxTeams ? String(tournament.maxTeams) : "",
+    pointsForWin: String(tournament.pointsForWin),
+    pointsForTie: String(tournament.pointsForTie),
+    pointsForNoResult: String(tournament.pointsForNoResult),
+    status: tournament.status === "DRAFT" ? "DRAFT" : "REGISTRATION_OPEN",
+    notes: tournament.notes ?? "",
+  }
+}
+
+function buildTournamentPayload(form: TournamentForm) {
+  return {
+    name: form.name.trim(),
+    venue: form.venue.trim(),
+    startDate: new Date(`${form.startDate}T00:00:00`).toISOString(),
+    endDate: form.endDate
+      ? new Date(`${form.endDate}T23:59:59`).toISOString()
+      : null,
+    oversPerInnings: Number(form.oversPerInnings),
+    playersPerSide: Number(form.playersPerSide),
+    maxSquadSize: Number(form.maxSquadSize),
+    maxTeams: form.maxTeams.trim() ? Number(form.maxTeams) : null,
+    pointsForWin: Number(form.pointsForWin),
+    pointsForTie: Number(form.pointsForTie),
+    pointsForNoResult: Number(form.pointsForNoResult),
+    notes: form.notes.trim() || undefined,
+  }
+}
+
+function TournamentPreferenceFields({
+  form,
+  onChange,
+  idPrefix,
+}: {
+  form: TournamentForm
+  onChange: <K extends keyof TournamentForm>(key: K, value: TournamentForm[K]) => void
+  idPrefix: string
+}) {
+  return (
+    <>
+      <AdminField label="Name" htmlFor={`${idPrefix}-name`}>
+        <Input
+          id={`${idPrefix}-name`}
+          value={form.name}
+          onChange={(event) => onChange("name", event.target.value)}
+          placeholder="Summer League 2026"
+          maxLength={120}
+          required
+        />
+      </AdminField>
+
+      <AdminField label="Venue" htmlFor={`${idPrefix}-venue`}>
+        <Input
+          id={`${idPrefix}-venue`}
+          value={form.venue}
+          onChange={(event) => onChange("venue", event.target.value)}
+          placeholder="Unity Ground A"
+          maxLength={160}
+          required
+        />
+      </AdminField>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <AdminField label="Start date" htmlFor={`${idPrefix}-start`}>
+          <DatePicker
+            id={`${idPrefix}-start`}
+            value={form.startDate}
+            onChange={(event) => onChange("startDate", event.target.value)}
+            required
+          />
+        </AdminField>
+        <AdminField label="End date" htmlFor={`${idPrefix}-end`} hint="Optional">
+          <DatePicker
+            id={`${idPrefix}-end`}
+            value={form.endDate}
+            onChange={(event) => onChange("endDate", event.target.value)}
+          />
+        </AdminField>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <AdminField label="Teams" htmlFor={`${idPrefix}-max-teams`}>
+          <Input
+            id={`${idPrefix}-max-teams`}
+            type="number"
+            min={2}
+            max={64}
+            placeholder="e.g. 8"
+            value={form.maxTeams}
+            onChange={(event) => onChange("maxTeams", event.target.value)}
+          />
+        </AdminField>
+        <AdminField label="Overs" htmlFor={`${idPrefix}-overs`}>
+          <Input
+            id={`${idPrefix}-overs`}
+            type="number"
+            min={1}
+            max={90}
+            value={form.oversPerInnings}
+            onChange={(event) => onChange("oversPerInnings", event.target.value)}
+          />
+        </AdminField>
+        <AdminField label="XI" htmlFor={`${idPrefix}-players`}>
+          <Input
+            id={`${idPrefix}-players`}
+            type="number"
+            min={2}
+            max={15}
+            value={form.playersPerSide}
+            onChange={(event) => onChange("playersPerSide", event.target.value)}
+          />
+        </AdminField>
+        <AdminField label="Squad" htmlFor={`${idPrefix}-squad`}>
+          <Input
+            id={`${idPrefix}-squad`}
+            type="number"
+            min={2}
+            max={30}
+            value={form.maxSquadSize}
+            onChange={(event) => onChange("maxSquadSize", event.target.value)}
+          />
+        </AdminField>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        <AdminField label="Win" htmlFor={`${idPrefix}-win`}>
+          <Input
+            id={`${idPrefix}-win`}
+            type="number"
+            min={0}
+            max={10}
+            value={form.pointsForWin}
+            onChange={(event) => onChange("pointsForWin", event.target.value)}
+          />
+        </AdminField>
+        <AdminField label="Tie" htmlFor={`${idPrefix}-tie`}>
+          <Input
+            id={`${idPrefix}-tie`}
+            type="number"
+            min={0}
+            max={10}
+            value={form.pointsForTie}
+            onChange={(event) => onChange("pointsForTie", event.target.value)}
+          />
+        </AdminField>
+        <AdminField label="No result" htmlFor={`${idPrefix}-nr`}>
+          <Input
+            id={`${idPrefix}-nr`}
+            type="number"
+            min={0}
+            max={10}
+            value={form.pointsForNoResult}
+            onChange={(event) => onChange("pointsForNoResult", event.target.value)}
+          />
+        </AdminField>
+      </div>
+
+      <AdminField label="Notes" htmlFor={`${idPrefix}-notes`} hint="Optional, max 4000 chars">
+        <AdminTextarea
+          id={`${idPrefix}-notes`}
+          value={form.notes}
+          onChange={(event) => onChange("notes", event.target.value)}
+          maxLength={4000}
+          rows={3}
+        />
+      </AdminField>
+    </>
+  )
 }
 
 function StatusControl({
@@ -202,6 +390,10 @@ export function AdminTournamentsPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [, setModeTick] = useState(0)
+  const [editingTournament, setEditingTournament] = useState<TournamentRow | null>(null)
+  const [editForm, setEditForm] = useState<TournamentForm>(emptyForm)
+  const [editSaving, setEditSaving] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
 
   const changeAccessMode = (tournamentId: string, mode: TournamentAccessMode) => {
     setTournamentAccessMode(tournamentId, mode)
@@ -225,6 +417,41 @@ export function AdminTournamentsPage() {
   const set = <K extends keyof TournamentForm>(key: K, value: TournamentForm[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }))
 
+  const setEdit = <K extends keyof TournamentForm>(key: K, value: TournamentForm[K]) =>
+    setEditForm((prev) => ({ ...prev, [key]: value }))
+
+  const openEditModal = (tournament: TournamentRow) => {
+    setEditError(null)
+    setEditForm(tournamentToForm(tournament))
+    setEditingTournament(tournament)
+  }
+
+  const handleEditSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!editingTournament) return
+    setEditError(null)
+
+    if (!editForm.name.trim() || !editForm.venue.trim() || !editForm.startDate) {
+      setEditError("Name, venue and start date are required.")
+      return
+    }
+
+    setEditSaving(true)
+    try {
+      await apiFetch(`/admin/tournaments/${editingTournament.id}`, {
+        method: "PATCH",
+        body: buildTournamentPayload(editForm),
+      })
+      setNotice(`Updated preferences for ${editForm.name.trim()}.`)
+      setEditingTournament(null)
+      reload()
+    } catch (caught) {
+      setEditError(errorMessage(caught))
+    } finally {
+      setEditSaving(false)
+    }
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setFormError(null)
@@ -240,20 +467,8 @@ export function AdminTournamentsPage() {
       await apiFetch("/admin/tournaments", {
         method: "POST",
         body: {
-          name: form.name.trim(),
-          venue: form.venue.trim(),
-          startDate: new Date(`${form.startDate}T00:00:00`).toISOString(),
-          endDate: form.endDate
-            ? new Date(`${form.endDate}T23:59:59`).toISOString()
-            : null,
-          oversPerInnings: Number(form.oversPerInnings),
-          playersPerSide: Number(form.playersPerSide),
-          maxSquadSize: Number(form.maxSquadSize),
-          pointsForWin: Number(form.pointsForWin),
-          pointsForTie: Number(form.pointsForTie),
-          pointsForNoResult: Number(form.pointsForNoResult),
+          ...buildTournamentPayload(form),
           status: form.status,
-          notes: form.notes.trim() || undefined,
         },
       })
       setForm(emptyForm())
@@ -267,21 +482,24 @@ export function AdminTournamentsPage() {
   }
 
   const tournaments = data?.items ?? []
+  const [confirmDelete, setConfirmDelete] = useState<TournamentRow | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
-  const deleteTournament = async (tournament: TournamentRow) => {
-    if (
-      !window.confirm(
-        `Delete ${tournament.name}? This cannot be undone. Tournaments with teams, matches or registrations cannot be deleted.`,
-      )
-    ) {
-      return
-    }
+  const deleteTournament = (tournament: TournamentRow) => {
+    setConfirmDelete(tournament)
+  }
 
+  const performDeleteTournament = async () => {
+    if (!confirmDelete) return
+    setDeleting(true)
     try {
-      await apiFetch(`/admin/tournaments/${tournament.id}`, { method: "DELETE" })
+      await apiFetch(`/admin/tournaments/${confirmDelete.id}`, { method: "DELETE" })
+      setConfirmDelete(null)
       reload()
     } catch (caught) {
       setFormError(errorMessage(caught))
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -353,6 +571,7 @@ export function AdminTournamentsPage() {
                     <div>
                       <div className="text-base font-semibold text-foreground">
                         {tournament._count.teams}
+                        {tournament.maxTeams ? ` / ${tournament.maxTeams}` : ""}
                       </div>
                       Teams
                     </div>
@@ -426,6 +645,15 @@ export function AdminTournamentsPage() {
                     </Link>
                   </Button>
                   <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openEditModal(tournament)}
+                  >
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+                  <Button
                     variant="destructive"
                     size="sm"
                     onClick={() => deleteTournament(tournament)}
@@ -490,7 +718,18 @@ export function AdminTournamentsPage() {
                 </AdminField>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <AdminField label="Teams" htmlFor="t-max-teams">
+                  <Input
+                    id="t-max-teams"
+                    type="number"
+                    min={2}
+                    max={64}
+                    placeholder="e.g. 8"
+                    value={form.maxTeams}
+                    onChange={(event) => set("maxTeams", event.target.value)}
+                  />
+                </AdminField>
                 <AdminField label="Overs" htmlFor="t-overs">
                   <Input
                     id="t-overs"
@@ -591,6 +830,60 @@ export function AdminTournamentsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <ResponsiveModal
+        open={Boolean(editingTournament)}
+        onClose={() => setEditingTournament(null)}
+        labelledBy="edit-tournament-title"
+      >
+        <ResponsiveModalHeader
+          onClose={() => setEditingTournament(null)}
+          closeLabel="Close edit tournament dialog"
+        >
+          <h2 id="edit-tournament-title" className="text-lg font-bold">
+            Edit tournament preferences
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Changes to overs or players per side update scheduled and live matches automatically.
+          </p>
+        </ResponsiveModalHeader>
+
+        <form onSubmit={handleEditSubmit} className="flex min-h-0 flex-1 flex-col">
+          <ResponsiveModalBody className="space-y-4">
+            {editError ? <AdminAlert>{editError}</AdminAlert> : null}
+            <TournamentPreferenceFields form={editForm} onChange={setEdit} idPrefix="edit-t" />
+          </ResponsiveModalBody>
+
+          <ResponsiveModalFooter>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingTournament(null)}
+                disabled={editSaving}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={editSaving}>
+                {editSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Save changes
+              </Button>
+            </div>
+          </ResponsiveModalFooter>
+        </form>
+      </ResponsiveModal>
+      <ConfirmDeleteDialog
+        open={Boolean(confirmDelete)}
+        title="Delete tournament?"
+        description={
+          confirmDelete
+            ? `Delete ${confirmDelete.name}? This cannot be undone. Tournaments with teams, matches or registrations cannot be deleted.`
+            : ""
+        }
+        busy={deleting}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => void performDeleteTournament()}
+      />
     </div>
   )
 }

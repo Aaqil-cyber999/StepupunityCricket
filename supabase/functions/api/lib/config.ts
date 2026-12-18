@@ -25,9 +25,13 @@ function cookieSameSite(value: string): CookieSameSite {
 
 const supabaseUrl = env("SUPABASE_URL").replace(/\/+$/, "");
 const supabaseServiceRoleKey = env("SUPABASE_SERVICE_ROLE_KEY");
+const rawJwtSecret = env("JWT_SECRET") || env("SUPABASE_JWT_SECRET");
+if (!rawJwtSecret && supabaseUrl) {
+  throw new Error("JWT_SECRET or SUPABASE_JWT_SECRET must be configured in production.");
+}
 
 export const config = {
-  jwtSecret: env("JWT_SECRET") || env("SUPABASE_JWT_SECRET") || "dev-only-insecure-secret-change-me-before-production",
+  jwtSecret: rawJwtSecret || "dev-only-insecure-secret-change-me-before-production",
   jwtExpiresIn: env("JWT_EXPIRES_IN", "30d"),
   cookieName: env("COOKIE_NAME", "su_session"),
   csrfCookieName: env("CSRF_COOKIE_NAME", "su_csrf"),
@@ -43,7 +47,10 @@ export const config = {
       "http://localhost:4173",
     ]),
   ),
-  maxUploadBytes: positiveInt(env("MAX_UPLOAD_BYTES"), 5 * 1024 * 1024),
+  maxUploadBytes: Math.min(
+    positiveInt(env("MAX_UPLOAD_BYTES"), 1 * 1024 * 1024),
+    1 * 1024 * 1024,
+  ),
   supabase: {
     url: supabaseUrl,
     serviceRoleKey: supabaseServiceRoleKey,

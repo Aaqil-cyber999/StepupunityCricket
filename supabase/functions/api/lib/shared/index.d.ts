@@ -871,6 +871,7 @@ declare const createTournamentInputSchema: z.ZodObject<{
     oversPerInnings: z.ZodDefault<z.ZodNumber>;
     playersPerSide: z.ZodDefault<z.ZodNumber>;
     maxSquadSize: z.ZodDefault<z.ZodNumber>;
+    maxTeams: z.ZodNullable<z.ZodOptional<z.ZodNumber>>;
     pointsForWin: z.ZodDefault<z.ZodNumber>;
     pointsForTie: z.ZodDefault<z.ZodNumber>;
     pointsForNoResult: z.ZodDefault<z.ZodNumber>;
@@ -889,6 +890,7 @@ declare const createTournamentInputSchema: z.ZodObject<{
     maxSquadSize: number;
     knockoutTeams: 0 | 2 | 4 | 8 | 16;
     endDate?: Date | null | undefined;
+    maxTeams?: number | null | undefined;
     notes?: string | undefined;
 }, {
     name: string;
@@ -902,6 +904,7 @@ declare const createTournamentInputSchema: z.ZodObject<{
     oversPerInnings?: number | undefined;
     playersPerSide?: number | undefined;
     maxSquadSize?: number | undefined;
+    maxTeams?: number | null | undefined;
     knockoutTeams?: 0 | 2 | 4 | 8 | 16 | undefined;
     notes?: string | undefined;
 }>;
@@ -915,6 +918,7 @@ declare const updateTournamentInputSchema: z.ZodObject<{
     oversPerInnings: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
     playersPerSide: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
     maxSquadSize: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
+    maxTeams: z.ZodOptional<z.ZodNullable<z.ZodOptional<z.ZodNumber>>>;
     pointsForWin: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
     pointsForTie: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
     pointsForNoResult: z.ZodOptional<z.ZodDefault<z.ZodNumber>>;
@@ -932,6 +936,7 @@ declare const updateTournamentInputSchema: z.ZodObject<{
     oversPerInnings?: number | undefined;
     playersPerSide?: number | undefined;
     maxSquadSize?: number | undefined;
+    maxTeams?: number | null | undefined;
     knockoutTeams?: 0 | 2 | 4 | 8 | 16 | undefined;
     notes?: string | undefined;
 }, {
@@ -946,6 +951,7 @@ declare const updateTournamentInputSchema: z.ZodObject<{
     oversPerInnings?: number | undefined;
     playersPerSide?: number | undefined;
     maxSquadSize?: number | undefined;
+    maxTeams?: number | null | undefined;
     knockoutTeams?: 0 | 2 | 4 | 8 | 16 | undefined;
     notes?: string | undefined;
 }>;

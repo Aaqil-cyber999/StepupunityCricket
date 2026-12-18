@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react"
 import { Link, NavLink } from "react-router-dom"
 import { Button } from "@/components/ui/button"
-import { PlusSquare, Share, UserPlus, X } from "lucide-react"
+import { PlusSquare, Share, Users, X } from "lucide-react"
 import { BrandLogoMark } from "@/components/brand/BrandLogo"
 import { BackButton } from "./BackButton"
 import { ThemeToggle } from "./ThemeToggle"
-import { RegisterPlayerDialog } from "@/components/RegisterPlayerDialog"
 import { IS_STATIC_DEMO } from "@/lib/env"
+import { useTeamAuth } from "@/lib/teamAuth"
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -33,11 +33,11 @@ function isStandaloneMode(): boolean {
 const INSTALL_DISMISSED_KEY = "stepup-install-dismissed"
 
 export function SiteHeader() {
-  const [registerOpen, setRegisterOpen] = useState(false)
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [showIosGuide, setShowIosGuide] = useState(false)
   const [showInstallBanner, setShowInstallBanner] = useState(false)
   const [isIos] = useState(() => isIosBrowser() && !isStandaloneMode())
+  const { team: loggedInTeam } = useTeamAuth()
 
   const isBannerDismissed = () => {
     try {
@@ -100,7 +100,7 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
+      <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 lg:gap-6">
             <BackButton hideOnHome className="-ml-2 shrink-0" />
@@ -173,42 +173,40 @@ export function SiteHeader() {
             </nav>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
+            {!IS_STATIC_DEMO ? (
+              <Button
+                variant="outline"
+                size="sm"
+                asChild
+                className="h-9 gap-1.5 border-primary/40 bg-primary/10 px-2.5 text-xs font-semibold text-primary hover:bg-primary/20"
+              >
+                <Link to="/my-team">
+                  <Users className="h-3.5 w-3.5 shrink-0" />
+                  <span className="whitespace-nowrap">
+                    {loggedInTeam?.shortName || "My Team"}
+                  </span>
+                </Link>
+              </Button>
+            ) : null}
             <ThemeToggle />
             {IS_STATIC_DEMO ? (
               <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
                 Static demo
               </span>
             ) : (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setRegisterOpen(true)}
-                  aria-label="Register as Player"
-                  className="gap-1.5 border-primary/40 text-xs font-semibold hover:border-primary"
-                >
-                  <UserPlus className="h-3.5 w-3.5 text-primary" />
-                  <span className="hidden sm:inline">Register as Player</span>
-                </Button>
-                <Button variant="ghost" size="sm" asChild className="hidden sm:flex text-xs">
-                  <Link to="/admin/login">Admin Login</Link>
-                </Button>
-              </>
+              <Button variant="ghost" size="sm" asChild className="hidden sm:flex text-xs">
+                <Link to="/admin/login">Admin Login</Link>
+              </Button>
             )}
           </div>
         </div>
       </header>
 
-      <RegisterPlayerDialog
-        open={registerOpen}
-        onClose={() => setRegisterOpen(false)}
-      />
-
       {showInstallBanner && !showIosGuide && (installPrompt || isIos) ? (
         <div
           role="region"
           aria-label="Install app"
-          className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-2xl border border-primary/30 bg-card/95 p-3.5 shadow-2xl backdrop-blur-md"
+          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 right-4 z-50 mx-auto max-w-md rounded-2xl border border-primary/30 bg-card/95 p-3.5 shadow-2xl backdrop-blur-md"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -251,11 +249,11 @@ export function SiteHeader() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="ios-install-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"
           onClick={() => setShowIosGuide(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl"
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

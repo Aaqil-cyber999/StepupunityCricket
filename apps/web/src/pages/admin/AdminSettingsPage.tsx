@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react"
-import { KeyRound, Loader2, Save, Settings } from "lucide-react"
+import { Download, KeyRound, Loader2, Save, Settings } from "lucide-react"
 import {
   teamBalancingModes,
   type SystemSettings,
@@ -16,6 +16,7 @@ import {
   AdminPageHeader,
   AdminSelect,
 } from "@/components/admin/AdminUI"
+import { AdminAccountsCard } from "@/components/admin/AdminAccountsCard"
 import { apiFetch } from "@/lib/api"
 import { errorMessage, formatDate, useAdminQuery } from "@/lib/adminApi"
 import { useAdminAuth } from "@/lib/adminAuth"
@@ -124,6 +125,34 @@ export function AdminSettingsPage() {
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [changing, setChanging] = useState(false)
+  const [backingUp, setBackingUp] = useState(false)
+  const [backupError, setBackupError] = useState<string | null>(null)
+
+  const handleDownloadBackup = async () => {
+    if (backingUp) return
+    setBackupError(null)
+    setBackingUp(true)
+    try {
+      const payload = await apiFetch<{ exportedAt: string; tables: Record<string, unknown[]> }>(
+        "/admin/settings/backup",
+      )
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json",
+      })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement("a")
+      anchor.href = url
+      anchor.download = `stepup-db-backup-${payload.exportedAt.slice(0, 10)}.json`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+    } catch (caught) {
+      setBackupError(errorMessage(caught, "Could not export database backup."))
+    } finally {
+      setBackingUp(false)
+    }
+  }
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [passwordNotice, setPasswordNotice] = useState<string | null>(null)
 
@@ -414,6 +443,7 @@ export function AdminSettingsPage() {
           </form>
 
           <div className="space-y-4">
+            <AdminAccountsCard />
             <Card className="h-fit">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
@@ -510,6 +540,35 @@ export function AdminSettingsPage() {
                 ) : null}
               </CardContent>
             </Card>
+
+            {canEdit ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Database backup</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <p className="text-xs text-muted-foreground">
+                    Download a complete JSON snapshot of all tournaments, teams, players,
+                    matches, scorecards, standings, and custom fixtures.
+                  </p>
+                  {backupError ? <AdminAlert tone="error">{backupError}</AdminAlert> : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full gap-2"
+                    disabled={backingUp}
+                    onClick={() => void handleDownloadBackup()}
+                  >
+                    {backingUp ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4" />
+                    )}
+                    {backingUp ? "Exporting backup…" : "Download Full Backup (JSON)"}
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : null}
           </div>
         </div>
       ) : null}

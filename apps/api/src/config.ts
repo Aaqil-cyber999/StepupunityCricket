@@ -80,8 +80,8 @@ export const config = {
   corsOrigins,
   /** Absolute directory used when Supabase Storage is not configured. */
   uploadDir: path.resolve(apiRoot, process.env.UPLOAD_DIR?.trim() || "uploads"),
-  /** Hard limit for a single uploaded photo (5 MB by default). */
-  maxUploadBytes: positiveInt(process.env.MAX_UPLOAD_BYTES, 5 * 1024 * 1024),
+  /** Hard limit for a single uploaded photo (1 MB by default). */
+  maxUploadBytes: positiveInt(process.env.MAX_UPLOAD_BYTES, 1 * 1024 * 1024),
   supabase: {
     url: supabaseUrl,
     serviceRoleKey: supabaseServiceRoleKey,

@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Clock,
   Loader2,
+  Pencil,
   Phone,
   Plus,
   Shield,
@@ -19,8 +20,10 @@ import {
 import type { PlayingRole } from "@stepup/shared"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { PlayerPhotoUpload } from "@/components/PlayerPhotoUpload"
 import {
   AdminAlert,
   AdminEmpty,
@@ -55,6 +58,7 @@ interface TeamRow {
   name: string
   shortName: string | null
   colorHex: string
+  logoUrl?: string | null
   tournament: { id: string; name: string; maxSquadSize: number }
   captain: TeamPlayer | null
   viceCaptain: TeamPlayer | null
@@ -127,7 +131,13 @@ function TeamCard({
   setNotice: (value: string | null) => void
 }) {
   const [playerToAdd, setPlayerToAdd] = useState("")
+  const [editing, setEditing] = useState(false)
+  const [editName, setEditName] = useState(team.name)
+  const [editShortName, setEditShortName] = useState(team.shortName ?? "")
+  const [editColorHex, setEditColorHex] = useState(team.colorHex)
   const [busy, setBusy] = useState(false)
+  const [confirmRemovePlayer, setConfirmRemovePlayer] = useState<TeamPlayer | null>(null)
+  const [confirmDeleteTeam, setConfirmDeleteTeam] = useState(false)
 
   const memberIds = new Set(team.memberships.map((membership) => membership.player.id))
   const available = players.filter(
@@ -164,13 +174,19 @@ function TeamCard({
   }
 
   const removeMember = (player: TeamPlayer) => {
-    if (!window.confirm(`Remove ${playerName(player)} from ${team.name}?`)) return
+    setConfirmRemovePlayer(player)
+  }
+
+  const performRemoveMember = () => {
+    if (!confirmRemovePlayer) return
+    const target = confirmRemovePlayer
+    setConfirmRemovePlayer(null)
     void run(
       () =>
-        apiFetch(`/admin/teams/${team.id}/members/${player.id}`, {
+        apiFetch(`/admin/teams/${team.id}/members/${target.id}`, {
           method: "DELETE",
         }),
-      `${playerName(player)} removed from ${team.name}.`,
+      `${playerName(target)} removed from ${team.name}.`,
     )
   }
 
@@ -188,14 +204,33 @@ function TeamCard({
     )
   }
 
-  const deleteTeam = () => {
-    if (
-      !window.confirm(
-        `Delete ${team.name}? This cannot be undone. Teams used by a match cannot be deleted.`,
-      )
-    ) {
+  const saveTeamDetails = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const trimmedName = editName.trim()
+    if (!trimmedName) {
+      setError("Team name is required.")
       return
     }
+    const trimmedShort = editShortName.trim().toUpperCase()
+    void run(async () => {
+      await apiFetch(`/admin/teams/${team.id}`, {
+        method: "PATCH",
+        body: {
+          name: trimmedName,
+          shortName: trimmedShort || null,
+          colorHex: editColorHex,
+        },
+      })
+      setEditing(false)
+    }, `${trimmedName} updated.`)
+  }
+
+  const deleteTeam = () => {
+    setConfirmDeleteTeam(true)
+  }
+
+  const performDeleteTeam = () => {
+    setConfirmDeleteTeam(false)
     void run(
       () => apiFetch(`/admin/teams/${team.id}`, { method: "DELETE" }),
       `${team.name} deleted.`,
@@ -207,11 +242,17 @@ function TeamCard({
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-3">
-            <span
-              className="h-9 w-9 shrink-0 rounded-lg"
+            <div
+              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xs font-bold text-white"
               style={{ backgroundColor: team.colorHex }}
               aria-hidden="true"
-            />
+            >
+              {team.logoUrl ? (
+                <img src={team.logoUrl} alt={`${team.name} logo`} className="h-full w-full object-cover" />
+              ) : (
+                team.shortName || team.name.slice(0, 2).toUpperCase()
+              )}
+            </div>
             <div className="min-w-0">
               <CardTitle className="truncate text-lg">
                 {team.name}
@@ -227,19 +268,118 @@ function TeamCard({
               </p>
             </div>
           </div>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={deleteTeam}
-            disabled={busy}
-            aria-label={`Delete ${team.name}`}
-            className="text-muted-foreground hover:text-destructive"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => {
+                setEditName(team.name)
+                setEditShortName(team.shortName ?? "")
+                setEditColorHex(team.colorHex)
+                setEditing((prev) => !prev)
+              }}
+              disabled={busy}
+              aria-label={`Edit ${team.name}`}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={deleteTeam}
+              disabled={busy}
+              aria-label={`Delete ${team.name}`}
+              className="text-muted-foreground hover:text-destructive"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
+        {editing ? (
+          <form
+            onSubmit={saveTeamDetails}
+            className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3"
+          >
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <AdminField label="Team name" htmlFor={`edit-name-${team.id}`} className="sm:col-span-2">
+                <Input
+                  id={`edit-name-${team.id}`}
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  maxLength={60}
+                  required
+                />
+              </AdminField>
+              <AdminField label="Short code" htmlFor={`edit-short-${team.id}`}>
+                <Input
+                  id={`edit-short-${team.id}`}
+                  value={editShortName}
+                  onChange={(e) => setEditShortName(e.target.value.toUpperCase())}
+                  maxLength={6}
+                  placeholder="UST"
+                />
+              </AdminField>
+            </div>
+            <AdminField label="Team colour" htmlFor={`edit-color-${team.id}`}>
+              <div className="flex items-center gap-2">
+                <input
+                  id={`edit-color-${team.id}`}
+                  type="color"
+                  value={editColorHex}
+                  onChange={(e) => setEditColorHex(e.target.value)}
+                  className="h-9 w-12 cursor-pointer rounded border border-input bg-background p-1"
+                />
+                <Input
+                  value={editColorHex}
+                  onChange={(e) => setEditColorHex(e.target.value)}
+                  pattern="^#[0-9a-fA-F]{6}$"
+                  maxLength={7}
+                  className="h-9 flex-1 font-mono text-xs"
+                />
+              </div>
+            </AdminField>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditing(false)}
+                disabled={busy}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={busy || !editName.trim()}>
+                {busy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                Save
+              </Button>
+            </div>
+          </form>
+        ) : null}
+        <AdminField label="Team picture" htmlFor={`logo-${team.id}`}>
+          <PlayerPhotoUpload
+            value={team.logoUrl || undefined}
+            name={team.name}
+            scope="admin"
+            onChange={async (url) => {
+              setError(null)
+              setBusy(true)
+              try {
+                await apiFetch(`/admin/teams/${team.id}`, {
+                  method: "PATCH",
+                  body: { logoUrl: url ?? null },
+                })
+                onChanged()
+              } catch (caught) {
+                setError(errorMessage(caught))
+              } finally {
+                setBusy(false)
+              }
+            }}
+          />
+        </AdminField>
         <div className="grid grid-cols-2 gap-2">
           <AdminField label="Captain" htmlFor={`captain-${team.id}`}>
             <AdminSelect
@@ -354,6 +494,27 @@ function TeamCard({
           </Button>
         </div>
       </CardContent>
+      <ConfirmDeleteDialog
+        open={Boolean(confirmRemovePlayer)}
+        title="Remove player from team?"
+        description={
+          confirmRemovePlayer
+            ? `Remove ${playerName(confirmRemovePlayer)} from ${team.name}?`
+            : ""
+        }
+        confirmLabel="Remove"
+        busy={busy}
+        onCancel={() => setConfirmRemovePlayer(null)}
+        onConfirm={performRemoveMember}
+      />
+      <ConfirmDeleteDialog
+        open={confirmDeleteTeam}
+        title="Delete team?"
+        description={`Delete ${team.name}? This cannot be undone. Teams used by a match cannot be deleted.`}
+        busy={busy}
+        onCancel={() => setConfirmDeleteTeam(false)}
+        onConfirm={performDeleteTeam}
+      />
     </Card>
   )
 }
@@ -429,6 +590,7 @@ export function AdminTeamsPage() {
       applicationsQuery.reload()
       teamsQuery.reload()
       playersQuery.reload()
+      window.dispatchEvent(new CustomEvent("stepup:admin-summary-changed"))
     } catch (caught) {
       setFormError(errorMessage(caught))
     } finally {

@@ -70,7 +70,7 @@ export async function storePlayerPhotoFromContext(
     return c.json(
       {
         error: "FILE_TOO_LARGE",
-        message: "Photo must be smaller than 5 MB.",
+        message: "Image exceeds the 1 MB limit. Please reduce the image size and try again.",
       },
       413,
     );
@@ -127,7 +127,7 @@ export async function storePlayerPhotoFromContext(
 export async function handlePlayerPhotoUpload(c: Context) {
   const result = await storePlayerPhotoFromContext(c);
   if (result instanceof Response) return result;
-  return c.json({ ok: true, photoUrl: result.url }, 201);
+  return c.json({ ok: true, url: result.url, photoUrl: result.url }, 201);
 }
 
 export async function deleteStoredPhoto(url: string): Promise<void> {

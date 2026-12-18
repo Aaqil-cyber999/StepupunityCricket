@@ -524,8 +524,6 @@ async function knockoutMatchCount(tournamentId: string): Promise<number> {
   return rows.length;
 }
 
-const groupName = (index: number) => `Group ${String.fromCharCode(65 + index)}`;
-
 function roundRobin(teamIds: string[]): Array<Array<[string, string]>> {
   const slots: Array<string | null> = [...teamIds];
   if (slots.length % 2 === 1) slots.push(null);
@@ -561,20 +559,37 @@ function planFixtures(
   groups: Array<{ id: string; teams: Array<{ teamId: string }> }>,
 ): PlannedFixture[] {
   const fixtures: PlannedFixture[] = [];
+  const groupRounds = groups.map((group) => ({
+    groupId: group.id,
+    rounds: roundRobin(group.teams.map((entry) => entry.teamId)),
+  }));
 
-  for (const group of groups) {
-    const teamIds = group.teams.map((entry) => entry.teamId);
-    const rounds = roundRobin(teamIds);
-    rounds.forEach((pairs, roundIndex) => {
-      for (const [teamAId, teamBId] of pairs) {
+  const maxRounds = Math.max(
+    0,
+    ...groupRounds.map((entry) => entry.rounds.length),
+  );
+
+  // Schedule round-by-round and interleave across groups so Round 1 finishes
+  // across all groups (e.g. Group A #1, Group B #1, Group A #2, Group B #2)
+  // before Round 2 begins.
+  for (let roundIndex = 0; roundIndex < maxRounds; roundIndex += 1) {
+    const maxPairsInRound = Math.max(
+      0,
+      ...groupRounds.map((entry) => entry.rounds[roundIndex]?.length ?? 0),
+    );
+    for (let pairIndex = 0; pairIndex < maxPairsInRound; pairIndex += 1) {
+      for (const entry of groupRounds) {
+        const pair = entry.rounds[roundIndex]?.[pairIndex];
+        if (!pair) continue;
+        const [teamAId, teamBId] = pair;
         fixtures.push({
-          groupId: group.id,
+          groupId: entry.groupId,
           round: roundIndex + 1,
           teamAId,
           teamBId,
         });
       }
-    });
+    }
   }
 
   return fixtures;

@@ -1,8 +1,9 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom"
 import {
   ClipboardList,
   ExternalLink,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -18,6 +19,7 @@ import { BrandLogoMark } from "@/components/brand/BrandLogo"
 import { BackButton } from "@/components/layout/BackButton"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { useAdminAuth } from "@/lib/adminAuth"
+import { apiFetch } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 const navItems = [
@@ -25,11 +27,18 @@ const navItems = [
   { to: "/admin/matches", label: "Matches & Scoring", icon: ClipboardList },
   { to: "/admin/players", label: "Players", icon: Users },
   { to: "/admin/teams", label: "Teams", icon: Users },
+  { to: "/admin/team-logins", label: "Create Team Login", icon: KeyRound },
   { to: "/admin/tournaments", label: "Tournaments", icon: Trophy },
   { to: "/admin/settings", label: "Settings", icon: Settings },
 ]
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({
+  onNavigate,
+  pendingTeamsCount = 0,
+}: {
+  onNavigate?: () => void
+  pendingTeamsCount?: number
+}) {
   const { user } = useAdminAuth()
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
@@ -70,6 +79,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Admin">
         {navItems.map((item) => {
           const Icon = item.icon
+          const badgeCount = item.to === "/admin/teams" ? pendingTeamsCount : 0
           return (
             <NavLink
               key={item.to}
@@ -85,7 +95,15 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               }
             >
               <Icon className="h-4 w-4 shrink-0" />
-              <span className="truncate">{item.label}</span>
+              <span className="flex-1 truncate">{item.label}</span>
+              {badgeCount > 0 ? (
+                <span
+                  className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-bold leading-none text-primary-foreground"
+                  title={`${badgeCount} pending team registration${badgeCount === 1 ? "" : "s"}`}
+                >
+                  {badgeCount}
+                </span>
+              ) : null}
             </NavLink>
           )
         })}
@@ -125,12 +143,46 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [pendingTeamsCount, setPendingTeamsCount] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    const loadSummary = async () => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return
+      try {
+        const res = await apiFetch<{ pendingTeamApplications?: number }>("/admin/summary")
+        if (active) setPendingTeamsCount(Number(res.pendingTeamApplications ?? 0))
+      } catch {
+        // Ignore transient errors in sidebar badge polling.
+      }
+    }
+
+    void loadSummary()
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadSummary()
+    }, 30_000)
+    const onFocus = () => {
+      if (document.visibilityState === "visible") void loadSummary()
+    }
+    const onSummaryChanged = () => void loadSummary()
+
+    window.addEventListener("focus", onFocus)
+    document.addEventListener("visibilitychange", onFocus)
+    window.addEventListener("stepup:admin-summary-changed", onSummaryChanged)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      window.removeEventListener("focus", onFocus)
+      document.removeEventListener("visibilitychange", onFocus)
+      window.removeEventListener("stepup:admin-summary-changed", onSummaryChanged)
+    }
+  }, [])
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-dvh bg-background">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-border bg-card md:block">
-        <SidebarContent />
+        <SidebarContent pendingTeamsCount={pendingTeamsCount} />
       </aside>
 
       {/* Mobile drawer */}
@@ -142,35 +194,45 @@ export function AdminLayout() {
             className="absolute inset-0 bg-black/60"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r border-border bg-card shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 flex h-dvh w-72 max-w-[85vw] flex-col border-r border-border bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl">
             <div className="flex justify-end p-2">
               <Button
                 variant="ghost"
                 size="icon"
+                className="h-11 w-11"
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close menu"
               >
                 <X className="h-5 w-5" />
               </Button>
             </div>
-            <div className="-mt-10 h-[calc(100%-0.5rem)]">
-              <SidebarContent onNavigate={() => setMobileOpen(false)} />
+            <div className="-mt-11 min-h-0 flex-1 overflow-y-auto">
+              <SidebarContent
+                pendingTeamsCount={pendingTeamsCount}
+                onNavigate={() => setMobileOpen(false)}
+              />
             </div>
           </aside>
         </div>
       ) : null}
 
       <div className="md:pl-64">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-6">
+        <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 border-b border-border bg-background/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-6">
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden"
+              className="relative h-11 w-11 md:hidden"
               onClick={() => setMobileOpen(true)}
               aria-label="Open admin menu"
             >
               <Menu className="h-5 w-5" />
+              {pendingTeamsCount > 0 ? (
+                <span
+                  aria-label={`${pendingTeamsCount} pending team registrations`}
+                  className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background"
+                />
+              ) : null}
             </Button>
             <BackButton className="-ml-2" />
             <Badge variant="success" className="gap-1">

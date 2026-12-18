@@ -8,14 +8,14 @@ import { apiFetch, apiUrl, getAuthToken, getCsrfToken } from "@/lib/api"
 // resizes to 1024px WebP regardless of what the browser sends.
 // ---------------------------------------------------------------------------
 
-export const PHOTO_MAX_BYTES = 5 * 1024 * 1024
+export const PHOTO_MAX_BYTES = 1 * 1024 * 1024
 export const PHOTO_MAX_DIMENSION = 6_000
 export const PHOTO_MAX_PIXELS = 36_000_000
 export const PHOTO_OUTPUT_DIMENSION = 1_024
 
 export const PHOTO_VALIDATION_MESSAGES = {
   format: "Invalid file format. Please upload JPG, JPEG, PNG, or WEBP.",
-  tooLarge: "Image exceeds the 5 MB limit. Please choose a smaller image.",
+  tooLarge: "Image exceeds the 1 MB limit. Please reduce the image size and try again.",
   invalid: "This file is not a valid image. Please select another photo.",
   dimensions: "Image dimensions are too large. Please select a smaller image.",
 } as const
@@ -109,7 +109,7 @@ async function compress(
   const width = image.naturalWidth
   const height = image.naturalHeight
   const largestSide = Math.max(width, height)
-  const needsResize = largestSide > PHOTO_OUTPUT_DIMENSION || file.size > 1.5 * 1024 * 1024
+  const needsResize = largestSide > PHOTO_OUTPUT_DIMENSION || file.size > 1 * 1024 * 1024
 
   if (!needsResize) {
     return {
@@ -228,6 +228,7 @@ export interface UploadedPhoto {
 
 interface UploadResponse {
   url?: string
+  photoUrl?: string
   message?: string
   error?: string
   width?: number
@@ -284,9 +285,10 @@ export function uploadPlayerPhoto(
         payload = null
       }
 
-      if (xhr.status >= 200 && xhr.status < 300 && payload?.url) {
+      const uploadedUrl = payload?.url ?? payload?.photoUrl
+      if (xhr.status >= 200 && xhr.status < 300 && uploadedUrl) {
         onProgress?.(100)
-        resolve({ url: payload.url, width: payload.width, height: payload.height })
+        resolve({ url: uploadedUrl, width: payload?.width, height: payload?.height })
         return
       }
 

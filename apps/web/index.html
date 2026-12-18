@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Live cricket scores, scorecards, standings, leaderboards and player statistics for Step Up Unity Sports." />
     <meta name="theme-color" content="#071011" />
     <script>
@@ -32,9 +32,57 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+      #su-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        width: 100%;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: #071011;
+        color: #f4f7f5;
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+      }
+      html[data-theme="light"] #su-loader {
+        background: #efe6d6;
+        color: #16241f;
+      }
+      @keyframes su-bat-swing {
+        0%, 100% { transform: rotate(-18deg); }
+        50% { transform: rotate(16deg); }
+      }
+      @keyframes su-ball-bounce {
+        0%, 100% { transform: translate(0, 0); }
+        50% { transform: translate(14px, -16px); }
+      }
+      .su-bat { transform-origin: 28px 12px; animation: su-bat-swing 1.1s ease-in-out infinite; }
+      .su-ball { animation: su-ball-bounce 1.1s ease-in-out infinite; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="su-loader" role="status" aria-label="Loading Step Up Unity Sports">
+        <svg width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+          <g class="su-bat">
+            <rect x="25" y="10" width="6" height="15" rx="2" fill="#d97706" />
+            <rect x="22" y="24" width="12" height="30" rx="4" fill="#f59e0b" />
+            <line x1="28" y1="26" x2="28" y2="52" stroke="#b45309" stroke-width="2" />
+          </g>
+          <g class="su-ball">
+            <circle cx="45" cy="48" r="8" fill="#ef4444" />
+            <path d="M39 45 C43 48, 47 48, 51 45" stroke="#fecaca" stroke-width="1.5" stroke-linecap="round" />
+          </g>
+        </svg>
+        <div style="font-size:13px;font-weight:600;letter-spacing:0.04em;opacity:0.85;">
+          Step Up Unity Sports
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

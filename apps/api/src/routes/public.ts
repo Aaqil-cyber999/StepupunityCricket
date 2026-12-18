@@ -180,6 +180,7 @@ type PlayerHistoryRow = {
 };
 
 interface PlayerHistory {
+  thirties: number;
   recent: Array<{
     date: string;
     opponent: string;
@@ -293,7 +294,17 @@ async function loadPlayerHistory(playerId: string): Promise<PlayerHistory> {
     }
   }
 
+  const thirties = selections.reduce((count, selection) => {
+    if (selection.match.status !== "COMPLETED") return count;
+    const runs = selection.match.battingEntries.reduce(
+      (sum, entry) => sum + Number(entry.runs ?? 0),
+      0,
+    );
+    return runs >= 30 && runs < 50 ? count + 1 : count;
+  }, 0);
+
   return {
+    thirties,
     recent: rows.slice(0, 10).map((row) => ({
       date: row.scheduledAt
         ? new Date(row.scheduledAt).toISOString().slice(0, 10)
@@ -434,7 +445,8 @@ function toPublicPlayer(
       highScore: `${Number(cache.highScore ?? 0)}${cache.highScoreNotOut ? "*" : ""}`,
       average,
       strikeRate,
-      fifties: Number(cache.fifties ?? 0),
+      thirties: history?.thirties ?? 0,
+      fifties: Number(cache.fifties ?? 0) + Number(cache.hundreds ?? 0),
       hundreds: Number(cache.hundreds ?? 0),
       fours: Number(cache.fours ?? 0),
       sixes: Number(cache.sixes ?? 0),
@@ -514,10 +526,10 @@ publicRouter.get("/teams", async (_req, res, next) => {
       name: team.name,
       short: team.shortName ?? team.name.slice(0, 3).toUpperCase(),
       color: team.colorHex,
+      logoUrl: team.logoUrl ?? undefined,
       founded: 2024,
       homeGround: team.tournament?.venue ?? "Main Stadium",
       captain: team.captain ? playerName(team.captain) : "TBC",
-      coach: "Head Coach",
       about: `${team.name} is a registered team for ${team.tournament?.name ?? "the current season"}.`,
       tournaments: 1,
       squadSize: team.memberships.length,
@@ -582,10 +594,10 @@ publicRouter.get("/teams/:slug", async (req, res, next) => {
       name: item.name,
       short: item.shortName ?? item.name.slice(0, 3).toUpperCase(),
       color: item.colorHex,
+      logoUrl: item.logoUrl ?? undefined,
       founded: 2024,
       homeGround: item.tournament?.venue ?? "Main Stadium",
       captain: item.captain ? playerName(item.captain) : "TBC",
-      coach: "Head Coach",
       about: `${item.name} is a registered team for ${item.tournament?.name ?? "the current season"}.`,
       tournaments: 1,
       squadSize: item.memberships.length,
@@ -598,6 +610,7 @@ publicRouter.get("/teams/:slug", async (req, res, next) => {
         id: membership.player.id,
         name: playerName(membership.player),
         role: membership.player.playingRole,
+        photoUrl: membership.player.photoUrl ?? undefined,
         stats: {
           runs: Number(membership.player.statCache?.runs ?? 0),
           wickets: Number(membership.player.statCache?.wickets ?? 0),

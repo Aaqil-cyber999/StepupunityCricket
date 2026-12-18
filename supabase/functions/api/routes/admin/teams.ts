@@ -1,7 +1,9 @@
 import { Hono } from "hono";
-import { and, asc, desc, eq, ilike, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
+import { battingStyleSchema, bowlingStyleSchema } from "@stepup/shared";
 import { db, schema } from "../../lib/db/client.ts";
+import { deleteStoredPhoto } from "../../lib/photoUpload.ts";
 import type { AppVariables } from "../../lib/requireAdmin.ts";
 import { fail, invalidInput, recordAudit } from "./shared.ts";
 
@@ -16,6 +18,7 @@ const createTeamSchema = z.object({
   name: z.string().trim().min(1).max(60),
   shortName: z.string().trim().min(1).max(6).optional().nullable(),
   colorHex: colorSchema.default("#22c55e"),
+  logoUrl: z.string().trim().max(500).nullable().optional(),
   captainPlayerId: z.string().min(1).nullable().optional(),
   viceCaptainPlayerId: z.string().min(1).nullable().optional(),
 });
@@ -24,6 +27,7 @@ const updateTeamSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   shortName: z.string().trim().min(1).max(6).nullable().optional(),
   colorHex: colorSchema.optional(),
+  logoUrl: z.string().trim().max(500).nullable().optional(),
   captainPlayerId: z.string().min(1).nullable().optional(),
   viceCaptainPlayerId: z.string().min(1).nullable().optional(),
 });
@@ -37,6 +41,8 @@ const squadPlayerJsonSchema = z.object({
   playingRole: z
     .enum(["BATTER", "BOWLER", "ALL_ROUNDER", "WICKET_KEEPER"])
     .default("ALL_ROUNDER"),
+  battingStyle: battingStyleSchema.default("RIGHT_HAND"),
+  bowlingStyle: bowlingStyleSchema.default("NONE"),
   photoUrl: z.string().trim().max(500).nullable().optional(),
 });
 
@@ -169,8 +175,8 @@ teamsRouter.post("/applications/:id/accept", async (c) => {
       lastName: captainSplit.lastName,
       displayName: application.captainDisplayName || application.captainName,
       playingRole: application.captainRole,
-      battingStyle: "RIGHT_HAND",
-      bowlingStyle: "NONE",
+      battingStyle: application.captainBattingStyle ?? "RIGHT_HAND",
+      bowlingStyle: application.captainBowlingStyle ?? "NONE",
       photoUrl: application.captainPhotoUrl,
       bio: `Team registration contact: ${application.contactNumber} | Team: ${application.teamName} (${application.playerCount} players)`,
       updatedAt: now,
@@ -212,8 +218,8 @@ teamsRouter.post("/applications/:id/accept", async (c) => {
         lastName: split.lastName,
         displayName: entry.displayName || entry.fullName,
         playingRole: entry.playingRole,
-        battingStyle: "RIGHT_HAND",
-        bowlingStyle: "NONE",
+        battingStyle: entry.battingStyle,
+        bowlingStyle: entry.bowlingStyle,
         photoUrl: entry.photoUrl ?? null,
         bio: entry.contactNumber
           ? `Contact: ${entry.contactNumber} | Team: ${application.teamName}`
@@ -262,36 +268,22 @@ teamsRouter.post("/applications/:id/reject", async (c) => {
   const id = c.req.param("id");
   const application = await db.query.teamApplications.findFirst({
     where: eq(schema.teamApplications.id, id),
-    columns: { id: true },
+    columns: { id: true, captainPhotoUrl: true, playersJson: true },
   });
   if (!application) return fail(c, 404, "NOT_FOUND", "Team application not found.");
 
-  const body = await c.req.json().catch(() => null);
-  const reviewNotes =
-    typeof body?.reviewNotes === "string"
-      ? body.reviewNotes.trim().slice(0, 500) || null
-      : null;
+  const photosToDelete: Array<string | null | undefined> = [application.captainPhotoUrl];
+  if (Array.isArray(application.playersJson)) {
+    for (const p of application.playersJson) {
+      if (p && typeof p === "object" && "photoUrl" in p && typeof p.photoUrl === "string") {
+        photosToDelete.push(p.photoUrl);
+      }
+    }
+  }
 
-  const now = new Date();
-  await db.transaction(async (tx) => {
-    await tx
-      .update(schema.teamApplications)
-      .set({
-        status: "REJECTED",
-        reviewedAt: now,
-        reviewedBy: c.get("adminUser")?.username ?? "admin",
-        reviewNotes,
-        updatedAt: now,
-      })
-      .where(eq(schema.teamApplications.id, id));
-
-    await recordAudit(tx, c, {
-      action: "TEAM_APPLICATION_REJECTED",
-      entityType: "TeamApplication",
-      entityId: id,
-      after: { status: "REJECTED", reviewNotes },
-    });
-  });
+  await db.delete(schema.teamApplications).where(eq(schema.teamApplications.id, id));
+  await Promise.allSettled(photosToDelete.map((url) => deleteStoredPhoto(url)));
+  await recordAudit(c, "TEAM_APPLICATION_REJECTED", "TeamApplication", id);
 
   return c.json({ ok: true });
 });
@@ -395,6 +387,7 @@ teamsRouter.post("/", async (c) => {
     name: data.name,
     shortName: data.shortName || null,
     colorHex: data.colorHex,
+    logoUrl: data.logoUrl || null,
     captainPlayerId: data.captainPlayerId ?? null,
     viceCaptainPlayerId: data.viceCaptainPlayerId ?? null,
     createdAt: now,
@@ -458,9 +451,18 @@ teamsRouter.patch("/:id", async (c) => {
     .set({
       ...data,
       shortName: data.shortName === undefined ? undefined : data.shortName || null,
+      logoUrl: data.logoUrl === undefined ? undefined : data.logoUrl || null,
       updatedAt: new Date(),
     })
     .where(eq(schema.teams.id, existing.id));
+
+  if (
+    data.logoUrl !== undefined &&
+    existing.logoUrl &&
+    existing.logoUrl !== (data.logoUrl || null)
+  ) {
+    await deleteStoredPhoto(existing.logoUrl);
+  }
 
   const team = await loadTeamWithDetails(existing.id);
   await recordAudit(c, "TEAM_UPDATE", "Team", existing.id, {
@@ -606,11 +608,14 @@ teamsRouter.delete("/:id/members/:playerId", async (c) => {
 });
 
 teamsRouter.delete("/:id", async (c) => {
+  try {
+    const teamId = c.req.param("id");
   const team = await db.query.teams.findFirst({
-    where: eq(schema.teams.id, c.req.param("id")),
+    where: eq(schema.teams.id, teamId),
     with: {
       matches_teamAId: { columns: { id: true } },
       matches_teamBId: { columns: { id: true } },
+      teamMemberships: { columns: { playerId: true } },
     },
   });
   if (!team) return fail(c, 404, "NOT_FOUND", "Team not found.");
@@ -623,7 +628,111 @@ teamsRouter.delete("/:id", async (c) => {
     );
   }
 
-  await db.delete(schema.teams).where(eq(schema.teams.id, team.id));
-  await recordAudit(c, "TEAM_DELETE", "Team", team.id, { before: team });
+  const candidatePlayerIds = Array.from(
+    new Set(
+      [
+        team.captainPlayerId,
+        team.viceCaptainPlayerId,
+        ...team.teamMemberships.map((m) => m.playerId),
+      ].filter((id): id is string => Boolean(id)),
+    ),
+  );
+
+  const photosToDelete: Array<string | null | undefined> = [team.logoUrl];
+
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(schema.teamApplications)
+      .where(
+        or(
+          eq(schema.teamApplications.teamId, team.id),
+          and(
+            eq(schema.teamApplications.tournamentId, team.tournamentId),
+            ilike(schema.teamApplications.teamName, team.name),
+          ),
+        ),
+      );
+
+    await tx
+      .delete(schema.groupTeams)
+      .where(eq(schema.groupTeams.teamId, team.id));
+
+    await tx
+      .delete(schema.teamMemberships)
+      .where(eq(schema.teamMemberships.teamId, team.id));
+
+    await tx.delete(schema.teams).where(eq(schema.teams.id, team.id));
+
+    if (candidatePlayerIds.length > 0) {
+      const keepIds = new Set<string>();
+
+      const otherMemberships = await tx
+        .select({ playerId: schema.teamMemberships.playerId })
+        .from(schema.teamMemberships)
+        .where(inArray(schema.teamMemberships.playerId, candidatePlayerIds));
+      for (const r of otherMemberships) keepIds.add(r.playerId);
+
+      const matchParts = await tx
+        .select({ playerId: schema.matchPlayers.playerId })
+        .from(schema.matchPlayers)
+        .where(inArray(schema.matchPlayers.playerId, candidatePlayerIds));
+      for (const r of matchParts) keepIds.add(r.playerId);
+
+      const batRefs = await tx
+        .select({ playerId: schema.battingEntries.playerId })
+        .from(schema.battingEntries)
+        .where(inArray(schema.battingEntries.playerId, candidatePlayerIds));
+      for (const r of batRefs) keepIds.add(r.playerId);
+
+      const bowlRefs = await tx
+        .select({ playerId: schema.bowlingEntries.playerId })
+        .from(schema.bowlingEntries)
+        .where(inArray(schema.bowlingEntries.playerId, candidatePlayerIds));
+      for (const r of bowlRefs) keepIds.add(r.playerId);
+
+      const awardRefs = await tx
+        .select({ playerId: schema.awards.playerId })
+        .from(schema.awards)
+        .where(inArray(schema.awards.playerId, candidatePlayerIds));
+      for (const r of awardRefs) keepIds.add(r.playerId);
+
+      const capRefs = await tx
+        .select({
+          captainPlayerId: schema.teams.captainPlayerId,
+          viceCaptainPlayerId: schema.teams.viceCaptainPlayerId,
+        })
+        .from(schema.teams);
+      for (const r of capRefs) {
+        if (r.captainPlayerId) keepIds.add(r.captainPlayerId);
+        if (r.viceCaptainPlayerId) keepIds.add(r.viceCaptainPlayerId);
+      }
+
+      const deletablePlayerIds = candidatePlayerIds.filter((id) => !keepIds.has(id));
+      if (deletablePlayerIds.length > 0) {
+        const playerPhotos = await tx
+          .select({ photoUrl: schema.players.photoUrl })
+          .from(schema.players)
+          .where(inArray(schema.players.id, deletablePlayerIds));
+        for (const p of playerPhotos) {
+          if (p.photoUrl) photosToDelete.push(p.photoUrl);
+        }
+
+        await tx
+          .delete(schema.playerRegistrations)
+          .where(inArray(schema.playerRegistrations.playerId, deletablePlayerIds));
+        await tx
+          .delete(schema.players)
+          .where(inArray(schema.players.id, deletablePlayerIds));
+      }
+    }
+  });
+
+  await Promise.allSettled(photosToDelete.map((url) => deleteStoredPhoto(url)));
+  await recordAudit(c, "TEAM_DELETE", "Team", team.id);
   return c.json({ ok: true });
+  } catch (error) {
+    console.error("[teams.delete] failed:", error);
+    const detail = error instanceof Error ? error.message : String(error);
+    return fail(c, 500, "TEAM_DELETE_FAILED", `Could not delete team: ${detail}`);
+  }
 });

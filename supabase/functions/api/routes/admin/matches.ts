@@ -41,6 +41,7 @@ const updateMatchSchema = z.object({
   marginValue: z.number().int().min(0).nullable().optional(),
   resultNote: z.string().trim().max(500).nullable().optional(),
   draftData: z.unknown().optional(),
+  expectedUpdatedAt: z.string().datetime().optional(),
 });
 
 function mapMatchRow(match: {
@@ -313,7 +314,20 @@ matchesRouter.patch("/:id", async (c) => {
   });
   if (!existing) return fail(c, 404, "NOT_FOUND", "Match not found.");
 
-  const { reason, ...changes } = input.data;
+  const { reason, expectedUpdatedAt, ...changes } = input.data;
+
+  if (expectedUpdatedAt) {
+    const expectedMs = new Date(expectedUpdatedAt).getTime();
+    const actualMs = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+    if (actualMs > expectedMs + 1000) {
+      return fail(
+        c,
+        409,
+        "VERSION_CONFLICT",
+        "Another admin updated this match. Reload the latest scorecard or overwrite.",
+      );
+    }
+  }
 
   const clearsLiveDraft =
     changes.draftData === null &&

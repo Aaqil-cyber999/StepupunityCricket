@@ -75,9 +75,32 @@
 
 html {
   background-color: var(--color-background);
+  overflow-x: clip;
+  touch-action: manipulation;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 body {
+  min-height: 100dvh;
+  overflow-x: clip;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   background-color: var(--color-background);
   background-image: radial-gradient(
     ellipse at top,

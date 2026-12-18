@@ -19,13 +19,6 @@ import {
 
 export const tournamentsRouter = new Hono<{ Variables: AppVariables }>();
 
-function serializeTournamentDates(data: Record<string, unknown>) {
-  const out = { ...data };
-  if (out.startDate instanceof Date) out.startDate = out.startDate.toISOString();
-  if (out.endDate instanceof Date) out.endDate = out.endDate.toISOString();
-  return out;
-}
-
 tournamentsRouter.get("/", async (c) => {
   const query = tournamentQuerySchema.safeParse({
     status: c.req.query("status") || undefined,
@@ -45,8 +38,8 @@ tournamentsRouter.get("/", async (c) => {
   }
 
   if (year) {
-    conditions.push(gte(schema.tournaments.startDate, new Date(Date.UTC(year, 0, 1)).toISOString()));
-    conditions.push(lt(schema.tournaments.startDate, new Date(Date.UTC(year + 1, 0, 1)).toISOString()));
+    conditions.push(gte(schema.tournaments.startDate, new Date(Date.UTC(year, 0, 1))));
+    conditions.push(lt(schema.tournaments.startDate, new Date(Date.UTC(year + 1, 0, 1))));
   }
   if (upcoming === "true") {
     conditions.push(gte(schema.tournaments.startDate, new Date()));
@@ -132,12 +125,12 @@ tournamentsRouter.post("/", async (c) => {
     .insert(schema.tournaments)
     .values({
       id: crypto.randomUUID(),
-      ...serializeTournamentDates(data as Record<string, unknown>),
+      ...data,
       slug,
       createdById: c.get("admin")?.id ?? null,
       createdAt: now,
       updatedAt: now,
-    } as typeof schema.tournaments.$inferInsert)
+    })
     .returning();
 
   await recordAudit(c, "TOURNAMENT_CREATE", "Tournament", tournament!.id, {
@@ -199,9 +192,9 @@ tournamentsRouter.patch("/:id", async (c) => {
   const [tournament] = await db
     .update(schema.tournaments)
     .set({
-      ...serializeTournamentDates(input.data as Record<string, unknown>),
+      ...input.data,
       updatedAt: new Date(),
-    } as Partial<typeof schema.tournaments.$inferInsert>)
+    })
     .where(eq(schema.tournaments.id, existing.id))
     .returning();
 

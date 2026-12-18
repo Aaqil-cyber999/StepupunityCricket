@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Search,
   UserCheck,
-  UserPlus,
   Users,
   X,
 } from "lucide-react"
@@ -16,7 +15,6 @@ import { TeamLink } from "@/components/TeamLink"
 import { CardGridSkeleton } from "@/components/ui/skeleton"
 import { ErrorState, StaleDataNotice } from "@/components/ui/error-state"
 import { PlayerAvatar } from "@/components/PlayerAvatar"
-import { RegisterPlayerDialog } from "@/components/RegisterPlayerDialog"
 import { apiFetch } from "@/lib/api"
 import { usePolledResource } from "@/lib/usePolledResource"
 
@@ -60,7 +58,6 @@ const roleLabels: Record<string, string> = {
 export function PlayersPage() {
   const [search, setSearch] = useState("")
   const [selectedRole, setSelectedRole] = useState<string>("ALL")
-  const [registerOpen, setRegisterOpen] = useState(false)
   const { data, error, loading, refresh } = usePolledResource<{ items: PublicPlayer[] }>(
     "players:list",
     () => apiFetch<{ items: PublicPlayer[] }>("/players"),
@@ -115,18 +112,6 @@ export function PlayersPage() {
           <p className="mt-1 text-base text-muted-foreground">
             Official profiles, unique Player IDs, and permanent career statistics.
           </p>
-        </div>
-
-        {/* Register as a Player Button */}
-        <div>
-          <Button
-            size="lg"
-            onClick={() => setRegisterOpen(true)}
-            className="shadow-sm gap-2"
-          >
-            <UserPlus className="h-4 w-4" />
-            Register as a Player
-          </Button>
         </div>
       </div>
 
@@ -255,9 +240,6 @@ export function PlayersPage() {
           ))}
         </div>
       )}
-
-      {/* Registration Dialog */}
-      <RegisterPlayerDialog open={registerOpen} onClose={() => setRegisterOpen(false)} />
     </div>
   )
 }

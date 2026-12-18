@@ -18,6 +18,7 @@ export const createTournamentInputSchema = z.object({
   oversPerInnings: z.number().int().min(1).max(90).default(DEFAULT_SETTINGS.defaultOversPerInnings),
   playersPerSide: z.number().int().min(2).max(15).default(DEFAULT_SETTINGS.defaultPlayersPerSide),
   maxSquadSize: z.number().int().min(2).max(30).default(DEFAULT_SETTINGS.defaultMaxSquadSize),
+  maxTeams: z.number().int().min(2).max(64).optional().nullable(),
   pointsForWin: z.number().int().min(0).max(10).default(DEFAULT_SETTINGS.pointsForWin),
   pointsForTie: z.number().int().min(0).max(10).default(DEFAULT_SETTINGS.pointsForTie),
   pointsForNoResult: z.number().int().min(0).max(10).default(DEFAULT_SETTINGS.pointsForNoResult),

@@ -40,6 +40,7 @@ const updateMatchSchema = z.object({
   marginValue: z.number().int().min(0).nullable().optional(),
   resultNote: z.string().trim().max(500).nullable().optional(),
   draftData: z.unknown().optional(),
+  expectedUpdatedAt: z.string().datetime().optional(),
 });
 
 const matchInclude = {
@@ -271,7 +272,20 @@ matchesRouter.patch("/:id", async (req, res, next) => {
     const existing = await prisma.match.findUnique({ where: { id: req.params.id } });
     if (!existing) return fail(res, 404, "NOT_FOUND", "Match not found.");
 
-    const { reason, ...changes } = input.data;
+    const { reason, expectedUpdatedAt, ...changes } = input.data;
+
+    if (expectedUpdatedAt) {
+      const expectedMs = new Date(expectedUpdatedAt).getTime();
+      const actualMs = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+      if (actualMs > expectedMs + 1000) {
+        return fail(
+          res,
+          409,
+          "VERSION_CONFLICT",
+          "Another admin updated this match. Reload the latest scorecard or overwrite.",
+        );
+      }
+    }
 
     // Clearing a live draft (draftData: null) must also remove the innings
     // totals that were synced for the public scorecard, and put a merely-LIVE

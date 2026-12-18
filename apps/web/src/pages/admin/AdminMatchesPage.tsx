@@ -24,6 +24,7 @@ import {
 import type { MatchStage, MatchStatus } from "@stepup/shared"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
@@ -53,7 +54,6 @@ import {
 } from "@/lib/adminApi"
 import {
   knockoutStageAction,
-  knockoutTeamChoices,
   knockoutTeamLabel,
   matchStageLabels,
   matchStatusLabels,
@@ -65,6 +65,8 @@ import {
   type CustomKnockoutPair,
 } from "@/lib/tournamentReport"
 import { rememberFixture } from "@/data/scoring"
+import { MyOwnFixturePanel, type CustomFixtureState } from "@/components/MyOwnFixturePanel"
+import { SuperOverCard } from "@/components/SuperOverCard"
 
 interface TournamentOption {
   id: string
@@ -1524,6 +1526,27 @@ export function AdminMatchesPage() {
     tournamentId ? `/admin/groups/knockout?tournamentId=${tournamentId}` : null,
   )
 
+  const customFixtureQuery = useAdminQuery<CustomFixtureState>(
+    tournamentId ? `/admin/custom-fixture/${tournamentId}` : null,
+  )
+  const [fixtureModeOverride, setFixtureModeOverride] = useState<"KNOCKOUT" | "CUSTOM" | null>(null)
+  const effectiveFixtureMode =
+    fixtureModeOverride ?? customFixtureQuery.data?.fixtureMode ?? "KNOCKOUT"
+
+  const handleSwitchFixtureMode = async (nextMode: "KNOCKOUT" | "CUSTOM") => {
+    setFixtureModeOverride(nextMode)
+    if (!tournamentId) return
+    try {
+      await apiFetch(`/admin/custom-fixture/${tournamentId}/mode`, {
+        method: "PATCH",
+        body: { fixtureMode: nextMode },
+      })
+      customFixtureQuery.reload()
+    } catch {
+      // Keep UI responsive; mode will sync on next reload.
+    }
+  }
+
   const matchesPath = useMemo(() => {
     const params = new URLSearchParams({ pageSize: "100" })
     if (tournamentId) params.set("tournamentId", tournamentId)
@@ -1539,6 +1562,7 @@ export function AdminMatchesPage() {
     matchesQuery.reload()
     groupsQuery.reload()
     knockoutQuery.reload()
+    customFixtureQuery.reload()
   }
 
   const knockoutSize =
@@ -1706,20 +1730,23 @@ export function AdminMatchesPage() {
     }
   }
 
-  const handleDeleteGroup = async (group: GroupRow) => {
-    if (
-      !window.confirm(
-        `Delete ${group.name}? Its teams stay in the tournament, but the group split is removed.`,
-      )
-    ) {
-      return
-    }
+  const [confirmDeleteGroup, setConfirmDeleteGroup] = useState<GroupRow | null>(null)
+  const [confirmDeleteMatch, setConfirmDeleteMatch] = useState<MatchRow | null>(null)
+
+  const handleDeleteGroup = (group: GroupRow) => {
+    setConfirmDeleteGroup(group)
+  }
+
+  const performDeleteGroup = async () => {
+    if (!confirmDeleteGroup) return
+    const group = confirmDeleteGroup
     setFormError(null)
     setNotice(null)
     setGroupBusy(true)
     try {
       await apiFetch(`/admin/groups/${group.id}`, { method: "DELETE" })
       setNotice(`${group.name} deleted.`)
+      setConfirmDeleteGroup(null)
       groupsQuery.reload()
       knockoutQuery.reload()
     } catch (caught) {
@@ -1794,20 +1821,20 @@ export function AdminMatchesPage() {
     await createMatch(false)
   }
 
-  const deleteMatch = async (match: MatchRow) => {
-    if (
-      !window.confirm(
-        `Delete ${match.teamA.name} vs ${match.teamB.name}? Matches with a scorecard cannot be deleted.`,
-      )
-    ) {
-      return
-    }
+  const deleteMatch = (match: MatchRow) => {
+    setConfirmDeleteMatch(match)
+  }
+
+  const performDeleteMatch = async () => {
+    if (!confirmDeleteMatch) return
+    const match = confirmDeleteMatch
     setFormError(null)
     setNotice(null)
     setDeletingId(match.id)
     try {
       await apiFetch(`/admin/matches/${match.id}`, { method: "DELETE" })
       setNotice("Fixture deleted.")
+      setConfirmDeleteMatch(null)
       matchesQuery.reload()
       groupsQuery.reload()
       knockoutQuery.reload()
@@ -1959,10 +1986,26 @@ export function AdminMatchesPage() {
                               {section.label}
                             </TableCell>
                           </TableRow>
-                          {section.items.map((match) => {
+                          {section.items.map((match, idx) => {
                             const slotHeading = knockoutSlotHeading(match.stage, match.round)
+                            const prevMatch = idx > 0 ? section.items[idx - 1] : null
+                            const showRoundSubheader =
+                              section.stage === "LEAGUE" &&
+                              (match.round ?? 0) > 0 &&
+                              match.round !== prevMatch?.round
                             return (
-                              <TableRow key={match.id}>
+                              <Fragment key={match.id}>
+                                {showRoundSubheader ? (
+                                  <TableRow className="bg-muted/20 hover:bg-muted/20">
+                                    <TableCell
+                                      colSpan={5}
+                                      className="py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                                    >
+                                      Round {match.round}
+                                    </TableCell>
+                                  </TableRow>
+                                ) : null}
+                              <TableRow>
                                 <TableCell>
                                   {slotHeading ? (
                                     <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-primary">
@@ -2056,6 +2099,7 @@ export function AdminMatchesPage() {
                                   </div>
                                 </TableCell>
                               </TableRow>
+                              </Fragment>
                             )
                           })}
                         </Fragment>
@@ -2071,6 +2115,38 @@ export function AdminMatchesPage() {
               </CardContent>
             </Card>
 
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card p-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={effectiveFixtureMode === "KNOCKOUT" ? "default" : "ghost"}
+                onClick={() => void handleSwitchFixtureMode("KNOCKOUT")}
+                className="flex-1 sm:flex-initial"
+              >
+                Knockout Stage
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={effectiveFixtureMode === "CUSTOM" ? "default" : "ghost"}
+                onClick={() => void handleSwitchFixtureMode("CUSTOM")}
+                className="flex-1 sm:flex-initial"
+              >
+                My Own Fixture
+              </Button>
+            </div>
+
+            {effectiveFixtureMode === "CUSTOM" ? (
+              <MyOwnFixturePanel
+                mode="admin"
+                state={customFixtureQuery.data ?? null}
+                loading={customFixtureQuery.loading}
+                error={customFixtureQuery.error}
+                onReload={customFixtureQuery.reload}
+                onChanged={refreshAll}
+              />
+            ) : (
+              <>
             <Card id="new-fixture-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
@@ -2271,6 +2347,17 @@ export function AdminMatchesPage() {
               setError={setFormError}
               setNotice={setNotice}
             />
+              </>
+            )}
+
+            {tournamentId ? (
+              <SuperOverCard
+                tournamentId={tournamentId}
+                teams={teams}
+                defaultVenue={groupVenue || ""}
+                onCreated={refreshAll}
+              />
+            ) : null}
           </div>
 
           <div className="space-y-6">
@@ -2485,6 +2572,31 @@ export function AdminMatchesPage() {
           </div>
         </div>
       ) : null}
+
+      <ConfirmDeleteDialog
+        open={Boolean(confirmDeleteGroup)}
+        title="Delete group?"
+        description={
+          confirmDeleteGroup
+            ? `Delete ${confirmDeleteGroup.name}? Its teams stay in the tournament, but the group split is removed.`
+            : ""
+        }
+        busy={groupBusy}
+        onCancel={() => setConfirmDeleteGroup(null)}
+        onConfirm={() => void performDeleteGroup()}
+      />
+      <ConfirmDeleteDialog
+        open={Boolean(confirmDeleteMatch)}
+        title="Delete match?"
+        description={
+          confirmDeleteMatch
+            ? `Delete ${confirmDeleteMatch.teamA.name} vs ${confirmDeleteMatch.teamB.name}? Matches with a scorecard cannot be deleted.`
+            : ""
+        }
+        busy={Boolean(deletingId)}
+        onCancel={() => setConfirmDeleteMatch(null)}
+        onConfirm={() => void performDeleteMatch()}
+      />
     </div>
   )
 }

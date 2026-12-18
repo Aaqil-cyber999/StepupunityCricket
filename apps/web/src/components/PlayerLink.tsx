@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils"
 interface PlayerLinkProps {
   /** Display name exactly as it appears in the roster. */
   name: string
+  /** Optional unique player ID so duplicate names resolve to the right profile. */
+  playerId?: string
   className?: string
 }
 
@@ -17,10 +19,9 @@ function slugify(value: string): string {
 
 /**
  * Renders a player name as a link to their public profile. We build the route
- * directly from the player name so the public site continues to work even when
- * the older local demo roster has not been kept in sync with live Supabase data.
+ * directly from the player ID when available, or fall back to the slugified name.
  */
-export function PlayerLink({ name, className }: PlayerLinkProps) {
+export function PlayerLink({ name, playerId, className }: PlayerLinkProps) {
   const trimmed = name.trim()
   const isPlaceholder = !trimmed || /^(tbc|to be confirmed|n\/a|-)$/i.test(trimmed)
 
@@ -32,11 +33,11 @@ export function PlayerLink({ name, className }: PlayerLinkProps) {
     )
   }
 
-  const slug = slugify(trimmed)
+  const target = playerId?.trim() || slugify(trimmed)
 
   return (
     <Link
-      to={`/players/${slug}`}
+      to={`/players/${target}`}
       className={cn(
         "rounded-sm font-medium underline-offset-4 transition-colors",
         "hover:text-primary hover:underline",

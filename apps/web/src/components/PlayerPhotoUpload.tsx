@@ -346,7 +346,7 @@ export function PlayerPhotoUpload({
           </div>
 
           <p className="text-[11px] text-muted-foreground">
-            JPG, JPEG, PNG or WEBP · up to 5 MB. Your photo is resized automatically.
+            JPG, JPEG, PNG or WEBP · up to 1 MB. Your photo is resized automatically.
           </p>
 
           {status === "uploading" ? (

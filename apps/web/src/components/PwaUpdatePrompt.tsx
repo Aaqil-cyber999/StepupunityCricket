@@ -77,37 +77,73 @@ function ensureSwRegistered() {
 export function PwaUpdatePrompt() {
   const [needRefresh, setNeedRefresh] = useState(() => needRefreshState)
   const [reloading, setReloading] = useState(false)
+  const [isOffline, setIsOffline] = useState(
+    () => typeof navigator !== "undefined" && navigator.onLine === false,
+  )
+  const [offlineNotice, setOfflineNotice] = useState(false)
 
   useEffect(() => {
     listeners.add(setNeedRefresh)
     ensureSwRegistered()
     setNeedRefresh(needRefreshState)
+
+    const handleOnline = () => {
+      setIsOffline(false)
+      setOfflineNotice(false)
+    }
+    const handleOffline = () => {
+      setIsOffline(true)
+    }
+
+    window.addEventListener("online", handleOnline)
+    window.addEventListener("offline", handleOffline)
+
     return () => {
       listeners.delete(setNeedRefresh)
+      window.removeEventListener("online", handleOnline)
+      window.removeEventListener("offline", handleOffline)
     }
   }, [])
 
   if (!needRefresh) return null
 
   const handleReload = async () => {
+    if (reloading) return
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setIsOffline(true)
+      setOfflineNotice(true)
+      return
+    }
+    setOfflineNotice(false)
     setReloading(true)
-    const fallbackTimer = window.setTimeout(() => {
+    needRefreshState = false
+
+    let reloaded = false
+    const triggerReload = () => {
+      if (reloaded) return
+      reloaded = true
       window.location.reload()
-    }, 1500)
+    }
+
+    const fallbackTimer = window.setTimeout(triggerReload, 4000)
+    const cancelFallback = () => window.clearTimeout(fallbackTimer)
+    window.addEventListener("pagehide", cancelFallback, { once: true })
 
     try {
       await updateSwFn?.(true)
     } catch {
-      window.clearTimeout(fallbackTimer)
-      window.location.reload()
+      cancelFallback()
+      triggerReload()
     }
   }
+
+  const showOfflineMessage = isOffline || offlineNotice
 
   return (
     <div
       role="alert"
       aria-live="assertive"
-      className="fixed bottom-4 left-4 right-4 z-[60] mx-auto max-w-md rounded-2xl border border-primary/40 bg-card/95 p-4 shadow-2xl ring-1 ring-primary/20 backdrop-blur-md sm:left-auto sm:right-6 sm:mx-0"
+      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 right-4 z-[60] mx-auto max-w-md rounded-2xl border border-primary/40 bg-card/95 p-4 shadow-2xl ring-1 ring-primary/20 backdrop-blur-md sm:left-auto sm:right-6 sm:mx-0"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -116,8 +152,16 @@ export function PwaUpdatePrompt() {
             <div className="text-sm font-semibold text-foreground">
               Update available
             </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              A new version of Step Up Unity Sports is ready.
+            <p
+              className={`mt-0.5 text-xs ${
+                showOfflineMessage
+                  ? "font-medium text-destructive"
+                  : "text-muted-foreground"
+              }`}
+            >
+              {showOfflineMessage
+                ? "You are offline. Check your internet connection."
+                : "A new version of Step Up Unity Sports is ready."}
             </p>
           </div>
         </div>

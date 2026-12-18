@@ -157,3 +157,51 @@ export function hasValidCsrf(c: Context): boolean {
   }
   return diff === 0;
 }
+
+export interface TeamSessionClaims {
+  sub: string;
+  teamId: string;
+  username: string;
+}
+
+export async function createTeamSessionToken(account: {
+  id: string;
+  teamId: string;
+  username: string;
+}): Promise<string> {
+  return new SignJWT({
+    type: "TEAM",
+    teamId: account.teamId,
+    username: account.username,
+  })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setSubject(account.id)
+    .setIssuedAt()
+    .setExpirationTime("7d")
+    .sign(secret);
+}
+
+export async function verifyTeamSessionToken(
+  token: string,
+): Promise<TeamSessionClaims | null> {
+  try {
+    const { payload } = await jwtVerify(token, secret, {
+      algorithms: ["HS256"],
+    });
+    if (
+      payload.type !== "TEAM" ||
+      typeof payload.sub !== "string" ||
+      typeof payload.teamId !== "string" ||
+      typeof payload.username !== "string"
+    ) {
+      return null;
+    }
+    return {
+      sub: payload.sub,
+      teamId: payload.teamId,
+      username: payload.username,
+    };
+  } catch {
+    return null;
+  }
+}

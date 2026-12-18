@@ -11,6 +11,9 @@ import { statsRouter } from "./admin/stats.ts";
 import { settingsRouter } from "./admin/settings.ts";
 import { adminUploadsRouter } from "./admin/uploads.ts";
 import { applicationsRouter } from "./admin/applications.ts";
+import { usersRouter } from "./admin/users.ts";
+import { teamAccountsRouter } from "./admin/teamAccounts.ts";
+import { customFixtureRouter } from "./admin/customFixture.ts";
 
 export const adminRouter = new Hono<{ Variables: AppVariables }>();
 
@@ -27,6 +30,7 @@ adminRouter.get("/summary", async (c) => {
     liveMatches,
     completedMatches,
     pendingApplications,
+    pendingTeamApplications,
   ] = await Promise.all([
     db.select({ count: sql<number>`count(*)::int` }).from(schema.tournaments),
     db.select({ count: sql<number>`count(*)::int` }).from(schema.teams),
@@ -47,6 +51,10 @@ adminRouter.get("/summary", async (c) => {
       .select({ count: sql<number>`count(*)::int` })
       .from(schema.playerApplications)
       .where(eq(schema.playerApplications.status, "PENDING")),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.teamApplications)
+      .where(eq(schema.teamApplications.status, "PENDING")),
   ]);
 
   c.header("Cache-Control", "no-store");
@@ -58,6 +66,7 @@ adminRouter.get("/summary", async (c) => {
     liveMatches: Number(liveMatches[0]?.count ?? 0),
     completedMatches: Number(completedMatches[0]?.count ?? 0),
     pendingApplications: Number(pendingApplications[0]?.count ?? 0),
+    pendingTeamApplications: Number(pendingTeamApplications[0]?.count ?? 0),
   });
 });
 
@@ -69,3 +78,6 @@ adminRouter.route("/groups", groupsRouter);
 adminRouter.route("/matches", matchesRouter);
 adminRouter.route("/stats", statsRouter);
 adminRouter.route("/settings", settingsRouter);
+adminRouter.route("/users", usersRouter);
+adminRouter.route("/team-accounts", teamAccountsRouter);
+adminRouter.route("/custom-fixture", customFixtureRouter);

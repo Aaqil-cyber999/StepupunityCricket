@@ -11,14 +11,26 @@ export function errorMessage(
   return fallback
 }
 
+const MAX_ADMIN_CACHE = 80
+const adminQueryCache = new Map<string, unknown>()
+
+function setAdminCache(key: string, value: unknown) {
+  if (adminQueryCache.size >= MAX_ADMIN_CACHE && !adminQueryCache.has(key)) {
+    const oldest = adminQueryCache.keys().next().value
+    if (oldest !== undefined) adminQueryCache.delete(oldest)
+  }
+  adminQueryCache.set(key, value)
+}
+
 /**
- * Small GET wrapper with manual reload. Pass a stable path (memoise it) so the
- * effect does not refetch on every render.
+ * Small GET wrapper with in-memory SWR cache and manual reload. Pass a stable
+ * path (memoise it) so the effect does not refetch on every render.
  */
 export function useAdminQuery<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(null)
+  const initialCached = path ? ((adminQueryCache.get(path) as T | undefined) ?? null) : null
+  const [data, setData] = useState<T | null>(() => initialCached)
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(Boolean(path))
+  const [loading, setLoading] = useState(Boolean(path) && initialCached === null)
   const [tick, setTick] = useState(0)
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
@@ -31,12 +43,20 @@ export function useAdminQuery<T>(path: string | null) {
       return
     }
 
+    const cached = (adminQueryCache.get(path) as T | undefined) ?? null
+    if (cached !== null) {
+      setData(cached)
+      setLoading(false)
+    } else if (tick === 0) {
+      setLoading(true)
+    }
+
     let active = true
-    setLoading(true)
 
     apiFetch<T>(path)
       .then((response) => {
         if (!active) return
+        setAdminCache(path, response)
         setData(response)
         setError(null)
       })
@@ -52,6 +72,21 @@ export function useAdminQuery<T>(path: string | null) {
       active = false
     }
   }, [path, tick])
+
+  useEffect(() => {
+    if (!path || typeof window === "undefined") return
+    const refreshOnReturn = () => {
+      if (document.visibilityState === "visible") {
+        setTick((value) => value + 1)
+      }
+    }
+    window.addEventListener("focus", refreshOnReturn)
+    document.addEventListener("visibilitychange", refreshOnReturn)
+    return () => {
+      window.removeEventListener("focus", refreshOnReturn)
+      document.removeEventListener("visibilitychange", refreshOnReturn)
+    }
+  }, [path])
 
   return { data, error, loading, reload, setData }
 }

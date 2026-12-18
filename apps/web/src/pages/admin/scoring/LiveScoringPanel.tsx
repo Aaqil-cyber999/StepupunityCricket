@@ -162,7 +162,7 @@ function SheetShell({
         aria-modal="true"
         aria-labelledby="live-sheet-title"
         onClick={(event) => event.stopPropagation()}
-        className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl"
+        className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl"
       >
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
@@ -421,13 +421,6 @@ export function LiveScoringPanel({
   )
   const bowlerOptions = bowlerSuggestions(current, bowlingTeam)
 
-  // Every name in this match, used for free-text fields (fielder, etc.) so the
-  // datalist only ever suggests real squads from the database.
-  const playerSuggestions = [...new Set(
-    [...rosterFor(battingTeam), ...rosterFor(bowlingTeam)]
-      .map((name) => name.trim())
-      .filter(Boolean),
-  )]
   const changeEntry =
     changeSlot === "striker"
       ? striker
@@ -447,11 +440,6 @@ export function LiveScoringPanel({
 
   return (
     <div className="space-y-3">
-      <datalist id="live-player-suggestions">
-        {playerSuggestions.map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
       <datalist id="live-batter-suggestions">
         {batterOptions.map((name) => (
           <option key={name} value={name} />
@@ -977,7 +965,7 @@ export function LiveScoringPanel({
               </label>
               <input
                 id="live-fielder"
-                list="live-player-suggestions"
+                list="live-bowler-suggestions"
                 value={fielder}
                 onChange={(event) => setFielder(event.target.value)}
                 autoComplete="off"
@@ -1042,7 +1030,7 @@ export function LiveScoringPanel({
           </label>
           <input
             id="live-batter"
-            list="live-player-suggestions"
+            list="live-batter-suggestions"
             value={batterName}
             onChange={(event) => setBatterName(event.target.value)}
             autoComplete="off"
@@ -1096,7 +1084,7 @@ export function LiveScoringPanel({
           </label>
           <input
             id="live-change-batter"
-            list="live-player-suggestions"
+            list="live-batter-suggestions"
             value={batterName}
             onChange={(event) => setBatterName(event.target.value)}
             autoComplete="off"
@@ -1207,7 +1195,7 @@ export function LiveScoringPanel({
           </label>
           <input
             id="live-bowler"
-            list="live-player-suggestions"
+            list="live-bowler-suggestions"
             value={bowlerName}
             onChange={(event) => setBowlerName(event.target.value)}
             autoComplete="off"

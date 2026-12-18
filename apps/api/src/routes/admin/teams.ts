@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { battingStyleSchema, bowlingStyleSchema } from "@stepup/shared";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { fail, invalidInput, recordAudit } from "./shared.js";
@@ -36,6 +37,8 @@ const squadPlayerJsonSchema = z.object({
   playingRole: z
     .enum(["BATTER", "BOWLER", "ALL_ROUNDER", "WICKET_KEEPER"])
     .default("ALL_ROUNDER"),
+  battingStyle: battingStyleSchema.default("RIGHT_HAND"),
+  bowlingStyle: bowlingStyleSchema.default("NONE"),
   photoUrl: z.string().trim().max(500).nullable().optional(),
 });
 
@@ -164,8 +167,8 @@ teamsRouter.post("/applications/:id/accept", async (req, res, next) => {
           lastName: captainSplit.lastName,
           displayName: application.captainDisplayName || application.captainName,
           playingRole: application.captainRole,
-          battingStyle: "RIGHT_HAND",
-          bowlingStyle: "NONE",
+          battingStyle: application.captainBattingStyle,
+          bowlingStyle: application.captainBowlingStyle,
           photoUrl: application.captainPhotoUrl,
           bio: `Team registration contact: ${application.contactNumber} | Team: ${application.teamName} (${application.playerCount} players)`,
         },
@@ -207,8 +210,8 @@ teamsRouter.post("/applications/:id/accept", async (req, res, next) => {
             lastName: split.lastName,
             displayName: entry.displayName || entry.fullName,
             playingRole: entry.playingRole,
-            battingStyle: "RIGHT_HAND",
-            bowlingStyle: "NONE",
+            battingStyle: entry.battingStyle,
+            bowlingStyle: entry.bowlingStyle,
             photoUrl: entry.photoUrl ?? null,
             bio: entry.contactNumber
               ? `Contact: ${entry.contactNumber} | Team: ${application.teamName}`
@@ -259,27 +262,14 @@ teamsRouter.post("/applications/:id/reject", async (req, res, next) => {
   try {
     const application = await prisma.teamApplication.findUnique({
       where: { id: req.params.id },
+      select: { id: true },
     });
     if (!application) {
       return fail(res, 404, "NOT_FOUND", "Team application not found.");
     }
-    const reviewNotes =
-      typeof req.body?.reviewNotes === "string"
-        ? req.body.reviewNotes.trim().slice(0, 500) || null
-        : null;
 
-    await prisma.teamApplication.update({
-      where: { id: application.id },
-      data: {
-        status: "REJECTED",
-        reviewedAt: new Date(),
-        reviewedBy: req.admin?.email ?? "admin",
-        reviewNotes,
-      },
-    });
-    await recordAudit(req, "TEAM_APPLICATION_REJECTED", "TeamApplication", application.id, {
-      after: { status: "REJECTED", reviewNotes },
-    });
+    await prisma.teamApplication.delete({ where: { id: application.id } });
+    await recordAudit(req, "TEAM_APPLICATION_REJECTED", "TeamApplication", application.id);
 
     return res.json({ ok: true });
   } catch (error) {
@@ -534,6 +524,7 @@ teamsRouter.delete("/:id", async (req, res, next) => {
       where: { id: req.params.id },
       include: {
         _count: { select: { matchesAsTeamA: true, matchesAsTeamB: true } },
+        memberships: { select: { playerId: true } },
       },
     });
     if (!team) return fail(res, 404, "NOT_FOUND", "Team not found.");
@@ -546,8 +537,64 @@ teamsRouter.delete("/:id", async (req, res, next) => {
       );
     }
 
-    await prisma.team.delete({ where: { id: team.id } });
-    await recordAudit(req, "TEAM_DELETE", "Team", team.id, { before: team });
+    const candidatePlayerIds = Array.from(
+      new Set(
+        [
+          team.captainPlayerId,
+          team.viceCaptainPlayerId,
+          ...team.memberships.map((m) => m.playerId),
+        ].filter((id): id is string => Boolean(id)),
+      ),
+    );
+
+    await prisma.$transaction(async (tx) => {
+      await tx.teamApplication.deleteMany({
+        where: {
+          OR: [
+            { teamId: team.id },
+            {
+              tournamentId: team.tournamentId,
+              teamName: { equals: team.name, mode: "insensitive" },
+            },
+          ],
+        },
+      });
+      await tx.groupTeam.deleteMany({ where: { teamId: team.id } });
+      await tx.teamMembership.deleteMany({ where: { teamId: team.id } });
+      await tx.team.delete({ where: { id: team.id } });
+
+      for (const playerId of candidatePlayerIds) {
+        const [
+          otherMembership,
+          matchParticipation,
+          battingRef,
+          bowlingRef,
+          awardRef,
+          captainElsewhere,
+        ] = await Promise.all([
+          tx.teamMembership.findFirst({ where: { playerId }, select: { id: true } }),
+          tx.matchPlayer.findFirst({ where: { playerId }, select: { id: true } }),
+          tx.battingEntry.findFirst({ where: { playerId }, select: { id: true } }),
+          tx.bowlingEntry.findFirst({ where: { playerId }, select: { id: true } }),
+          tx.award.findFirst({ where: { playerId }, select: { id: true } }),
+          tx.team.findFirst({ where: { captainPlayerId: playerId }, select: { id: true } }),
+        ]);
+
+        if (
+          !otherMembership &&
+          !matchParticipation &&
+          !battingRef &&
+          !bowlingRef &&
+          !awardRef &&
+          !captainElsewhere
+        ) {
+          await tx.playerRegistration.deleteMany({ where: { playerId } });
+          await tx.player.delete({ where: { id: playerId } });
+        }
+      }
+    });
+
+    await recordAudit(req, "TEAM_DELETE", "Team", team.id);
     return res.json({ ok: true });
   } catch (error) {
     next(error);

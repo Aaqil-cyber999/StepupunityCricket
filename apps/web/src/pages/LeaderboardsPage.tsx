@@ -154,7 +154,7 @@ export function LeaderboardsPage() {
                         <Rank position={index + 1} />
                         <div className="min-w-0">
                           <div className="truncate font-medium">
-                            <PlayerLink name={player.name} />
+                            <PlayerLink name={player.name} playerId={player.slug} />
                           </div>
                           <div className="truncate text-xs text-muted-foreground">
                             <TeamLink name={player.team} /> · {player.matches ?? 0}M
@@ -194,7 +194,7 @@ export function LeaderboardsPage() {
                     ) : batting.map((player, index) => (
                       <tr key={player.slug} className="border-b border-border/50 transition-colors hover:bg-accent/50">
                         <td className="py-4"><Rank position={index + 1} /></td>
-                        <td className="py-4"><PlayerLink name={player.name} /></td>
+                        <td className="py-4"><PlayerLink name={player.name} playerId={player.slug} /></td>
                         <td className="py-4 text-muted-foreground"><TeamLink name={player.team} /></td>
                         <td className="py-4 text-right text-muted-foreground">{player.matches ?? 0}</td>
                         <td className="py-4 text-right text-lg font-bold text-primary">{player.runs ?? 0}</td>
@@ -233,7 +233,7 @@ export function LeaderboardsPage() {
                         <Rank position={index + 1} />
                         <div className="min-w-0">
                           <div className="truncate font-medium">
-                            <PlayerLink name={player.name} />
+                            <PlayerLink name={player.name} playerId={player.slug} />
                           </div>
                           <div className="truncate text-xs text-muted-foreground">
                             <TeamLink name={player.team} /> · {player.matches ?? 0}M
@@ -273,7 +273,7 @@ export function LeaderboardsPage() {
                     ) : bowling.map((player, index) => (
                       <tr key={player.slug} className="border-b border-border/50 transition-colors hover:bg-accent/50">
                         <td className="py-4"><Rank position={index + 1} /></td>
-                        <td className="py-4"><PlayerLink name={player.name} /></td>
+                        <td className="py-4"><PlayerLink name={player.name} playerId={player.slug} /></td>
                         <td className="py-4 text-muted-foreground"><TeamLink name={player.team} /></td>
                         <td className="py-4 text-right text-muted-foreground">{player.matches ?? 0}</td>
                         <td className="py-4 text-right text-lg font-bold text-primary">{player.wickets ?? 0}</td>
@@ -312,7 +312,7 @@ export function LeaderboardsPage() {
                         <Rank position={index + 1} />
                         <div className="min-w-0">
                           <div className="truncate font-medium">
-                            <PlayerLink name={player.name} />
+                            <PlayerLink name={player.name} playerId={player.slug} />
                           </div>
                           <div className="truncate text-xs text-muted-foreground">
                             <TeamLink name={player.team} />
@@ -347,7 +347,7 @@ export function LeaderboardsPage() {
                     ) : fielding.map((player, index) => (
                       <tr key={player.slug} className="border-b border-border/50 transition-colors hover:bg-accent/50">
                         <td className="py-4"><Rank position={index + 1} /></td>
-                        <td className="py-4"><PlayerLink name={player.name} /></td>
+                        <td className="py-4"><PlayerLink name={player.name} playerId={player.slug} /></td>
                         <td className="py-4 text-muted-foreground"><TeamLink name={player.team} /></td>
                         <td className="py-4 text-right text-lg font-bold text-primary">{player.dismissals ?? 0}</td>
                       </tr>

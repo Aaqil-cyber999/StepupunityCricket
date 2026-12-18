@@ -13,14 +13,18 @@ import {
   Plus,
   Settings,
   ShieldAlert,
+  Trash2,
   Trophy,
   Users,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
+  clearCompleted,
+  clearDraft,
   listCompleted,
   listDrafts,
   type CompletedMatch,
@@ -29,7 +33,7 @@ import {
 } from "@/data/scoring"
 import { useAdminAuth } from "@/lib/adminAuth"
 import { apiFetch } from "@/lib/api"
-import { uploadPlayerPhoto } from "@/lib/photoUpload"
+import { preparePlayerPhoto, uploadPlayerPhoto } from "@/lib/photoUpload"
 
 interface DraftRow {
   fixture: Fixture
@@ -107,10 +111,15 @@ export function AdminDashboard() {
     try {
       const urls: string[] = []
       for (const file of Array.from(files)) {
-        const result = await uploadPlayerPhoto(file, {
-          scope: "admin",
-        })
-        urls.push(result.url)
+        const prepared = await preparePlayerPhoto(file)
+        try {
+          const result = await uploadPlayerPhoto(prepared.file, {
+            scope: "admin",
+          })
+          urls.push(result.url)
+        } finally {
+          URL.revokeObjectURL(prepared.previewUrl)
+        }
       }
       setUploadedPhotos((prev) => [...urls, ...prev])
     } catch (caught) {
@@ -144,10 +153,29 @@ export function AdminDashboard() {
         }
       })
 
-    apiFetch<{ items: Array<{ id: string }> }>('/admin/matches?status=LIVE&pageSize=1')
+    apiFetch<{ items: Array<{ id: string; status: string }> }>('/admin/matches?pageSize=200')
       .then((data) => {
         if (!active) return
-        const firstLive = data.items?.[0]
+        const items = data.items ?? []
+        const validIds = new Set(items.map((item) => item.id))
+
+        const currentDrafts = listDrafts()
+        for (const row of currentDrafts) {
+          if (!validIds.has(row.fixture.id)) {
+            clearDraft(row.fixture.id)
+          }
+        }
+        setDrafts(currentDrafts.filter((row) => validIds.has(row.fixture.id)))
+
+        const currentCompleted = listCompleted()
+        for (const match of currentCompleted) {
+          if (!validIds.has(match.setup.fixtureId)) {
+            clearCompleted(match.setup.fixtureId)
+          }
+        }
+        setCompleted(currentCompleted.filter((match) => validIds.has(match.setup.fixtureId)))
+
+        const firstLive = items.find((item) => item.status === "LIVE")
         setLiveMatchRoute(firstLive ? `/admin/matches/${firstLive.id}/score` : "/admin/matches")
       })
       .catch(() => {
@@ -161,6 +189,34 @@ export function AdminDashboard() {
 
   const hasScorecards = drafts.length > 0 || completed.length > 0
   const pendingCount = summary?.pendingApplications ?? 0
+
+  const [confirmDeleteScorecard, setConfirmDeleteScorecard] = useState<{
+    kind: "draft" | "completed"
+    fixtureId: string
+    label: string
+  } | null>(null)
+
+  function handleDeleteDraft(fixtureId: string, label: string) {
+    setConfirmDeleteScorecard({ kind: "draft", fixtureId, label })
+  }
+
+  function handleDeleteCompleted(fixtureId: string, label: string) {
+    setConfirmDeleteScorecard({ kind: "completed", fixtureId, label })
+  }
+
+  function performDeleteScorecard() {
+    if (!confirmDeleteScorecard) return
+    if (confirmDeleteScorecard.kind === "draft") {
+      clearDraft(confirmDeleteScorecard.fixtureId)
+      setDrafts((prev) => prev.filter((row) => row.fixture.id !== confirmDeleteScorecard.fixtureId))
+    } else {
+      clearCompleted(confirmDeleteScorecard.fixtureId)
+      setCompleted((prev) =>
+        prev.filter((match) => match.setup.fixtureId !== confirmDeleteScorecard.fixtureId),
+      )
+    }
+    setConfirmDeleteScorecard(null)
+  }
 
   return (
     <div>
@@ -408,59 +464,100 @@ export function AdminDashboard() {
             ) : null}
 
             {drafts.map(({ fixture, draft }) => (
-              <Link
+              <div
                 key={`draft-${fixture.id}`}
-                to={`/admin/matches/${fixture.id}/score`}
-                className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/40 hover:bg-accent/40"
+                className="flex items-center gap-2 rounded-lg border border-border p-2 transition-colors hover:border-primary/40 hover:bg-accent/40"
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-warning/10">
-                  <FileText className="h-4 w-4 text-warning" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">
-                    {fixture.teamA} vs {fixture.teamB}
+                <Link
+                  to={`/admin/matches/${fixture.id}/score`}
+                  className="flex min-w-0 flex-1 items-center gap-3 p-1"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-warning/10">
+                    <FileText className="h-4 w-4 text-warning" />
                   </div>
-                  <div className="text-xs text-muted-foreground">
-                    Draft saved{" "}
-                    {new Date(draft.updatedAt).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">
+                      {fixture.teamA} vs {fixture.teamB}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Draft saved{" "}
+                      {new Date(draft.updatedAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </div>
                   </div>
-                </div>
-                <Badge variant="warning">Draft</Badge>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </Link>
+                  <Badge variant="warning">Draft</Badge>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </Link>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive"
+                  aria-label={`Delete draft scorecard for ${fixture.teamA} vs ${fixture.teamB}`}
+                  title="Delete scorecard"
+                  onClick={() => handleDeleteDraft(fixture.id, `${fixture.teamA} vs ${fixture.teamB}`)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
             ))}
 
             {completed.map((match) => (
-              <Link
+              <div
                 key={`completed-${match.setup.fixtureId}`}
-                to={`/admin/matches/${match.setup.fixtureId}/score`}
-                className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/40 hover:bg-accent/40"
+                className="flex items-center gap-2 rounded-lg border border-border p-2 transition-colors hover:border-primary/40 hover:bg-accent/40"
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success/10">
-                  <ClipboardCheck className="h-4 w-4 text-success" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">
-                    {match.result}
+                <Link
+                  to={`/admin/matches/${match.setup.fixtureId}/score`}
+                  className="flex min-w-0 flex-1 items-center gap-3 p-1"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success/10">
+                    <ClipboardCheck className="h-4 w-4 text-success" />
                   </div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {new Date(match.completedAt).toLocaleDateString([], {
-                      month: "short",
-                      day: "numeric",
-                    })}{" "}
-                    · {match.setup.oversLimit} overs
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">
+                      {match.result}
+                    </div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {new Date(match.completedAt).toLocaleDateString([], {
+                        month: "short",
+                        day: "numeric",
+                      })}{" "}
+                      · {match.setup.oversLimit} overs
+                    </div>
                   </div>
-                </div>
-                <Badge variant="success">Completed</Badge>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </Link>
+                  <Badge variant="success">Completed</Badge>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </Link>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive"
+                  aria-label={`Delete saved scorecard: ${match.result}`}
+                  title="Delete scorecard"
+                  onClick={() => handleDeleteCompleted(match.setup.fixtureId, match.result)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
             ))}
           </CardContent>
         </Card>
       </div>
+      <ConfirmDeleteDialog
+        open={Boolean(confirmDeleteScorecard)}
+        title="Delete saved scorecard?"
+        description={
+          confirmDeleteScorecard
+            ? `Remove the local scorecard for ${confirmDeleteScorecard.label} from this device?`
+            : ""
+        }
+        onCancel={() => setConfirmDeleteScorecard(null)}
+        onConfirm={performDeleteScorecard}
+      />
     </div>
   )
 }

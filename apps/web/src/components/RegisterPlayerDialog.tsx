@@ -7,9 +7,14 @@ import {
   User,
   UserCheck,
   UserPlus,
-  X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+  ResponsiveModal,
+  ResponsiveModalBody,
+  ResponsiveModalFooter,
+  ResponsiveModalHeader,
+} from "@/components/ui/responsive-modal"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { PlayerPhotoUpload } from "@/components/PlayerPhotoUpload"
@@ -95,90 +100,83 @@ export function RegisterPlayerDialog({ open, onClose }: RegisterPlayerDialogProp
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div
-        className="relative w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl transition-all sm:p-8"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dialog-title"
-      >
-        <button
-          type="button"
-          onClick={handleClose}
-          className="absolute right-4 top-4 rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-          aria-label="Close dialog"
-        >
-          <X className="h-5 w-5" />
-        </button>
-
-        {submittedName ? (
-          /* Confirmation State */
-          <div className="py-4 text-center space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-warning/10 text-warning ring-8 ring-warning/5">
-              <Clock className="h-8 w-8 animate-pulse" />
-            </div>
-
-            <div>
-              <div className="mb-2 flex items-center justify-center gap-2">
-                <Badge variant="warning" className="px-2.5 py-0.5 text-xs font-semibold">
-                  Pending Approval
-                </Badge>
+    <ResponsiveModal
+      open={open}
+      onClose={handleClose}
+      labelledBy="dialog-title"
+      maxWidthClassName="sm:max-w-lg"
+    >
+      {submittedName ? (
+        <>
+          <ResponsiveModalHeader onClose={handleClose}>
+            <Badge variant="warning" className="px-2.5 py-0.5 text-xs font-semibold">
+              Pending Approval
+            </Badge>
+          </ResponsiveModalHeader>
+          <ResponsiveModalBody>
+            <div className="py-2 text-center space-y-4">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-warning/10 text-warning ring-8 ring-warning/5">
+                <Clock className="h-8 w-8 animate-pulse" />
               </div>
-              <h2 id="dialog-title" className="text-2xl font-bold text-foreground">
-                Registration Submitted!
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground max-w-sm mx-auto">
-                Thank you for registering, <strong>{submittedName}</strong>. Your
-                application has been submitted to tournament administrators.
-              </p>
-            </div>
 
-            <div className="rounded-xl border border-border/80 bg-secondary/30 p-4 text-left text-xs space-y-2 text-muted-foreground">
-              <div className="flex items-start gap-2">
-                <Shield className="h-4 w-4 shrink-0 text-primary mt-0.5" />
-                <span>
-                  <strong>What happens next:</strong> Once an administrator approves
-                  your application, your official cricket profile will be created
-                  and added to the player register.
-                </span>
+              <div>
+                <h2 id="dialog-title" className="text-2xl font-bold text-foreground">
+                  Registration Submitted!
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground max-w-sm mx-auto">
+                  Thank you for registering, <strong>{submittedName}</strong>. Your
+                  application has been submitted to tournament administrators.
+                </p>
               </div>
-              <div className="flex items-start gap-2">
-                <UserCheck className="h-4 w-4 shrink-0 text-primary mt-0.5" />
-                <span>
-                  You only need to register <strong>once</strong>. Your permanent profile
-                  and statistics will be preserved across all future tournaments.
-                </span>
+
+              <div className="rounded-xl border border-border/80 bg-secondary/30 p-4 text-left text-xs space-y-2 text-muted-foreground">
+                <div className="flex items-start gap-2">
+                  <Shield className="h-4 w-4 shrink-0 text-primary mt-0.5" />
+                  <span>
+                    <strong>What happens next:</strong> Once an administrator approves
+                    your application, your official cricket profile will be created
+                    and added to the player register.
+                  </span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <UserCheck className="h-4 w-4 shrink-0 text-primary mt-0.5" />
+                  <span>
+                    You only need to register <strong>once</strong>. Your permanent profile
+                    and statistics will be preserved across all future tournaments.
+                  </span>
+                </div>
               </div>
             </div>
-
-            <Button onClick={handleClose} className="w-full">
+          </ResponsiveModalBody>
+          <ResponsiveModalFooter>
+            <Button onClick={handleClose} className="w-full h-11">
               Done
             </Button>
-          </div>
-        ) : (
-          /* Form State */
-          <div>
-            <div className="mb-6 space-y-1">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-                <UserPlus className="h-4 w-4" />
-                <span>Player Registration</span>
-              </div>
-              <h2 id="dialog-title" className="text-2xl font-bold text-foreground">
-                Register as a Player
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Create your permanent player record. Once approved, your profile is
-                added to the official register and can be selected in any tournament.
-              </p>
+          </ResponsiveModalFooter>
+        </>
+      ) : (
+        <>
+          <ResponsiveModalHeader onClose={handleClose}>
+            <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+              <UserPlus className="h-4 w-4" />
+              <span>Player Registration</span>
             </div>
+            <h2 id="dialog-title" className="text-xl font-bold text-foreground sm:text-2xl">
+              Register as a Player
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Create your permanent player record. Once approved, your profile is
+              added to the official register and can be selected in any tournament.
+            </p>
+          </ResponsiveModalHeader>
 
-            {error ? (
-              <div className="mb-4 rounded-lg bg-destructive/10 border border-destructive/20 p-3 text-xs text-destructive font-medium">
-                {error}
-              </div>
-            ) : null}
-
-            <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <ResponsiveModalBody className="space-y-4">
+              {error ? (
+                <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3 text-xs text-destructive font-medium">
+                  {error}
+                </div>
+              ) : null}
               <div className="space-y-1.5">
                 <label htmlFor="reg-name" className="text-xs font-medium text-foreground">
                   Full Name <span className="text-destructive">*</span>
@@ -274,17 +272,19 @@ export function RegisterPlayerDialog({ open, onClose }: RegisterPlayerDialogProp
                 Registrations require admin approval before becoming active official profiles.
               </p>
 
-              <div className="flex gap-2 pt-2">
+            </ResponsiveModalBody>
+            <ResponsiveModalFooter>
+              <div className="flex gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={handleClose}
                   disabled={submitting || photoUploading}
-                  className="flex-1"
+                  className="flex-1 h-11"
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={submitting || photoUploading} className="flex-1">
+                <Button type="submit" disabled={submitting || photoUploading} className="flex-1 h-11">
                   {submitting ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : (
@@ -293,10 +293,10 @@ export function RegisterPlayerDialog({ open, onClose }: RegisterPlayerDialogProp
                   Submit Registration
                 </Button>
               </div>
-            </form>
-          </div>
-        )}
-      </div>
-    </div>
+            </ResponsiveModalFooter>
+          </form>
+        </>
+      )}
+    </ResponsiveModal>
   )
 }

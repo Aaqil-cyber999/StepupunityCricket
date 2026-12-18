@@ -10,7 +10,7 @@ export function AdminRouteFallback({ label }: { label: string }) {
       role="status"
       aria-live="polite"
       aria-label={label}
-      className="min-h-screen bg-background"
+      className="min-h-dvh bg-background"
     >
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="mb-10 flex items-center gap-3">
