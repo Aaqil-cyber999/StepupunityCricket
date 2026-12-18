@@ -382,10 +382,12 @@ export function AdminScoringWizard() {
           const localUpdatedMs = localDraft?.updatedAt ? new Date(localDraft.updatedAt).getTime() : 0
           const serverIsNewer = Boolean(serverDraft) && serverUpdatedMs > localUpdatedMs + 2000
 
+          let activeDraft: Draft | null = null
           if ((!localDraft || serverIsNewer) && !loadCompleted(response.id)) {
             const chosen = serverDraft ?? createDraft(nextFixture, matchDefaults)
             saveDraft(chosen)
             setDraft(chosen)
+            activeDraft = chosen
           } else if (localDraft) {
             const synced: Draft = {
               ...localDraft,
@@ -397,6 +399,18 @@ export function AdminScoringWizard() {
             }
             saveDraft(synced)
             setDraft(synced)
+            activeDraft = synced
+          }
+
+          if (activeDraft && response.status === "LIVE" && !loadCompleted(response.id)) {
+            const resumeStep: Step | null = isInningsStarted(activeDraft.innings[1])
+              ? 2
+              : isInningsStarted(activeDraft.innings[0])
+                ? 1
+                : null
+            if (resumeStep !== null) {
+              setStep((current) => (current === 0 ? resumeStep : current))
+            }
           }
         } catch (error) {
           console.warn("Failed to load match squads.", error)
@@ -617,6 +631,73 @@ export function AdminScoringWizard() {
       }
     }
   }, [draft, fixture, id, completed, matchStatus, rostersReady, flushLiveDraft])
+
+  const draftSnapshotRef = useRef(draft)
+  draftSnapshotRef.current = draft
+  const rostersReadyRef = useRef(rostersReady)
+  rostersReadyRef.current = rostersReady
+  const matchStatusRef = useRef(matchStatus)
+  matchStatusRef.current = matchStatus
+  const completedRef = useRef(completed)
+  completedRef.current = completed
+
+  // If the scorer closes the tab, switches apps, or navigates away before the
+  // 900ms debounce fires, immediately persist the draft locally and flush to the server.
+  useEffect(() => {
+    const flushNow = (useKeepalive: boolean) => {
+      if (!rostersReadyRef.current || finalizingRef.current) return
+      if (completedRef.current || matchStatusRef.current === "COMPLETED") return
+      const currentDraft = draftSnapshotRef.current
+      if (!currentDraft.setup.fixtureId || !currentDraft.innings.some(isInningsStarted)) return
+
+      saveDraft(currentDraft)
+
+      if (
+        !id ||
+        conflictRef.current ||
+        livePayloadRef.current === null ||
+        livePayloadRef.current === liveSavedRef.current
+      ) {
+        return
+      }
+
+      if (liveTimerRef.current) {
+        clearTimeout(liveTimerRef.current)
+        liveTimerRef.current = null
+      }
+
+      if (useKeepalive) {
+        const serialized = livePayloadRef.current
+        void apiFetch(`/admin/matches/${id}`, {
+          method: "PATCH",
+          keepalive: true,
+          body: {
+            draftData: JSON.parse(serialized) as unknown,
+            ...(serverUpdatedAtRef.current
+              ? { expectedUpdatedAt: serverUpdatedAtRef.current }
+              : {}),
+          },
+        }).catch(() => {
+          // Local draft is already saved in localStorage as fallback.
+        })
+      } else {
+        void flushLiveDraft()
+      }
+    }
+
+    const handlePageHide = () => flushNow(true)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushNow(true)
+    }
+
+    window.addEventListener("pagehide", handlePageHide)
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide)
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+      flushNow(false)
+    }
+  }, [id, flushLiveDraft])
 
   const [firstTeam, secondTeam] = battingTeams(fixture, draft.setup)
   const targetForSecondInnings =

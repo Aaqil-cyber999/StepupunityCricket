@@ -804,6 +804,8 @@ publicRouter.get("/matches", async (c) => {
       return {
         id: match.id,
         matchNumber: matchNumbers.get(match.id) ?? "M-001",
+        round: match.round ?? null,
+        stage: match.stage,
         tournament: match.tournament.name,
         tournamentSlug: match.tournament.slug,
         teamA: {

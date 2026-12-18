@@ -13,6 +13,8 @@ import { usePolledResource } from "@/lib/usePolledResource"
 type MatchItem = {
   id: string
   matchNumber?: string
+  round?: number | null
+  stage?: string
   tournament: string
   tournamentSlug: string
   teamA: { name: string; short: string }
@@ -121,6 +123,11 @@ export function MatchesPage() {
                             {match.matchNumber}
                           </Badge>
                         ) : null}
+                        {match.round ? (
+                          <Badge variant="secondary" className="shrink-0 text-xs">
+                            Round {match.round}
+                          </Badge>
+                        ) : null}
                         <CardTitle className="truncate text-base font-semibold text-foreground">
                           {match.tournament}
                         </CardTitle>
@@ -210,21 +217,40 @@ export function MatchesPage() {
           ) : null}
 
           <div className="space-y-4">
-          {matches.map((match) => {
+          {matches.map((match, idx) => {
             const isLive = match.status === 'LIVE'
             const isScheduled = match.status === 'SCHEDULED'
             const isCompleted = match.status === 'COMPLETED'
             const isResultStatus = ['ABANDONED', 'CANCELLED', 'NO_RESULT'].includes(match.status)
             const isNextMatch = isScheduled && nextMatch?.id === match.id
+            const prevRound = idx > 0 ? matches[idx - 1]?.round ?? null : null
+            const currRound = match.round ?? null
+            const showRoundHeader =
+              (idx === 0 && currRound !== null) ||
+              (currRound !== null && currRound !== prevRound)
 
             return (
-              <Card key={match.id} className="overflow-hidden">
+              <div key={match.id} className="space-y-3">
+                {showRoundHeader ? (
+                  <div className="flex items-center gap-3 pt-2">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
+                      Round {currRound}
+                    </h2>
+                    <div className="h-px flex-1 bg-border" />
+                  </div>
+                ) : null}
+              <Card className="overflow-hidden">
                 <CardHeader className="pb-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2">
                       {match.matchNumber ? (
                         <Badge variant="outline" className="shrink-0 font-mono text-xs">
                           {match.matchNumber}
+                        </Badge>
+                      ) : null}
+                      {match.round ? (
+                        <Badge variant="secondary" className="shrink-0 text-[11px]">
+                          Round {match.round}
                         </Badge>
                       ) : null}
                       <CardTitle className="truncate text-base font-medium text-muted-foreground">
@@ -296,6 +322,7 @@ export function MatchesPage() {
                   </div>
                 </CardContent>
               </Card>
+              </div>
             )
           })}
           </div>

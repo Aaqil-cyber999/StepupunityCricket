@@ -1,6 +1,6 @@
 const DEFAULT_UPSTREAM_ORIGIN = "https://jjdxrulwmktdrkkxufgb.supabase.co";
 const DEFAULT_UPSTREAM_PREFIX = "/functions/v1";
-const UPSTREAM_TIMEOUT_MS = 15_000;
+const UPSTREAM_TIMEOUT_MS = 25_000;
 
 function applySecurityHeaders(headers) {
   headers.set("X-Content-Type-Options", "nosniff");
