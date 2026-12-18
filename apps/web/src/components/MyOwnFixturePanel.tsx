@@ -8,6 +8,7 @@ import {
   Loader2,
   Lock,
   LockOpen,
+  Pencil,
   Trophy,
   Users,
 } from "lucide-react"
@@ -15,6 +16,7 @@ import type { MatchStage, MatchStatus } from "@stepup/shared"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { EditMatchTeamsModal } from "@/components/EditMatchTeamsModal"
 import { ApiError, apiFetch } from "@/lib/api"
 
 interface TeamMini {
@@ -101,12 +103,24 @@ export interface CustomFixtureState {
 function MatchCardRow({
   match,
   isAdmin,
+  slotA,
+  slotB,
+  onEditTeams,
 }: {
   match: CustomMatchSummary
   isAdmin: boolean
+  slotA?: string | null
+  slotB?: string | null
+  onEditTeams?: (match: CustomMatchSummary) => void
 }) {
   const isCompleted = match.status === "COMPLETED"
   const isLive = match.status === "LIVE"
+  const groupA = slotA?.[0]
+  const groupB = slotB?.[0]
+  const derivedTitle =
+    slotA && slotB && groupA && groupA === groupB
+      ? `${match.roundNumber === 2 ? "Round 2 · " : ""}Group ${groupA} · ${slotA} vs ${slotB}`
+      : match.title
 
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-accent/15 p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -115,7 +129,7 @@ function MatchCardRow({
           <Badge variant="outline" className="font-mono text-[10px]">
             {match.matchNumber}
           </Badge>
-          <span className="text-xs font-medium text-muted-foreground">{match.title}</span>
+          <span className="text-xs font-medium text-muted-foreground">{derivedTitle}</span>
           <Badge
             variant={isLive ? "success" : isCompleted ? "secondary" : "outline"}
             className="text-[10px]"
@@ -124,19 +138,29 @@ function MatchCardRow({
           </Badge>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-          <span className={match.winnerTeamId === match.teamA.id ? "text-primary" : ""}>
-            {match.teamA.name}
+          <span className={`inline-flex items-center gap-1.5 ${match.winnerTeamId === match.teamA.id ? "text-primary" : ""}`}>
+            {slotA ? (
+              <Badge variant="outline" className="px-1.5 py-0 font-mono text-[10px]">
+                {slotA}
+              </Badge>
+            ) : null}
+            <span>{match.teamA.name}</span>
             {match.scoreA ? (
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+              <span className="text-xs font-normal text-muted-foreground">
                 {match.scoreA}
               </span>
             ) : null}
           </span>
           <span className="text-xs font-normal text-muted-foreground">vs</span>
-          <span className={match.winnerTeamId === match.teamB.id ? "text-primary" : ""}>
-            {match.teamB.name}
+          <span className={`inline-flex items-center gap-1.5 ${match.winnerTeamId === match.teamB.id ? "text-primary" : ""}`}>
+            {slotB ? (
+              <Badge variant="outline" className="px-1.5 py-0 font-mono text-[10px]">
+                {slotB}
+              </Badge>
+            ) : null}
+            <span>{match.teamB.name}</span>
             {match.scoreB ? (
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+              <span className="text-xs font-normal text-muted-foreground">
                 {match.scoreB}
               </span>
             ) : null}
@@ -148,6 +172,18 @@ function MatchCardRow({
       </div>
 
       <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+        {isAdmin && match.status === "SCHEDULED" && onEditTeams ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onEditTeams(match)}
+            className="h-8 gap-1.5 text-xs"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit Teams
+          </Button>
+        ) : null}
         {isAdmin ? (
           <Button size="sm" variant={isLive ? "default" : "outline"} asChild className="h-8 gap-1.5 text-xs">
             <Link to={`/admin/matches/${match.matchId}/score`}>
@@ -286,6 +322,7 @@ export function MyOwnFixturePanel({
   })
   const [busy, setBusy] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null)
+  const [editingTeamsMatch, setEditingTeamsMatch] = useState<CustomMatchSummary | null>(null)
 
   useEffect(() => {
     if (!state) return
@@ -568,26 +605,45 @@ export function MyOwnFixturePanel({
               Round 1 groups have not been configured yet.
             </p>
           ) : (
-            <div className="space-y-5">
-              {state.round1.groups.map((group) => (
-                <div key={group.groupCode} className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-bold">Group {group.groupCode}</h4>
-                    {group.completed ? (
-                      <Badge variant="secondary" className="text-[10px]">
-                        Group Complete
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <GroupStandingsTable group={group} />
+            (() => {
+              const r1SlotMap = new Map<string, string>()
+              for (const group of state.round1.groups) {
+                group.slots.forEach((slotTeam, idx) => {
+                  if (slotTeam) r1SlotMap.set(slotTeam.id, `${group.groupCode}${idx + 1}`)
+                })
+              }
+              return (
+                <div className="space-y-5">
+                  {isAdmin
+                    ? state.round1.groups.map((group) => (
+                        <div key={group.groupCode} className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-sm font-bold">Group {group.groupCode}</h4>
+                            {group.completed ? (
+                              <Badge variant="secondary" className="text-[10px]">
+                                Group Complete
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <GroupStandingsTable group={group} />
+                        </div>
+                      ))
+                    : null}
                   <div className="grid gap-2">
-                    {group.matches.map((m) => (
-                      <MatchCardRow key={m.id} match={m} isAdmin={isAdmin} />
+                    {state.round1.matches.map((m) => (
+                      <MatchCardRow
+                        key={m.id}
+                        match={m}
+                        isAdmin={isAdmin}
+                        slotA={r1SlotMap.get(m.teamA.id)}
+                        slotB={r1SlotMap.get(m.teamB.id)}
+                        onEditTeams={setEditingTeamsMatch}
+                      />
                     ))}
                   </div>
                 </div>
-              ))}
-            </div>
+              )
+            })()
           )}
         </CardContent>
       </Card>
@@ -673,28 +729,47 @@ export function MyOwnFixturePanel({
                 </div>
               ) : null}
 
-              {state.round2.groups.length > 0 ? (
-                <div className="space-y-5">
-                  {state.round2.groups.map((group) => (
-                    <div key={group.groupCode} className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h4 className="text-sm font-bold">Round 2 · Group {group.groupCode}</h4>
-                        {group.completed ? (
-                          <Badge variant="secondary" className="text-[10px]">
-                            Group Complete
-                          </Badge>
-                        ) : null}
+              {state.round2.groups.length > 0
+                ? (() => {
+                    const r2SlotMap = new Map<string, string>()
+                    for (const group of state.round2.groups) {
+                      group.slots.forEach((slotTeam, idx) => {
+                        if (slotTeam) r2SlotMap.set(slotTeam.id, `${group.groupCode}${idx + 1}`)
+                      })
+                    }
+                    return (
+                      <div className="space-y-5">
+                        {isAdmin
+                          ? state.round2.groups.map((group) => (
+                              <div key={group.groupCode} className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <h4 className="text-sm font-bold">Round 2 · Group {group.groupCode}</h4>
+                                  {group.completed ? (
+                                    <Badge variant="secondary" className="text-[10px]">
+                                      Group Complete
+                                    </Badge>
+                                  ) : null}
+                                </div>
+                                <GroupStandingsTable group={group} />
+                              </div>
+                            ))
+                          : null}
+                        <div className="grid gap-2">
+                          {state.round2.matches.map((m) => (
+                            <MatchCardRow
+                              key={m.id}
+                              match={m}
+                              isAdmin={isAdmin}
+                              slotA={r2SlotMap.get(m.teamA.id)}
+                              slotB={r2SlotMap.get(m.teamB.id)}
+                              onEditTeams={setEditingTeamsMatch}
+                            />
+                          ))}
+                        </div>
                       </div>
-                      <GroupStandingsTable group={group} />
-                      <div className="grid gap-2">
-                        {group.matches.map((m) => (
-                          <MatchCardRow key={m.id} match={m} isAdmin={isAdmin} />
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
+                    )
+                  })()
+                : null}
             </>
           )}
         </CardContent>
@@ -765,13 +840,13 @@ export function MyOwnFixturePanel({
           ) : (
             <div className="space-y-3">
               {state.round3.match1 ? (
-                <MatchCardRow match={state.round3.match1} isAdmin={isAdmin} />
+                <MatchCardRow match={state.round3.match1} isAdmin={isAdmin} onEditTeams={setEditingTeamsMatch} />
               ) : null}
               {state.round3.match2 ? (
-                <MatchCardRow match={state.round3.match2} isAdmin={isAdmin} />
+                <MatchCardRow match={state.round3.match2} isAdmin={isAdmin} onEditTeams={setEditingTeamsMatch} />
               ) : null}
               {state.round3.match3 ? (
-                <MatchCardRow match={state.round3.match3} isAdmin={isAdmin} />
+                <MatchCardRow match={state.round3.match3} isAdmin={isAdmin} onEditTeams={setEditingTeamsMatch} />
               ) : (
                 <PendingMatchBox
                   title="Match 3 – Final Qualifier"
@@ -779,7 +854,7 @@ export function MyOwnFixturePanel({
                 />
               )}
               {state.round3.match4 ? (
-                <MatchCardRow match={state.round3.match4} isAdmin={isAdmin} />
+                <MatchCardRow match={state.round3.match4} isAdmin={isAdmin} onEditTeams={setEditingTeamsMatch} />
               ) : (
                 <PendingMatchBox
                   title="Match 4 – Grand Final"
@@ -790,6 +865,24 @@ export function MyOwnFixturePanel({
           )}
         </CardContent>
       </Card>
+
+      <EditMatchTeamsModal
+        open={Boolean(editingTeamsMatch)}
+        matchId={editingTeamsMatch?.matchId ?? null}
+        matchLabel={
+          editingTeamsMatch
+            ? `${editingTeamsMatch.matchNumber} · ${editingTeamsMatch.title}`
+            : ""
+        }
+        initialTeamAId={editingTeamsMatch?.teamA.id ?? ""}
+        initialTeamBId={editingTeamsMatch?.teamB.id ?? ""}
+        teams={state.teams}
+        onClose={() => setEditingTeamsMatch(null)}
+        onSaved={() => {
+          onReload()
+          onChanged?.()
+        }}
+      />
     </div>
   )
 }

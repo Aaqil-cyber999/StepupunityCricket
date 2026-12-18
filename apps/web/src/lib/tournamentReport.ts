@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api"
+import type { CustomFixtureState } from "@/components/MyOwnFixturePanel"
 
 interface PublicTournamentStandingRow {
   teamId: string
@@ -557,19 +558,172 @@ function renderLeaderList(
   `
 }
 
+function renderCustomFixtureFlow(cf: CustomFixtureState): string {
+  const buildSlotMap = (groups: CustomFixtureState["round1"]["groups"]) => {
+    const map = new Map<string, string>()
+    for (const g of groups) {
+      g.slots.forEach((s, idx) => {
+        if (s) map.set(s.id, `${g.groupCode}${idx + 1}`)
+      })
+    }
+    return map
+  }
+  const r1Slots = buildSlotMap(cf.round1.groups)
+  const r2Slots = buildSlotMap(cf.round2.groups)
+
+  const renderMatchList = (
+    items: CustomFixtureState["round1"]["matches"],
+    slots: Map<string, string>,
+  ) =>
+    items.length === 0
+      ? `<p class="muted">No matches generated yet.</p>`
+      : items
+          .map((m) => {
+            const sA = slots.get(m.teamA.id)
+            const sB = slots.get(m.teamB.id)
+            const gA = sA?.[0]
+            const gB = sB?.[0]
+            const label =
+              sA && sB && gA && gA === gB
+                ? `Group ${gA} · ${sA} vs ${sB}`
+                : m.title
+            const res = m.resultText || (m.status === "LIVE" ? "LIVE" : fmtDateTime(m.scheduledAt))
+            return `
+              <div class="gf-match">
+                <span class="gf-num">${esc(m.matchNumber)}</span>
+                <span class="gf-teams">
+                  <strong>${sA ? `[${esc(sA)}] ` : ""}${esc(m.teamA.name)}</strong>
+                  vs
+                  <strong>${sB ? `[${esc(sB)}] ` : ""}${esc(m.teamB.name)}</strong>
+                  <span class="muted">(${esc(label)})</span>
+                </span>
+                <span class="gf-res">${esc(res)}</span>
+              </div>`
+          })
+          .join("")
+
+  const r3Items = [
+    { label: "Match 1 · Group Winners", m: cf.round3.match1, pending: "Group A 1st vs Group B 1st" },
+    { label: "Match 2 · Runners-Up", m: cf.round3.match2, pending: "Group A 2nd vs Group B 2nd" },
+    { label: "Match 3 · Final Qualifier", m: cf.round3.match3, pending: "Loser of Match 1 vs Winner of Match 2" },
+    { label: "Match 4 · Grand Final", m: cf.round3.match4, pending: "Winner of Match 1 vs Winner of Match 3" },
+  ]
+
+  return `
+    <h3>1. Round 1 – Initial Group Stage (9 Matches)</h3>
+    <div class="group-flow-grid">
+      <div class="group-flow-card">
+        <div class="gf-head">Round 1 Schedule <span>${cf.round1.matches.length} matches</span></div>
+        <div class="gf-matches">${renderMatchList(cf.round1.matches, r1Slots)}</div>
+      </div>
+    </div>
+
+    ${
+      cf.round2.groups.length > 0 || cf.round2.matches.length > 0
+        ? `<div class="flow-divider">&#8595; Round 2 – Manual Group Stage &#8595;</div>
+           <h3>2. Round 2 (6 Matches)</h3>
+           <div class="group-flow-grid">
+             <div class="group-flow-card">
+               <div class="gf-head">Round 2 Schedule <span>${cf.round2.matches.length} matches</span></div>
+               <div class="gf-matches">${renderMatchList(cf.round2.matches, r2Slots)}</div>
+             </div>
+           </div>`
+        : ""
+    }
+
+    <div class="flow-divider">&#8595; Round 3 – Final Stage &#8595;</div>
+    <h3>3. Final Stage (4 Matches)</h3>
+    <div class="group-flow-grid">
+      <div class="group-flow-card">
+        <div class="gf-head">Qualifier Ladder <span>4 matches</span></div>
+        <div class="gf-matches">
+          ${r3Items
+            .map((item) => {
+              if (!item.m) {
+                return `
+                  <div class="gf-match">
+                    <span class="gf-num">TBD</span>
+                    <span class="gf-teams"><strong>${esc(item.label)}</strong> <span class="muted">(${esc(item.pending)})</span></span>
+                    <span class="gf-res">Pending</span>
+                  </div>`
+              }
+              return `
+                <div class="gf-match">
+                  <span class="gf-num">${esc(item.m.matchNumber)}</span>
+                  <span class="gf-teams"><strong>${esc(item.m.teamA.name)}</strong> vs <strong>${esc(item.m.teamB.name)}</strong> <span class="muted">(${esc(item.label)})</span></span>
+                  <span class="gf-res">${esc(item.m.resultText || item.m.status)}</span>
+                </div>`
+            })
+            .join("")}
+        </div>
+      </div>
+    </div>
+  `
+}
+
+function renderCustomStandingsSections(cf: CustomFixtureState): string {
+  const renderRound = (
+    heading: string,
+    groups: CustomFixtureState["round1"]["groups"],
+  ) => {
+    if (groups.length === 0) return ""
+    return `
+      <h3>${esc(heading)}</h3>
+      <div class="grid-2">
+        ${groups
+          .map((group) => {
+            const rows: PublicTournamentStandingRow[] = group.standings.map((r, idx) => {
+              const slotIdx = group.slots.findIndex((s) => s?.id === r.teamId)
+              const slotPrefix = slotIdx >= 0 ? `[${group.groupCode}${slotIdx + 1}] ` : ""
+              return {
+                teamId: r.teamId,
+                teamName: `${slotPrefix}${r.teamName}`,
+                played: r.played,
+                won: r.won,
+                lost: r.lost,
+                tied: r.tied,
+                noResult: r.noResult,
+                points: r.points,
+                nrr: Number.isFinite(Number(r.nrr)) ? Number(r.nrr) : 0,
+                position: idx + 1,
+              }
+            })
+            return `
+              <div>
+                <h3>Group ${esc(group.groupCode)}</h3>
+                ${renderStandingsTable(rows)}
+              </div>`
+          })
+          .join("")}
+      </div>`
+  }
+
+  const r2Html = renderRound("Round 2 Standings", cf.round2.groups)
+  const r1Html = renderRound("Round 1 Standings", cf.round1.groups)
+  return `${r2Html}${r1Html}` || `<p class="muted">No custom fixture groups configured yet.</p>`
+}
+
 export async function downloadTournamentReport(
   tournamentSlug: string,
   knockout?: ReportKnockoutData | null,
   customFirstRound?: CustomKnockoutPair[],
 ): Promise<void> {
-  const detail = await apiFetch<PublicTournamentDetail>(
-    `/tournaments/${encodeURIComponent(tournamentSlug)}`,
-  )
+  const [detail, customFixture] = await Promise.all([
+    apiFetch<PublicTournamentDetail>(
+      `/tournaments/${encodeURIComponent(tournamentSlug)}`,
+    ),
+    apiFetch<CustomFixtureState>(
+      `/tournaments/${encodeURIComponent(tournamentSlug)}/custom-fixture`,
+    ).catch(() => null),
+  ])
 
+  const isCustomMode = customFixture?.fixtureMode === "CUSTOM"
   const matches = detail.matches ?? []
   const completedCount = matches.filter((m) => m.status === "COMPLETED").length
   const finalMatch = matches.find((m) => m.stage === "FINAL" && m.winner)
-  const champion = finalMatch?.winner?.name ?? null
+  const champion = isCustomMode
+    ? customFixture.round3.champion?.name ?? finalMatch?.winner?.name ?? null
+    : finalMatch?.winner?.name ?? null
   const topBatters = (detail.stats?.topRunScorers ?? []).map((r) => ({
     name: r.name,
     value: r.runs,
@@ -679,46 +833,62 @@ export async function downloadTournamentReport(
 
     <div class="kpis">
       <div class="kpi"><div class="v">${detail.teams.length}</div><div class="l">Teams</div></div>
-      <div class="kpi"><div class="v">${detail.groups?.length ?? 0}</div><div class="l">Groups</div></div>
+      <div class="kpi"><div class="v">${
+        isCustomMode
+          ? customFixture.round1.groups.length
+          : detail.groups?.length ?? 0
+      }</div><div class="l">Groups</div></div>
       <div class="kpi"><div class="v">${completedCount} / ${matches.length}</div><div class="l">Matches Completed</div></div>
-      <div class="kpi"><div class="v">${detail.knockoutTeams > 0 ? `Top ${detail.knockoutTeams}` : "League"}</div><div class="l">Knockout Format</div></div>
+      <div class="kpi"><div class="v">${
+        isCustomMode
+          ? "My Own Fixture"
+          : detail.knockoutTeams > 0
+            ? `Top ${detail.knockoutTeams}`
+            : "League"
+      }</div><div class="l">Fixture Format</div></div>
     </div>
 
     <section>
       <h2>Tournament Flow &amp; Progression Chart</h2>
-      <h3>1. Group Stage Draw &amp; Round-Robin Matches</h3>
-      ${renderGroupFlowChart(detail, matches)}
       ${
-        (knockout?.size || detail.knockoutTeams || 0) > 0
-          ? `<div class="flow-divider">&#8595; Top teams advance to Knockout Stage &#8595;</div>
-             <h3>2. Knockout Bracket (${esc(
-               (knockout?.size || detail.knockoutTeams) === 2
-                 ? "Final"
-                 : (knockout?.size || detail.knockoutTeams) === 4
-                   ? "Semi-Finals → Final"
-                   : (knockout?.size || detail.knockoutTeams) === 8
-                     ? "Quarter-Finals → Semi-Finals → Final"
-                     : "Round of 16 → Final",
-             )})</h3>
-             ${renderBracket(detail, knockout, matches, customFirstRound)}`
-          : ""
+        isCustomMode
+          ? renderCustomFixtureFlow(customFixture)
+          : `<h3>1. Group Stage Draw &amp; Round-Robin Matches</h3>
+             ${renderGroupFlowChart(detail, matches)}
+             ${
+               (knockout?.size || detail.knockoutTeams || 0) > 0
+                 ? `<div class="flow-divider">&#8595; Top teams advance to Knockout Stage &#8595;</div>
+                    <h3>2. Knockout Bracket (${esc(
+                      (knockout?.size || detail.knockoutTeams) === 2
+                        ? "Final"
+                        : (knockout?.size || detail.knockoutTeams) === 4
+                          ? "Semi-Finals → Final"
+                          : (knockout?.size || detail.knockoutTeams) === 8
+                            ? "Quarter-Finals → Semi-Finals → Final"
+                            : "Round of 16 → Final",
+                    )})</h3>
+                    ${renderBracket(detail, knockout, matches, customFirstRound)}`
+                 : ""
+             }`
       }
     </section>
 
     <section>
       <h2>Group Stage &amp; Points Tables</h2>
       ${
-        detail.groups && detail.groups.length > 0
-          ? `<div class="grid-2">${detail.groups
-              .map(
-                (group) => `
-              <div>
-                <h3>${esc(group.name)}</h3>
-                ${renderStandingsTable(group.standings ?? [])}
-              </div>`,
-              )
-              .join("")}</div>`
-          : renderStandingsTable(detail.standings ?? [])
+        isCustomMode
+          ? renderCustomStandingsSections(customFixture)
+          : detail.groups && detail.groups.length > 0
+            ? `<div class="grid-2">${detail.groups
+                .map(
+                  (group) => `
+                <div>
+                  <h3>${esc(group.name)}</h3>
+                  ${renderStandingsTable(group.standings ?? [])}
+                </div>`,
+                )
+                .join("")}</div>`
+            : renderStandingsTable(detail.standings ?? [])
       }
     </section>
 

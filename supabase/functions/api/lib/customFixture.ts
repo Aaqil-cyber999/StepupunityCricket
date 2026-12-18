@@ -69,6 +69,22 @@ function formatInningsScore(
   return `${row.runs}/${row.wickets} (${overs})`;
 }
 
+export function customMatchSlotTime(
+  startDate: Date | string | null | undefined,
+  slotIndex: number,
+): Date {
+  const iso =
+    startDate instanceof Date
+      ? startDate.toISOString()
+      : typeof startDate === "string" && startDate.trim()
+        ? startDate.trim()
+        : new Date().toISOString();
+  const datePart = iso.slice(0, 10);
+  const base = new Date(`${datePart}T08:00:00+05:30`);
+  const baseMs = Number.isNaN(base.getTime()) ? Date.now() : base.getTime();
+  return new Date(baseMs + slotIndex * 30 * 60_000);
+}
+
 export async function createCustomRoundMatch(params: {
   tournamentId: string;
   roundNumber: number;
@@ -238,7 +254,7 @@ export async function loadCustomFixtureState(
           oversPerInnings: tournament.oversPerInnings,
           playersPerSide: tournament.playersPerSide,
           venue: tournament.venue,
-          scheduledAt: new Date(Date.now() + 60_000),
+          scheduledAt: customMatchSlotTime(tournament.startDate, 17),
         });
         createdAny = true;
       }
@@ -273,7 +289,7 @@ export async function loadCustomFixtureState(
           oversPerInnings: tournament.oversPerInnings,
           playersPerSide: tournament.playersPerSide,
           venue: tournament.venue,
-          scheduledAt: new Date(Date.now() + 120_000),
+          scheduledAt: customMatchSlotTime(tournament.startDate, 18),
         });
         joinedMatches = await loadCustomMatchRows();
       }
@@ -335,7 +351,22 @@ export async function loadCustomFixtureState(
 
     return rGroups.map((g) => {
       const slotIds = [g.slot1TeamId, g.slot2TeamId, g.slot3TeamId];
-      const groupJoined = rMatches.filter((m) => m.cf.groupCode === g.groupCode);
+      const slotSet = new Set(slotIds);
+      const groupJoined = rMatches.filter(
+        (m) =>
+          (slotSet.has(m.match.teamAId) && slotSet.has(m.match.teamBId)) ||
+          (m.cf.groupCode === g.groupCode &&
+            !rGroups.some(
+              (other) =>
+                other.groupCode !== g.groupCode &&
+                [other.slot1TeamId, other.slot2TeamId, other.slot3TeamId].includes(
+                  m.match.teamAId,
+                ) &&
+                [other.slot1TeamId, other.slot2TeamId, other.slot3TeamId].includes(
+                  m.match.teamBId,
+                ),
+            )),
+      );
       const groupCompleted =
         groupJoined.length === 3 &&
         groupJoined.every((m) => m.match.status === "COMPLETED");
@@ -368,7 +399,7 @@ export async function loadCustomFixtureState(
       const standings: CustomStandingRow[] = orderedStandings.map((row, idx) => ({
         position: idx + 1,
         teamId: row.teamId,
-        teamName: row.teamName,
+        teamName: teamMap.get(row.teamId)?.name ?? row.teamName ?? "Unknown",
         played: row.played,
         won: row.won,
         lost: row.lost,
@@ -396,9 +427,18 @@ export async function loadCustomFixtureState(
   const round1Groups = buildRoundGroups(1);
   const round2Groups = buildRoundGroups(2);
 
-  const round1Matches = joinedMatches.filter((m) => m.cf.roundNumber === 1).map(toSummary);
-  const round2Matches = joinedMatches.filter((m) => m.cf.roundNumber === 2).map(toSummary);
-  const round3Matches = joinedMatches.filter((m) => m.cf.roundNumber === 3).map(toSummary);
+  const round1Matches = joinedMatches
+    .filter((m) => m.cf.roundNumber === 1)
+    .map(toSummary)
+    .sort((a, b) => a.matchNumber.localeCompare(b.matchNumber));
+  const round2Matches = joinedMatches
+    .filter((m) => m.cf.roundNumber === 2)
+    .map(toSummary)
+    .sort((a, b) => a.matchNumber.localeCompare(b.matchNumber));
+  const round3Matches = joinedMatches
+    .filter((m) => m.cf.roundNumber === 3)
+    .map(toSummary)
+    .sort((a, b) => a.matchNumber.localeCompare(b.matchNumber));
   const r3ByCode = new Map(round3Matches.map((m) => [m.matchCode, m]));
 
   const r1Completed =

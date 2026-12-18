@@ -5,6 +5,7 @@ import { db, schema } from "../../lib/db/client.ts";
 import { ensureCustomFixtureTables } from "../../lib/customFixtureTable.ts";
 import {
   createCustomRoundMatch,
+  customMatchSlotTime,
   loadCustomFixtureState,
 } from "../../lib/customFixture.ts";
 import type { AppVariables } from "../../lib/requireAdmin.ts";
@@ -132,6 +133,7 @@ customFixtureRouter.post("/:tournamentId/round1", async (c) => {
     columns: {
       id: true,
       venue: true,
+      startDate: true,
       oversPerInnings: true,
       playersPerSide: true,
     },
@@ -192,7 +194,10 @@ customFixtureRouter.post("/:tournamentId/round1", async (c) => {
     );
 
   const now = new Date();
-  let offset = 0;
+  const r1PairingsByGroup: Array<{
+    code: "A" | "B" | "C";
+    pairings: Array<{ code: string; title: string; a: string; b: string }>;
+  }> = [];
   for (const code of ["A", "B", "C"] as const) {
     const group = parsed.data.groups.find((g) => g.groupCode === code)!;
     const [t1, t2, t3] = group.slots;
@@ -209,18 +214,26 @@ customFixtureRouter.post("/:tournamentId/round1", async (c) => {
       updatedAt: now,
     });
 
-    const pairings: Array<{ code: string; title: string; a: string; b: string }> = [
-      { code: `R1-${code}-1`, title: `Group ${code} · ${code}1 vs ${code}2`, a: t1, b: t2 },
-      { code: `R1-${code}-2`, title: `Group ${code} · ${code}3 vs ${code}1`, a: t3, b: t1 },
-      { code: `R1-${code}-3`, title: `Group ${code} · ${code}2 vs ${code}3`, a: t2, b: t3 },
-    ];
+    r1PairingsByGroup.push({
+      code,
+      pairings: [
+        { code: `R1-${code}-1`, title: `Group ${code} · ${code}1 vs ${code}2`, a: t1, b: t2 },
+        { code: `R1-${code}-2`, title: `Group ${code} · ${code}3 vs ${code}1`, a: t3, b: t1 },
+        { code: `R1-${code}-3`, title: `Group ${code} · ${code}2 vs ${code}3`, a: t2, b: t3 },
+      ],
+    });
+  }
 
-    for (const pair of pairings) {
+  // Interleave across Groups A, B, C so M-001=A1, M-002=B1, M-003=C1, M-004=A2...
+  let offset = 0;
+  for (let roundIdx = 0; roundIdx < 3; roundIdx += 1) {
+    for (const entry of r1PairingsByGroup) {
+      const pair = entry.pairings[roundIdx]!;
       offset += 1;
       await createCustomRoundMatch({
         tournamentId,
         roundNumber: 1,
-        groupCode: code,
+        groupCode: entry.code,
         matchCode: pair.code,
         title: pair.title,
         stage: "LEAGUE",
@@ -229,7 +242,7 @@ customFixtureRouter.post("/:tournamentId/round1", async (c) => {
         oversPerInnings: tournament.oversPerInnings,
         playersPerSide: tournament.playersPerSide,
         venue: tournament.venue,
-        scheduledAt: new Date(now.getTime() + offset * 60_000),
+        scheduledAt: customMatchSlotTime(tournament.startDate, offset - 1),
       });
     }
   }
@@ -284,6 +297,7 @@ customFixtureRouter.post("/:tournamentId/round2", async (c) => {
     columns: {
       id: true,
       venue: true,
+      startDate: true,
       oversPerInnings: true,
       playersPerSide: true,
     },
@@ -347,7 +361,10 @@ customFixtureRouter.post("/:tournamentId/round2", async (c) => {
     );
 
   const now = new Date();
-  let offset = 0;
+  const r2PairingsByGroup: Array<{
+    code: "A" | "B";
+    pairings: Array<{ code: string; title: string; a: string; b: string }>;
+  }> = [];
   for (const code of ["A", "B"] as const) {
     const group = parsed.data.groups.find((g) => g.groupCode === code)!;
     const [t1, t2, t3] = group.slots;
@@ -364,18 +381,25 @@ customFixtureRouter.post("/:tournamentId/round2", async (c) => {
       updatedAt: now,
     });
 
-    const pairings: Array<{ code: string; title: string; a: string; b: string }> = [
-      { code: `R2-${code}-1`, title: `Round 2 · Group ${code} · ${code}1 vs ${code}2`, a: t1, b: t2 },
-      { code: `R2-${code}-2`, title: `Round 2 · Group ${code} · ${code}3 vs ${code}1`, a: t3, b: t1 },
-      { code: `R2-${code}-3`, title: `Round 2 · Group ${code} · ${code}2 vs ${code}3`, a: t2, b: t3 },
-    ];
+    r2PairingsByGroup.push({
+      code,
+      pairings: [
+        { code: `R2-${code}-1`, title: `Round 2 · Group ${code} · ${code}1 vs ${code}2`, a: t1, b: t2 },
+        { code: `R2-${code}-2`, title: `Round 2 · Group ${code} · ${code}3 vs ${code}1`, a: t3, b: t1 },
+        { code: `R2-${code}-3`, title: `Round 2 · Group ${code} · ${code}2 vs ${code}3`, a: t2, b: t3 },
+      ],
+    });
+  }
 
-    for (const pair of pairings) {
+  let offset = 0;
+  for (let roundIdx = 0; roundIdx < 3; roundIdx += 1) {
+    for (const entry of r2PairingsByGroup) {
+      const pair = entry.pairings[roundIdx]!;
       offset += 1;
       await createCustomRoundMatch({
         tournamentId,
         roundNumber: 2,
-        groupCode: code,
+        groupCode: entry.code,
         matchCode: pair.code,
         title: pair.title,
         stage: "LEAGUE",
@@ -384,7 +408,7 @@ customFixtureRouter.post("/:tournamentId/round2", async (c) => {
         oversPerInnings: tournament.oversPerInnings,
         playersPerSide: tournament.playersPerSide,
         venue: tournament.venue,
-        scheduledAt: new Date(now.getTime() + offset * 60_000),
+        scheduledAt: customMatchSlotTime(tournament.startDate, 9 + offset - 1),
       });
     }
   }
@@ -429,6 +453,7 @@ customFixtureRouter.post("/:tournamentId/round3/confirm", async (c) => {
     where: eq(schema.tournaments.id, tournamentId),
     columns: {
       venue: true,
+      startDate: true,
       oversPerInnings: true,
       playersPerSide: true,
     },
@@ -441,7 +466,6 @@ customFixtureRouter.post("/:tournamentId/round3/confirm", async (c) => {
     .set({ round3Confirmed: true, updatedAt: new Date() })
     .where(eq(schema.customFixtureConfigs.id, cfg.id));
 
-  const now = new Date();
   if (!current.round3.match1) {
     await createCustomRoundMatch({
       tournamentId,
@@ -455,7 +479,7 @@ customFixtureRouter.post("/:tournamentId/round3/confirm", async (c) => {
       oversPerInnings: tournament.oversPerInnings,
       playersPerSide: tournament.playersPerSide,
       venue: tournament.venue,
-      scheduledAt: now,
+      scheduledAt: customMatchSlotTime(tournament.startDate, 15),
     });
   }
   if (!current.round3.match2) {
@@ -471,7 +495,7 @@ customFixtureRouter.post("/:tournamentId/round3/confirm", async (c) => {
       oversPerInnings: tournament.oversPerInnings,
       playersPerSide: tournament.playersPerSide,
       venue: tournament.venue,
-      scheduledAt: new Date(now.getTime() + 60_000),
+      scheduledAt: customMatchSlotTime(tournament.startDate, 16),
     });
   }
 

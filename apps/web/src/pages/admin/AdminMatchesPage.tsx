@@ -67,6 +67,7 @@ import {
 import { rememberFixture } from "@/data/scoring"
 import { MyOwnFixturePanel, type CustomFixtureState } from "@/components/MyOwnFixturePanel"
 import { SuperOverCard } from "@/components/SuperOverCard"
+import { EditMatchTeamsModal } from "@/components/EditMatchTeamsModal"
 
 interface TournamentOption {
   id: string
@@ -844,7 +845,7 @@ function KnockoutCard({
   const [startAt, setStartAt] = useState(
     toDateTimeInput(new Date().toISOString()),
   )
-  const [intervalMinutes, setIntervalMinutes] = useState("60")
+  const [intervalMinutes, setIntervalMinutes] = useState("30")
   const [venue, setVenue] = useState("")
 
   const hasKnockoutRounds = (knockout?.rounds.length ?? 0) > 0
@@ -1434,7 +1435,7 @@ export function AdminMatchesPage() {
     toDateTimeInput(new Date().toISOString()),
   )
   const [intervalMinutes, setIntervalMinutes] = useState(
-    () => initialPrefs.intervalMinutes ?? "60",
+    () => initialPrefs.intervalMinutes ?? "30",
   )
   const [groupVenue, setGroupVenue] = useState(
     () => initialPrefs.groupVenue ?? "",
@@ -1530,6 +1531,7 @@ export function AdminMatchesPage() {
     tournamentId ? `/admin/custom-fixture/${tournamentId}` : null,
   )
   const [fixtureModeOverride, setFixtureModeOverride] = useState<"KNOCKOUT" | "CUSTOM" | null>(null)
+  const [editingTeamsMatch, setEditingTeamsMatch] = useState<MatchRow | null>(null)
   const effectiveFixtureMode =
     fixtureModeOverride ?? customFixtureQuery.data?.fixtureMode ?? "KNOCKOUT"
 
@@ -2074,6 +2076,17 @@ export function AdminMatchesPage() {
                                 </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex justify-end gap-1">
+                                    {match.status === "SCHEDULED" ? (
+                                      <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        onClick={() => setEditingTeamsMatch(match)}
+                                        aria-label={`Edit teams for ${match.teamA.name} versus ${match.teamB.name}`}
+                                        title="Edit teams"
+                                      >
+                                        <Pencil className="h-4 w-4" />
+                                      </Button>
+                                    ) : null}
                                     <Button size="sm" variant="outline" asChild>
                                       <Link
                                         to={`/admin/matches/${match.id}/score`}
@@ -2630,6 +2643,21 @@ export function AdminMatchesPage() {
         busy={Boolean(deletingId)}
         onCancel={() => setConfirmDeleteMatch(null)}
         onConfirm={() => void performDeleteMatch()}
+      />
+
+      <EditMatchTeamsModal
+        open={Boolean(editingTeamsMatch)}
+        matchId={editingTeamsMatch?.id ?? null}
+        matchLabel={
+          editingTeamsMatch
+            ? `${editingTeamsMatch.matchNumber ?? ""} · ${editingTeamsMatch.teamA.name} vs ${editingTeamsMatch.teamB.name}`
+            : ""
+        }
+        initialTeamAId={editingTeamsMatch?.teamA.id ?? ""}
+        initialTeamBId={editingTeamsMatch?.teamB.id ?? ""}
+        teams={teams}
+        onClose={() => setEditingTeamsMatch(null)}
+        onSaved={refreshAll}
       />
     </div>
   )

@@ -75,7 +75,7 @@ function StandingsTable({
   keyPrefix,
   onSelectTeam,
 }: {
-  rows: TournamentGroupStanding[]
+  rows: Array<TournamentGroupStanding & { slotLabel?: string }>
   keyPrefix: string
   onSelectTeam: (teamName: string) => void
 }) {
@@ -124,9 +124,16 @@ function StandingsTable({
                 </div>
               </TableCell>
               <TableCell className="font-medium">
-                <span className="font-semibold underline-offset-4 group-hover:text-primary group-hover:underline">
-                  {row.teamName}
-                </span>
+                <div className="flex items-center gap-2">
+                  {row.slotLabel ? (
+                    <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
+                      {row.slotLabel}
+                    </Badge>
+                  ) : null}
+                  <span className="font-semibold underline-offset-4 group-hover:text-primary group-hover:underline">
+                    {row.teamName}
+                  </span>
+                </div>
               </TableCell>
               <TableCell className="text-right">{row.played}</TableCell>
               <TableCell className="text-right">{row.wins}</TableCell>
@@ -296,7 +303,12 @@ export function TournamentDetailPage() {
                     Round 2 Standings
                   </h3>
                   <div className="grid gap-6 xl:grid-cols-2">
-                    {customFixture.data.round2.groups.map((group) => (
+                    {customFixture.data.round2.groups.map((group) => {
+                      const slotMap = new Map<string, string>()
+                      group.slots.forEach((slotTeam, idx) => {
+                        if (slotTeam) slotMap.set(slotTeam.id, `${group.groupCode}${idx + 1}`)
+                      })
+                      return (
                       <Card key={`r2-${group.groupCode}`} className="min-w-0">
                         <CardHeader>
                           <CardTitle>Round 2 · Group {group.groupCode}</CardTitle>
@@ -307,6 +319,7 @@ export function TournamentDetailPage() {
                               teamId: r.teamId,
                               teamName: r.teamName,
                               team: r.teamName,
+                              slotLabel: slotMap.get(r.teamId),
                               played: r.played,
                               wins: r.won,
                               won: r.won,
@@ -323,7 +336,8 @@ export function TournamentDetailPage() {
                           />
                         </CardContent>
                       </Card>
-                    ))}
+                      )
+                    })}
                   </div>
                 </div>
               ) : null}
@@ -334,7 +348,12 @@ export function TournamentDetailPage() {
                     Round 1 Standings
                   </h3>
                   <div className="grid gap-6 xl:grid-cols-2">
-                    {customFixture.data.round1.groups.map((group) => (
+                    {customFixture.data.round1.groups.map((group) => {
+                      const slotMap = new Map<string, string>()
+                      group.slots.forEach((slotTeam, idx) => {
+                        if (slotTeam) slotMap.set(slotTeam.id, `${group.groupCode}${idx + 1}`)
+                      })
+                      return (
                       <Card key={`r1-${group.groupCode}`} className="min-w-0">
                         <CardHeader>
                           <CardTitle>Group {group.groupCode}</CardTitle>
@@ -345,6 +364,7 @@ export function TournamentDetailPage() {
                               teamId: r.teamId,
                               teamName: r.teamName,
                               team: r.teamName,
+                              slotLabel: slotMap.get(r.teamId),
                               played: r.played,
                               wins: r.won,
                               won: r.won,
@@ -361,7 +381,8 @@ export function TournamentDetailPage() {
                           />
                         </CardContent>
                       </Card>
-                    ))}
+                      )
+                    })}
                   </div>
                 </div>
               ) : (
